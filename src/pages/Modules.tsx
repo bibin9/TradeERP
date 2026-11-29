@@ -1,0 +1,248 @@
+import { useMemo, useState } from 'react'
+import { Plus, Search, Eye, ArrowLeftRight, ShoppingCart } from 'lucide-react'
+import { InlineNumber, DensityToggle } from '../components/TableBits'
+import { t } from '../lib/i18n'
+import { updateItem } from '../lib/engine'
+import { useApp, moduleById, type Route } from '../lib/store'
+import { key, invoiceBalance, avgCostAsOf, whInScope } from '../lib/engine'
+import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash, VatSummary } from './Finance'
+import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
+import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
+import { Btn, PageHeader, ScopeBadge, StatusBadge, EmptyState, Section } from '../components/ui'
+import { daysBetween, fmtAED, fmtQty, today, cx } from '../lib/util'
+import type { ModuleId } from '../lib/types'
+import { findItem } from '../drawers/common'
+import { Pipeline } from './Pipeline'
+
+function ListPage({ title, sub, cols, rows, onRow, actions, tabs, search = true, empty, scope = true, rowActions }: {
+  title: string; sub?: string; cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; actions?: React.ReactNode
+  tabs?: { value: string; set: (v: string) => void; options: string[] }; search?: boolean; empty?: React.ReactNode; scope?: boolean; rowActions?: RowAction[]
+}) {
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<Sort>(null)
+  const shown = useMemo(() => { const s = q.trim().toLowerCase(); return s ? rows.filter(r => Object.values(r).some(v => typeof v === 'string' && v.toLowerCase().includes(s))) : rows }, [rows, q])
+  return (
+    <div>
+      <PageHeader title={title} subtitle={<>{scope && <ScopeBadge />} {sub && <span className="muted">{sub}</span>}</>} actions={actions} />
+      <div className="toolbar slim">
+        {search && <label className="list-search"><Search size={15} aria-hidden /><input value={q} onChange={e => setQ(e.target.value)} placeholder={t('Filter this list…')} aria-label={`Filter ${title}`} /></label>}
+        {tabs && <div className="seg" role="tablist">{tabs.options.map(o => <button key={o} role="tab" aria-selected={tabs.value === o} className={tabs.value === o ? 'on' : ''} onClick={() => tabs.set(o)}>{o}</button>)}</div>}
+        <span className="chips-count">{shown.length} {t('records')}</span>
+        <DensityToggle />
+      </div>
+      <div className="card table-card"><DataTable cols={cols} rows={shown} sort={sort} onSort={setSort} onRowClick={onRow} empty={empty}
+        rowActions={rowActions ?? (onRow ? [{ label: 'Open', icon: <Eye size={15} />, onClick: onRow }] : undefined)} rowName={r => String(r.no ?? r.sku ?? r.name ?? r.code ?? '')} /></div>
+    </div>
+  )
+}
+const useWhScope = () => { const { idx, prefs } = useApp(); return new Set(whInScope(idx, prefs.branch, prefs.warehouse).map(w => w.id)) }
+
+/* ---------------- Inventory ---------------- */
+function Items() {
+  const { idx, openDrawer, toast, act, can } = useApp()
+  const scope = useWhScope()
+  const [code, setCode] = useState('')
+  const editable = can('inventory', 'create')
+  const saveNum = (sku: string, field: 'price' | 'reorderLevel', label: string) => (v: number) => act(d => updateItem(d, sku, { [field]: v }), `${sku}: ${label} updated.`)
+  const rows: Row[] = idx.data.items.map(i => {
+    let total = 0, here = 0
+    for (const w of idx.data.warehouses) { const q = idx.balance.get(key(i.sku, w.id)) ?? 0; total += q; if (scope.has(w.id)) here += q }
+    return { _id: i.sku, _uom: i.uom, ...i, avg: avgCostAsOf(idx, i.sku, today()), total, here }
+  })
+  return (
+    <ListPage title="Items" sub="Inventory masters: SKU, barcode, unit, category, group, cost and reorder level. Double-click a price or reorder level to edit it." rows={rows} onRow={r => openDrawer({ kind: 'item', sku: r.sku })}
+      rowActions={[
+        { label: 'Open', icon: <Eye size={15} />, onClick: r => openDrawer({ kind: 'item', sku: r.sku }) },
+        { label: 'Transfer', icon: <ArrowLeftRight size={15} />, onClick: r => openDrawer({ kind: 'transfer-new', preset: { sku: r.sku } }), show: () => can('inventory', 'create') },
+        { label: 'Purchase order', icon: <ShoppingCart size={15} />, onClick: r => openDrawer({ kind: 'po-new', preset: { sku: r.sku } }), show: () => can('procurement', 'create') },
+      ]}
+      actions={<>
+        <label className="scan big"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Scan barcode…" aria-label="Scan barcode to open item"
+          onKeyDown={e => { if (e.key === 'Enter') { const it = findItem(idx.data.items, code); if (it) { openDrawer({ kind: 'item', sku: it.sku }); setCode('') } else toast('err', `No item with barcode or SKU “${code}”.`) } }} /></label>
+        <Btn perm={['inventory', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'item-new' })}>New item</Btn></>}
+      cols={[{ key: 'sku', label: 'SKU' }, { key: 'name', label: 'Item name' }, { key: 'barcode', label: 'Barcode' }, { key: 'uom', label: 'Unit' }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' },
+        { key: 'avg', label: 'Avg cost', type: 'aed' }, { key: 'price', label: 'List price', type: 'aed', render: r => <InlineNumber value={r.price} money disabled={!editable} label={`List price for ${r.sku}`} onSave={saveNum(r.sku, 'price', 'list price')} testid={`edit-price-${r.sku}`} /> },
+        { key: 'reorderLevel', label: 'Reorder level', type: 'num', render: r => <InlineNumber value={r.reorderLevel} disabled={!editable} label={`Reorder level for ${r.sku}`} onSave={saveNum(r.sku, 'reorderLevel', 'reorder level')} testid={`edit-reorder-${r.sku}`} /> },
+        { key: 'here', label: 'On hand (scope)', type: 'qty', total: true }, { key: 'total', label: 'On hand (all)', type: 'qty', total: true }]} />
+  )
+}
+function StockByLocation() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const whs = idx.data.warehouses.filter(w => scope.has(w.id))
+  const stocked = new Set(idx.sorted.map(m => key(m.sku, m.wh)))
+  return (
+    <div>
+      <PageHeader title="Stock by Location" subtitle={<><ScopeBadge /> <span className="muted">Available quantity per warehouse. Red cells are below reorder level.</span></>} />
+      {!whs.length ? <EmptyState title="No warehouses in this branch">Add one under Branches.</EmptyState> : (
+        <div className="card table-card"><div className="table-wrap"><table className="dt matrix">
+          <thead><tr><th>SKU</th><th>Item</th>{whs.map(w => <th key={w.id} className="num">{w.name.replace(' Warehouse', '')}</th>)}<th className="num">Total</th></tr></thead>
+          <tbody>{idx.data.items.map(i => {
+            const vals = whs.map(w => ({ w, q: idx.balance.get(key(i.sku, w.id)) ?? 0, a: (idx.balance.get(key(i.sku, w.id)) ?? 0) - (idx.reserved.get(key(i.sku, w.id)) ?? 0) }))
+            return <tr key={i.sku} className="clickable" onClick={() => openDrawer({ kind: 'item', sku: i.sku })}><td><b>{i.sku}</b></td><td>{i.name}</td>
+              {vals.map(v => <td key={v.w.id} className={cx('num', stocked.has(key(i.sku, v.w.id)) && v.a < i.reorderLevel && 'cell-low')}>{stocked.has(key(i.sku, v.w.id)) ? fmtQty(v.q) : <span className="muted">—</span>}</td>)}
+              <td className="num"><b>{fmtQty(vals.reduce((s, v) => s + v.q, 0))}</b> <span className="muted small">{i.uom}</span></td></tr>
+          })}</tbody></table></div></div>
+      )}
+    </div>
+  )
+}
+function Transfers() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('All')
+  const rows: Row[] = [...idx.data.transfers].reverse().filter(t => (scope.has(t.fromWh) || scope.has(t.toWh)) && (tab === 'All' || t.status === tab)).map(t => ({
+    _id: t.id, no: t.no, date: t.date, from: idx.whs.get(t.fromWh)?.name, to: idx.whs.get(t.toWh)?.name, status: t.status, items: t.lines.map(l => `${l.qty} × ${l.sku}`).join(', '),
+    qty: t.lines.reduce((s, l) => s + l.qty, 0), outstanding: t.dispatch ? t.lines.reduce((s, l) => s + l.qty - l.received, 0) : 0, dispatched: t.dispatch?.date ?? '',
+  }))
+  return <ListPage title="Transfers" sub="Draft, dispatch and receive stock between warehouses." rows={rows} onRow={r => openDrawer({ kind: 'transfer', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['All', 'Draft', 'In Transit', 'Partially Received', 'Received'] }}
+    actions={<Btn perm={['inventory', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'transfer-new' })} data-testid="new-transfer">New transfer</Btn>}
+    cols={[{ key: 'no', label: 'Transfer' }, { key: 'date', label: 'Created', type: 'date' }, { key: 'from', label: 'From' }, { key: 'to', label: 'To' }, { key: 'items', label: 'Lines' },
+      { key: 'dispatched', label: 'Dispatched', type: 'date' }, { key: 'outstanding', label: 'In transit', type: 'num' }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
+
+/* ---------------- Procurement ---------------- */
+function PurchaseOrders() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('All')
+  const rows: Row[] = [...idx.data.pos].reverse().filter(p => scope.has(p.wh) && (tab === 'All' || p.status === tab)).map(p => ({
+    _id: p.id, no: p.no, date: p.date, expected: p.expected, supplier: idx.suppliers.get(p.supplierId)?.name, wh: idx.whs.get(p.wh)?.name, status: p.status,
+    value: p.lines.reduce((s, l) => s + l.qty * l.cost, 0), remaining: p.lines.reduce((s, l) => s + (l.qty - l.received) * l.cost, 0),
+    overdue: p.status !== 'Received' && p.expected < today() ? daysBetween(p.expected, today()) : 0,
+  }))
+  return <ListPage title="Purchase Orders" sub="Issue orders, receive goods fully or partially, and see the illustrative finance posting." rows={rows} onRow={r => openDrawer({ kind: 'po', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['All', 'Open', 'Partially Received', 'Received'] }}
+    actions={<Btn perm={['procurement', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'po-new' })}>New purchase order</Btn>}
+    cols={[{ key: 'no', label: 'PO' }, { key: 'date', label: 'Ordered', type: 'date' }, { key: 'expected', label: 'Expected', type: 'date' }, { key: 'supplier', label: 'Supplier' }, { key: 'wh', label: 'Deliver to' },
+      { key: 'value', label: 'Net value', type: 'aed', total: true }, { key: 'remaining', label: 'Remaining value', type: 'aed', total: true },
+      { key: 'status', label: 'Status', render: r => <>{<StatusBadge status={r.status} />} {r.overdue > 0 && <StatusBadge status="Overdue" />}</> }]} />
+}
+function GoodsReceipts() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const rows: Row[] = idx.data.pos.filter(p => scope.has(p.wh)).flatMap(p => p.receipts.map(r => ({ _id: r.id, _po: p.id, no: r.no, date: r.date, po: p.no, supplier: idx.suppliers.get(p.supplierId)?.name, wh: idx.whs.get(p.wh)?.name, lines: r.lines.map(l => `${l.qty} × ${l.sku}`).join(', '),
+    value: r.lines.reduce((s, l) => s + l.qty * (p.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0) }))).sort((a, b) => b.date.localeCompare(a.date))
+  return <ListPage title="Goods Receipts" sub="Every receipt posted against a purchase order." rows={rows} onRow={r => openDrawer({ kind: 'po', id: r._po })}
+    cols={[{ key: 'no', label: 'GRN' }, { key: 'date', label: 'Received', type: 'date' }, { key: 'po', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'wh', label: 'Warehouse' }, { key: 'lines', label: 'Lines' }, { key: 'value', label: 'Net value', type: 'aed', total: true }]} />
+}
+
+/* ---------------- Sales ---------------- */
+function SalesOrders() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('All')
+  const rows: Row[] = [...idx.data.salesOrders].reverse().filter(s => scope.has(s.wh) && (tab === 'All' || s.status === tab)).map(s => ({
+    _id: s.id, no: s.no, date: s.date, customer: idx.customers.get(s.customerId)?.name, wh: idx.whs.get(s.wh)?.name, status: s.status, delivered: s.delivery?.date ?? '', value: s.lines.reduce((a, l) => a + l.qty * l.price, 0),
+  }))
+  return <ListPage title="Sales Orders" sub="Confirm orders and deliveries. Deliveries issue stock and raise an invoice." rows={rows} onRow={r => openDrawer({ kind: 'so', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['All', 'Confirmed', 'Delivered'] }}
+    actions={<Btn perm={['sales', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'so-new' })}>New sales order</Btn>}
+    cols={[{ key: 'no', label: 'Order' }, { key: 'date', label: 'Ordered', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'wh', label: 'Ship from' }, { key: 'delivered', label: 'Delivered', type: 'date' }, { key: 'value', label: 'Net value', type: 'aed', total: true }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
+function Invoices() {
+  const { idx, openDrawer, prefs } = useApp()
+  const rows: Row[] = [...idx.data.invoices].reverse().filter(i => prefs.branch === 'all' || i.branchId === prefs.branch).map(i => ({ _id: i.id, no: i.no, date: i.date, due: i.dueDate, customer: idx.customers.get(i.customerId)?.name, branch: idx.branches.get(i.branchId)?.name, total: i.total, balance: invoiceBalance(i),
+    status: invoiceBalance(i) <= 0 ? 'Paid' : i.dueDate < today() ? 'Overdue' : 'Open' }))
+  return <ListPage title="Invoices" sub="Seeded and delivery-generated invoices. Values include 5% VAT (demo scope)." rows={rows} onRow={r => openDrawer({ kind: 'invoice', id: r._id })}
+    cols={[{ key: 'no', label: 'Invoice' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'due', label: 'Due', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'branch', label: 'Branch' }, { key: 'total', label: 'Total', type: 'aed', total: true }, { key: 'balance', label: 'Balance', type: 'aed', total: true }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
+
+/* ---------------- Finance ---------------- */
+function Balances() {
+  const { idx, openDrawer } = useApp()
+  const rows: Row[] = idx.data.customers.map(c => {
+    const inv = idx.data.invoices.filter(i => i.customerId === c.id)
+    const bal = inv.reduce((s, i) => s + invoiceBalance(i), 0)
+    const overdue = inv.filter(i => i.dueDate < today()).reduce((s, i) => s + invoiceBalance(i), 0)
+    return { _id: c.id, name: c.name, city: c.city, terms: `${c.creditDays} days`, invoiced: inv.reduce((s, i) => s + i.total, 0), paid: inv.reduce((s, i) => s + i.paid, 0), balance: bal, overdue }
+  })
+  return <ListPage scope={false} title="Customer Balances" sub="Outstanding balance per customer. See Reports › Receivables Aging for age buckets." rows={rows} onRow={r => openDrawer({ kind: 'party', type: 'customers', id: r._id })}
+    cols={[{ key: 'name', label: 'Customer' }, { key: 'city', label: 'City' }, { key: 'terms', label: 'Terms' }, { key: 'invoiced', label: 'Invoiced', type: 'aed', total: true }, { key: 'paid', label: 'Paid', type: 'aed', total: true }, { key: 'balance', label: 'Balance', type: 'aed', total: true }, { key: 'overdue', label: 'Overdue', type: 'aed', total: true }]} />
+}
+
+/* ---------------- CRM ---------------- */
+function Parties({ type }: { type: 'customers' | 'suppliers' }) {
+  const { idx, openDrawer } = useApp()
+  const rows: Row[] = idx.data[type].map(p => ({ _id: p.id, ...p, balance: type === 'customers' ? idx.data.invoices.filter(i => i.customerId === p.id).reduce((s, i) => s + invoiceBalance(i), 0) : 0 }))
+  const stages = ['Lead', 'Qualified', 'Customer', 'Inactive']
+  return (
+    <>
+      {type === 'customers' && <div className="pipeline">{stages.map(s => <div key={s} className="pipe"><span>{s}</span><b>{idx.data.customers.filter(c => c.stage === s).length}</b></div>)}</div>}
+      <ListPage scope={false} title={type === 'customers' ? 'Customers' : 'Suppliers'} sub={type === 'customers' ? 'Customer master with contacts and a simple lead stage.' : 'Supplier master with contacts and terms.'} rows={rows}
+        onRow={r => openDrawer({ kind: 'party', type, id: r._id })}
+        actions={<Btn perm={['crm', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'party-new', type })}>New {type === 'customers' ? 'customer' : 'supplier'}</Btn>}
+        cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'contact', label: 'Contact' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'city', label: 'City' },
+          ...(type === 'customers' ? [{ key: 'stage', label: 'Stage', render: (r: Row) => <StatusBadge status={r.stage} /> }, { key: 'balance', label: 'Balance', type: 'aed' as const, total: true }] : [{ key: 'creditDays', label: 'Terms (days)', type: 'num' as const }])]} />
+    </>
+  )
+}
+
+/* ---------------- Branches ---------------- */
+function Locations() {
+  const { idx, openDrawer, setPrefs, navigate } = useApp()
+  return (
+    <div>
+      <PageHeader title="Branches & Warehouses" subtitle={<span className="muted">Locations that hold stock. Select one to view its stock.</span>}
+        actions={<><Btn perm={['branches', 'create']} icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'branch-new' })}>New branch</Btn><Btn perm={['branches', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'warehouse-new' })}>New warehouse</Btn></>} />
+      <div className="branch-grid">
+        {idx.data.branches.map(b => {
+          const whs = idx.data.warehouses.filter(w => w.branchId === b.id)
+          return (
+            <Section key={b.id} title={<>{b.name} <span className="muted small">{b.code}</span></>}>
+              {!whs.length && <EmptyState title="No warehouses yet" action={<Btn size="sm" onClick={() => openDrawer({ kind: 'warehouse-new' })}>Add warehouse</Btn>} />}
+              {whs.map(w => {
+                let value = 0, skus = 0
+                for (const i of idx.data.items) { const q = idx.balance.get(key(i.sku, w.id)) ?? 0; if (q) { skus++; value += q * avgCostAsOf(idx, i.sku, today()) } }
+                return (
+                  <div key={w.id} className="wh-row">
+                    <div><b>{w.name}</b><div className="muted small">{w.code} · {skus} SKUs · {fmtAED(value)}</div></div>
+                    <Btn size="sm" onClick={() => { setPrefs(p => ({ ...p, branch: b.id, warehouse: w.id })); navigate({ module: 'inventory', page: 'stock' }) }}>View stock</Btn>
+                  </div>
+                )
+              })}
+            </Section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function ModulePage({ route }: { route: Route }) {
+  const m = moduleById(route.module as ModuleId)
+  const page = route.page ?? m.pages[0].id
+  switch (`${route.module}/${page}`) {
+    case 'inventory/items': return <Items />
+    case 'inventory/stock': return <StockByLocation />
+    case 'inventory/transfers': return <Transfers />
+    case 'procurement/orders': return <PurchaseOrders />
+    case 'procurement/receipts': return <GoodsReceipts />
+    case 'sales/orders': return <SalesOrders />
+    case 'sales/invoices': return <Invoices />
+    case 'finance/pnl': return <ProfitLoss />
+    case 'finance/balance-sheet': return <BalanceSheetPage />
+    case 'finance/trial-balance': return <TrialBalancePage />
+    case 'finance/ledger': return <GeneralLedger />
+    case 'finance/journal': return <JournalEntries />
+    case 'finance/accounts': return <ChartOfAccounts />
+    case 'finance/bills': return <Bills />
+    case 'finance/supplier-payments': return <PaymentsList kind="supplier" />
+    case 'finance/balances': return <Balances />
+    case 'finance/receipts': return <PaymentsList kind="receipt" />
+    case 'finance/bank': return <BankCash />
+    case 'finance/vat': return <VatSummary />
+    case 'hr/employees': return <Employees />
+    case 'hr/documents': return <Documents />
+    case 'hr/attendance': return <AttendancePage />
+    case 'hr/leave': return <LeavePage />
+    case 'hr/payroll': return <PayrollPage />
+    case 'hr/gratuity': return <Gratuity />
+    case 'crm/pipeline': return <Pipeline />
+    case 'crm/customers': return <Parties type="customers" />
+    case 'crm/suppliers': return <Parties type="suppliers" />
+    case 'branches/locations': return <Locations />
+    default: return <EmptyState title="Page not found">Pick a page from the menu.</EmptyState>
+  }
+}

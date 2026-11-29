@@ -1,0 +1,368 @@
+import type {
+  Data, DocLine, Item, Movement, MovementKind, DocType, Transfer, PurchaseOrder, SalesOrder,
+  Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage,
+} from './types'
+import { addDays, round2, today, uid } from './util'
+
+export const VAT_RATE = 0.05
+export class PostingError extends Error {}
+const fail = (msg: string): never => { throw new PostingError(msg) }
+
+/* ---------------- numbering & low-level posting ---------------- */
+export function nextNo(d: Data, prefix: string, width = 4): string {
+  d.counters[prefix] = (d.counters[prefix] ?? 0) + 1
+  return `${prefix}-${String(d.counters[prefix]).padStart(width, '0')}`
+}
+function post(d: Data, m: { date: string; sku: string; wh: string; qty: number; kind: MovementKind;
+  docType: DocType; docId: string; docNo: string; refNo: string; unitCost?: number; party?: string }) {
+  d.seq += 1
+  const mv: Movement = { id: `mv_${d.seq}`, seq: d.seq, ...m }
+  d.movements.push(mv)
+}
+export const key = (sku: string, wh: string) => `${sku}|${wh}`
+export function balance(d: Data, sku: string, wh: string): number {
+  let q = 0
+  for (const m of d.movements) if (m.sku === sku && m.wh === wh) q += m.qty
+  return q
+}
+export function reservedQty(d: Data, sku: string, wh: string, excludeSo?: string): number {
+  let q = 0
+  for (const so of d.salesOrders) {
+    if (so.status !== 'Confirmed' || so.wh !== wh || so.id === excludeSo) continue
+    for (const l of so.lines) if (l.sku === sku) q += l.qty
+  }
+  return q
+}
+const item = (d: Data, sku: string): Item => d.items.find(i => i.sku === sku) ?? fail(`Unknown SKU ${sku}`)
+const whName = (d: Data, id: string) => d.warehouses.find(w => w.id === id)?.name ?? fail(`Unknown warehouse`)
+function cleanLines<T extends DocLine>(lines: T[]): T[] {
+  const out = lines.filter(l => l.sku && l.qty > 0)
+  if (!out.length) fail('Add at least one line with a quantity above zero.')
+  const seen = new Set<string>()
+  for (const l of out) {
+    if (!Number.isInteger(l.qty)) fail(`Quantity for ${l.sku} must be a whole number.`)
+    if (seen.has(l.sku)) fail(`${l.sku} appears twice. Combine it into one line.`)
+    seen.add(l.sku); item(dRef!, l.sku)
+  }
+  return out
+}
+let dRef: Data | null = null
+
+/* ---------------- transfers ---------------- */
+export function createTransfer(d: Data, p: { fromWh: string; toWh: string; lines: DocLine[]; date?: string; note?: string }): Transfer {
+  dRef = d
+  if (!p.fromWh || !p.toWh) fail('Choose both a source and a destination warehouse.')
+  if (p.fromWh === p.toWh) fail('Source and destination must be different warehouses.')
+  whName(d, p.fromWh); whName(d, p.toWh)
+  const lines = cleanLines(p.lines)
+  const t: Transfer = {
+    id: uid('trf'), no: nextNo(d, 'TRF'), date: p.date ?? today(), fromWh: p.fromWh, toWh: p.toWh,
+    status: 'Draft', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, received: 0 })), receipts: [], note: p.note ?? '',
+  }
+  d.transfers.push(t)
+  return t
+}
+export function updateTransferDraft(d: Data, id: string, p: { fromWh: string; toWh: string; lines: DocLine[]; note?: string }) {
+  dRef = d
+  const t = d.transfers.find(x => x.id === id) ?? fail('Transfer not found.')
+  if (t.status !== 'Draft') fail(`${t.no} is already ${t.status.toLowerCase()} and can no longer be edited.`)
+  if (p.fromWh === p.toWh) fail('Source and destination must be different warehouses.')
+  const lines = cleanLines(p.lines)
+  t.fromWh = p.fromWh; t.toWh = p.toWh; t.note = p.note ?? t.note
+  t.lines = lines.map(l => ({ sku: l.sku, qty: l.qty, received: 0 }))
+}
+export function dispatchTransfer(d: Data, id: string, date = today()) {
+  dRef = d
+  const t = d.transfers.find(x => x.id === id) ?? fail('Transfer not found.')
+  if (t.status !== 'Draft' || t.dispatch) fail(`${t.no} has already been dispatched. Duplicate posting was blocked.`)
+  for (const l of t.lines) {
+    const avail = balance(d, l.sku, t.fromWh) - reservedQty(d, l.sku, t.fromWh)
+    if (l.qty > avail) fail(`Not enough ${l.sku} in ${whName(d, t.fromWh)}: ${avail} available, ${l.qty} requested.`)
+  }
+  const no = nextNo(d, 'DSP')
+  for (const l of t.lines) post(d, { date, sku: l.sku, wh: t.fromWh, qty: -l.qty, kind: 'TRANSFER_OUT', docType: 'TRF', docId: t.id, docNo: t.no, refNo: no, party: whName(d, t.toWh) })
+  t.dispatch = { id: uid('dsp'), no, date, lines: t.lines.map(l => ({ sku: l.sku, qty: l.qty })), wh: t.fromWh }
+  t.status = 'In Transit'
+}
+export function receiveTransfer(d: Data, id: string, lines: DocLine[], date = today()) {
+  dRef = d
+  const t = d.transfers.find(x => x.id === id) ?? fail('Transfer not found.')
+  if (t.status === 'Draft') fail(`${t.no} has not been dispatched yet.`)
+  if (t.status === 'Received') fail(`${t.no} is already fully received. Duplicate posting was blocked.`)
+  const rec = lines.filter(l => l.qty > 0)
+  if (!rec.length) fail('Enter a received quantity above zero for at least one line.')
+  for (const r of rec) {
+    const l = t.lines.find(x => x.sku === r.sku) ?? fail(`${r.sku} is not on ${t.no}.`)
+    if (!Number.isInteger(r.qty)) fail('Received quantity must be a whole number.')
+    const outstanding = l.qty - l.received
+    if (r.qty > outstanding) fail(`Cannot receive ${r.qty} × ${r.sku}: only ${outstanding} outstanding on ${t.no}.`)
+  }
+  const no = nextNo(d, 'RCV')
+  for (const r of rec) {
+    const l = t.lines.find(x => x.sku === r.sku)!
+    l.received += r.qty
+    post(d, { date, sku: r.sku, wh: t.toWh, qty: r.qty, kind: 'TRANSFER_IN', docType: 'TRF', docId: t.id, docNo: t.no, refNo: no, party: whName(d, t.fromWh) })
+  }
+  t.receipts.push({ id: uid('rcv'), no, date, lines: rec.map(r => ({ sku: r.sku, qty: r.qty })), wh: t.toWh })
+  t.status = t.lines.every(l => l.received >= l.qty) ? 'Received' : 'Partially Received'
+}
+
+/* ---------------- purchase orders ---------------- */
+export function createPO(d: Data, p: { supplierId: string; wh: string; lines: { sku: string; qty: number; cost: number }[]; date?: string; expected?: string; note?: string }): PurchaseOrder {
+  dRef = d
+  if (!d.suppliers.find(s => s.id === p.supplierId)) fail('Choose a supplier.')
+  whName(d, p.wh)
+  const lines = cleanLines(p.lines)
+  for (const l of lines) if (!(l.cost > 0)) fail(`Enter a unit cost for ${l.sku}.`)
+  const date = p.date ?? today()
+  const po: PurchaseOrder = {
+    id: uid('po'), no: nextNo(d, 'PO'), date, expected: p.expected ?? addDays(date, 7), supplierId: p.supplierId, wh: p.wh,
+    status: 'Open', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: round2(l.cost), received: 0 })), receipts: [], note: p.note ?? '',
+  }
+  d.pos.push(po)
+  return po
+}
+export function receivePO(d: Data, id: string, lines: DocLine[], date = today()) {
+  dRef = d
+  const po = d.pos.find(x => x.id === id) ?? fail('Purchase order not found.')
+  if (po.status === 'Received') fail(`${po.no} is already fully received. Duplicate posting was blocked.`)
+  const rec = lines.filter(l => l.qty > 0)
+  if (!rec.length) fail('Enter a received quantity above zero for at least one line.')
+  for (const r of rec) {
+    const l = po.lines.find(x => x.sku === r.sku) ?? fail(`${r.sku} is not on ${po.no}.`)
+    if (!Number.isInteger(r.qty)) fail('Received quantity must be a whole number.')
+    if (r.qty > l.qty - l.received) fail(`Cannot receive ${r.qty} × ${r.sku}: only ${l.qty - l.received} remaining on ${po.no}.`)
+  }
+  const sup = d.suppliers.find(s => s.id === po.supplierId)?.name
+  const no = nextNo(d, 'GRN')
+  for (const r of rec) {
+    const l = po.lines.find(x => x.sku === r.sku)!
+    l.received += r.qty
+    post(d, { date, sku: r.sku, wh: po.wh, qty: r.qty, kind: 'RECEIPT', docType: 'PO', docId: po.id, docNo: po.no, refNo: no, unitCost: l.cost, party: sup })
+  }
+  po.receipts.push({ id: uid('grn'), no, date, lines: rec.map(r => ({ sku: r.sku, qty: r.qty })), wh: po.wh })
+  po.status = po.lines.every(l => l.received >= l.qty) ? 'Received' : 'Partially Received'
+}
+
+/* ---------------- sales ---------------- */
+export function createSO(d: Data, p: { customerId: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string }): SalesOrder {
+  dRef = d
+  if (!d.customers.find(c => c.id === p.customerId)) fail('Choose a customer.')
+  whName(d, p.wh)
+  const lines = cleanLines(p.lines)
+  for (const l of lines) if (!(l.price > 0)) fail(`Enter a selling price for ${l.sku}.`)
+  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round2(l.price) })) }
+  d.salesOrders.push(so)
+  return so
+}
+export function deliverSO(d: Data, id: string, date = today()): Invoice {
+  dRef = d
+  const so = d.salesOrders.find(x => x.id === id) ?? fail('Sales order not found.')
+  if (so.status === 'Delivered' || so.delivery) fail(`${so.no} has already been delivered. Duplicate posting was blocked.`)
+  for (const l of so.lines) {
+    const avail = balance(d, l.sku, so.wh) - reservedQty(d, l.sku, so.wh, so.id)
+    if (l.qty > avail) fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} available, ${l.qty} ordered.`)
+  }
+  const cust = d.customers.find(c => c.id === so.customerId)!
+  const no = nextNo(d, 'DN')
+  for (const l of so.lines) post(d, { date, sku: l.sku, wh: so.wh, qty: -l.qty, kind: 'ISSUE', docType: 'SO', docId: so.id, docNo: so.no, refNo: no, party: cust.name })
+  so.delivery = { id: uid('dn'), no, date, lines: so.lines.map(l => ({ sku: l.sku, qty: l.qty })), wh: so.wh }
+  so.status = 'Delivered'
+  const net = round2(so.lines.reduce((s, l) => s + l.qty * l.price, 0))
+  const vat = round2(net * VAT_RATE)
+  const branchId = d.warehouses.find(w => w.id === so.wh)!.branchId
+  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0 }
+  d.invoices.push(inv)
+  so.invoiceId = inv.id
+  if (cust.stage && cust.stage !== 'Customer') cust.stage = 'Customer'
+  return inv
+}
+/* ---------------- masters ---------------- */
+export function addItem(d: Data, it: Item) {
+  if (!it.sku.trim() || !it.name.trim()) fail('SKU and item name are required.')
+  if (d.items.some(i => i.sku.toLowerCase() === it.sku.trim().toLowerCase())) fail(`SKU ${it.sku} already exists.`)
+  if (it.barcode && d.items.some(i => i.barcode === it.barcode.trim())) fail(`Barcode ${it.barcode} is already used.`)
+  d.items.push({ ...it, sku: it.sku.trim().toUpperCase(), barcode: it.barcode.trim() })
+}
+export function updateItem(d: Data, sku: string, patch: Partial<Item>) {
+  const it = d.items.find(i => i.sku === sku) ?? fail('Item not found.')
+  if (patch.barcode && d.items.some(i => i.sku !== sku && i.barcode === patch.barcode)) fail(`Barcode ${patch.barcode} is already used.`)
+  Object.assign(it, patch, { sku })
+}
+export function addParty(d: Data, kind: 'customers' | 'suppliers', p: Omit<Party, 'id' | 'code'>): Party {
+  if (!p.name.trim()) fail('Name is required.')
+  const prefix = kind === 'customers' ? 'C' : 'S'
+  const party: Party = { ...p, id: uid(prefix.toLowerCase()), code: nextNo(d, prefix, 3) }
+  d[kind].push(party)
+  return party
+}
+export function updateParty(d: Data, kind: 'customers' | 'suppliers', id: string, patch: Partial<Party>) {
+  const p = d[kind].find(x => x.id === id) ?? fail('Record not found.')
+  Object.assign(p, patch, { id: p.id, code: p.code })
+}
+export function addBranch(d: Data, b: Omit<Branch, 'id'>): Branch {
+  if (!b.name.trim() || !b.code.trim()) fail('Branch code and name are required.')
+  if (d.branches.some(x => x.code.toLowerCase() === b.code.trim().toLowerCase())) fail(`Branch code ${b.code} already exists.`)
+  const br = { ...b, id: `BR-${b.code.trim().toUpperCase()}`, code: b.code.trim().toUpperCase() }
+  d.branches.push(br)
+  return br
+}
+export function addWarehouse(d: Data, w: Omit<Warehouse, 'id'>): Warehouse {
+  if (!w.name.trim() || !w.code.trim()) fail('Warehouse code and name are required.')
+  if (!d.branches.find(b => b.id === w.branchId)) fail('Choose a branch.')
+  const id = `WH-${w.code.trim().toUpperCase()}`
+  if (d.warehouses.some(x => x.id === id)) fail(`Warehouse code ${w.code} already exists.`)
+  const wh = { ...w, id, code: w.code.trim().toUpperCase() }
+  d.warehouses.push(wh)
+  return wh
+}
+export function updateCompany(d: Data, patch: Partial<Data['company']>) {
+  const next = { ...d.company, ...patch }
+  if (!next.name.trim() || !next.legalName.trim()) fail('Company name and legal name are required.')
+  if (next.trn && !/^\d{15}$/.test(next.trn.trim())) fail('A UAE TRN has 15 digits.')
+  d.company = { ...next, currency: 'AED', vatRate: d.company.vatRate }
+}
+export function addAccount(d: Data, a: Account) {
+  if (!a.code.trim() || !a.name.trim()) fail('Ledger code and account name are required.')
+  if (d.accounts.some(x => x.code === a.code.trim())) fail(`Ledger code ${a.code} already exists.`)
+  d.accounts.push({ ...a, code: a.code.trim() })
+  d.accounts.sort((x, y) => x.code.localeCompare(y.code))
+}
+
+/* =================== calculations (shared by every report) =================== */
+export interface Index {
+  data: Data
+  items: Map<string, Item>; whs: Map<string, Warehouse>; branches: Map<string, Branch>
+  customers: Map<string, Party>; suppliers: Map<string, Party>
+  sorted: Movement[]
+  movCost: Map<string, number>
+  avgTimeline: Map<string, { date: string; avg: number }[]>
+  balance: Map<string, number>
+  reserved: Map<string, number>
+}
+export function buildIndex(data: Data): Index {
+  const sorted = [...data.movements].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.seq - b.seq))
+  const items = new Map(data.items.map(i => [i.sku, i]))
+  const state = new Map<string, { qty: number; avg: number }>()
+  const movCost = new Map<string, number>()
+  const avgTimeline = new Map<string, { date: string; avg: number }[]>()
+  const bal = new Map<string, number>()
+  for (const m of sorted) {
+    const st = state.get(m.sku) ?? { qty: 0, avg: items.get(m.sku)?.cost ?? 0 }
+    if (m.kind === 'OPENING' || m.kind === 'RECEIPT') {
+      const c = m.unitCost ?? st.avg
+      st.avg = st.qty <= 0 ? c : (st.qty * st.avg + m.qty * c) / (st.qty + m.qty)
+      st.qty += m.qty
+      movCost.set(m.id, c)
+    } else {
+      movCost.set(m.id, st.avg)
+      if (m.kind === 'ISSUE') st.qty += m.qty
+    }
+    state.set(m.sku, st)
+    const tl = avgTimeline.get(m.sku) ?? []
+    tl.push({ date: m.date, avg: st.avg }); avgTimeline.set(m.sku, tl)
+    bal.set(key(m.sku, m.wh), (bal.get(key(m.sku, m.wh)) ?? 0) + m.qty)
+  }
+  const reserved = new Map<string, number>()
+  for (const so of data.salesOrders) if (so.status === 'Confirmed') for (const l of so.lines) reserved.set(key(l.sku, so.wh), (reserved.get(key(l.sku, so.wh)) ?? 0) + l.qty)
+  return {
+    data, items, whs: new Map(data.warehouses.map(w => [w.id, w])), branches: new Map(data.branches.map(b => [b.id, b])),
+    customers: new Map(data.customers.map(c => [c.id, c])), suppliers: new Map(data.suppliers.map(s => [s.id, s])),
+    sorted, movCost, avgTimeline, balance: bal, reserved,
+  }
+}
+export function avgCostAsOf(idx: Index, sku: string, asOf: string): number {
+  const tl = idx.avgTimeline.get(sku)
+  let v = idx.items.get(sku)?.cost ?? 0
+  if (!tl) return v
+  for (const e of tl) { if (e.date > asOf) break; v = e.avg }
+  return v
+}
+export function stockAsOf(idx: Index, asOf: string): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const m of idx.sorted) { if (m.date > asOf) break; out.set(key(m.sku, m.wh), (out.get(key(m.sku, m.wh)) ?? 0) + m.qty) }
+  return out
+}
+export interface TransitLine { transfer: Transfer; sku: string; dispatched: number; received: number; outstanding: number; dispatchDate: string; lastReceipt?: string }
+export function transitLines(idx: Index, asOf: string): TransitLine[] {
+  const out: TransitLine[] = []
+  for (const t of idx.data.transfers) {
+    if (!t.dispatch || t.dispatch.date > asOf) continue
+    for (const l of t.lines) {
+      let received = 0; let last: string | undefined
+      for (const r of t.receipts) if (r.date <= asOf) for (const rl of r.lines) if (rl.sku === l.sku) { received += rl.qty; last = r.date }
+      out.push({ transfer: t, sku: l.sku, dispatched: l.qty, received, outstanding: l.qty - received, dispatchDate: t.dispatch.date, lastReceipt: last })
+    }
+  }
+  return out
+}
+export function whInScope(idx: Index, branch: string, warehouse: string): Warehouse[] {
+  return idx.data.warehouses.filter(w => (branch === 'all' || w.branchId === branch) && (warehouse === 'all' || w.id === warehouse))
+}
+export function invoiceBalance(inv: Invoice) { return round2(inv.total - inv.paid) }
+
+export interface LowStockRow { sku: string; wh: string; onHand: number; reserved: number; available: number; reorder: number; shortfall: number; others: { wh: string; qty: number }[] }
+/** Low stock: per warehouse that has stocked the SKU, available (on hand − reserved) below the item's reorder level. */
+export function lowStock(idx: Index, whIds: Set<string>): LowStockRow[] {
+  const stocked = new Set<string>()
+  for (const m of idx.sorted) stocked.add(key(m.sku, m.wh))
+  const rows: LowStockRow[] = []
+  for (const it of idx.data.items) for (const w of idx.data.warehouses) {
+    if (!whIds.has(w.id) || !stocked.has(key(it.sku, w.id))) continue
+    const onHand = idx.balance.get(key(it.sku, w.id)) ?? 0
+    const reserved = idx.reserved.get(key(it.sku, w.id)) ?? 0
+    const available = onHand - reserved
+    if (available >= it.reorderLevel) continue
+    const others = idx.data.warehouses.filter(o => o.id !== w.id).map(o => ({ wh: o.id, qty: (idx.balance.get(key(it.sku, o.id)) ?? 0) - (idx.reserved.get(key(it.sku, o.id)) ?? 0) })).filter(o => o.qty > 0).sort((a, b) => b.qty - a.qty)
+    rows.push({ sku: it.sku, wh: w.id, onHand, reserved, available, reorder: it.reorderLevel, shortfall: it.reorderLevel - available, others })
+  }
+  return rows
+}
+/** Suggested replenishment: bring available to 2× reorder level, rounded up to a carton of 10. */
+export function suggestQty(available: number, reorder: number) {
+  return Math.max(10, Math.ceil((2 * reorder - available) / 10) * 10)
+}
+
+export function postOpening(d: Data, date: string, lines: { sku: string; wh: string; qty: number; cost: number }[]) {
+  const no = nextNo(d, 'OPN')
+  const id = uid('opn')
+  d.openings.push({ id, no, date })
+  for (const l of lines) if (l.qty > 0) post(d, { date, sku: l.sku, wh: l.wh, qty: l.qty, kind: 'OPENING', docType: 'OPEN', docId: id, docNo: no, refNo: no, unitCost: l.cost })
+}
+export const UOMS: Uom[] = ['PCS', 'ROLL', 'LEN', 'BOX']
+
+/* ---------------- sales pipeline ---------------- */
+export const dealValue = (d: Deal) => round2(d.lines.reduce((s, l) => s + l.qty * l.price, 0))
+export function createDeal(d: Data, p: { title: string; customerId: string; owner: string; stage?: DealStage; expectedClose: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string }): Deal {
+  dRef = d
+  if (!p.title.trim()) fail('Give the deal a short title.')
+  if (!d.customers.find(c => c.id === p.customerId)) fail('Choose a customer or lead.')
+  whName(d, p.wh)
+  const lines = cleanLines(p.lines)
+  for (const l of lines) if (!(l.price > 0)) fail(`Enter a price for ${l.sku}.`)
+  const date = p.date ?? today()
+  const deal: Deal = { id: uid('deal'), no: nextNo(d, 'DL'), title: p.title.trim(), customerId: p.customerId, owner: p.owner || 'Unassigned', stage: p.stage ?? 'Lead',
+    created: date, expectedClose: p.expectedClose || addDays(date, 30), wh: p.wh, lines: lines.map(l => ({ ...l, price: round2(l.price) })), history: [{ date, stage: p.stage ?? 'Lead' }] }
+  d.deals.push(deal)
+  return deal
+}
+export function moveDeal(d: Data, id: string, stage: DealStage, date = today()) {
+  const deal = d.deals.find(x => x.id === id) ?? fail('Deal not found.')
+  if (deal.soId) fail(`${deal.no} is already converted to a sales order and is closed.`)
+  if (deal.stage === stage) return
+  deal.stage = stage
+  deal.history.push({ date, stage })
+  const c = d.customers.find(x => x.id === deal.customerId)
+  if (c && stage !== 'Lost' && c.stage === 'Lead' && stage !== 'Lead') c.stage = 'Qualified'
+}
+export function convertDeal(d: Data, id: string): SalesOrder {
+  dRef = d
+  const deal = d.deals.find(x => x.id === id) ?? fail('Deal not found.')
+  if (deal.soId) fail(`${deal.no} has already been converted. Duplicate sales order was blocked.`)
+  if (deal.stage !== 'Won') fail('Move the deal to Won before creating a sales order.')
+  const so = createSO(d, { customerId: deal.customerId, wh: deal.wh, lines: deal.lines })
+  deal.soId = so.id
+  const c = d.customers.find(x => x.id === deal.customerId)
+  if (c) c.stage = 'Customer'
+  return so
+}

@@ -1,0 +1,248 @@
+import { applyTheme, resolveTheme } from './theme'
+import { setLang } from './i18n'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Data, Filters, ModuleId, Prefs, SavedView } from './types'
+import { buildIndex, PostingError, type Index } from './engine'
+import { DATA_VERSION, seedData } from './seed'
+import { addDays, today, uid } from './util'
+import { can as canFn, allowedBranches, currentUser as curUser, roleOf } from './access'
+import type { AppUser, PermAction, Role } from './types'
+
+export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: { id: string; label: string }[] }[] = [
+  { id: 'reports', label: 'Reports', optional: false, pages: [
+    { id: 'insights', label: 'Company Insights' }, { id: 'overview', label: 'Dashboard' }, { id: 'stock-valuation', label: 'Stock on Hand & Valuation' },
+    { id: 'ledger', label: 'Stock Movement Ledger' }, { id: 'in-transit', label: 'Stock in Transit' }, { id: 'low-stock', label: 'Low Stock' },
+    { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
+    { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },
+  { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }] },
+  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'orders', label: 'Purchase Orders' }, { id: 'receipts', label: 'Goods Receipts' }] },
+  { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }] },
+  { id: 'finance', label: 'Finance', optional: true, pages: [
+    { id: 'pnl', label: 'Profit & Loss' }, { id: 'balance-sheet', label: 'Balance Sheet' }, { id: 'trial-balance', label: 'Trial Balance' },
+    { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'accounts', label: 'Chart of Accounts' },
+    { id: 'bills', label: 'Purchase Bills' }, { id: 'supplier-payments', label: 'Supplier Payments' }, { id: 'balances', label: 'Customer Balances' },
+    { id: 'receipts', label: 'Customer Receipts' }, { id: 'bank', label: 'Bank & Cash' }, { id: 'vat', label: 'VAT Summary' }] },
+  { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }] },
+  { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
+    { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },
+    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'gratuity', label: 'End of Service' }] },
+  { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
+  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'demo', label: 'Sample Data' }] },
+]
+export const moduleById = (id: ModuleId) => MODULES.find(m => m.id === id)!
+export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
+  ...MODULES.map(m => ({ id: m.id, label: m.label, route: { module: m.id } as Route })),
+  { id: 'report:low-stock', label: 'Low Stock', route: { module: 'reports', page: 'low-stock' } },
+  { id: 'report:ledger', label: 'Movement Ledger', route: { module: 'reports', page: 'ledger' } },
+  { id: 'report:in-transit', label: 'Stock in Transit', route: { module: 'reports', page: 'in-transit' } },
+  { id: 'inventory:transfers', label: 'Transfers', route: { module: 'inventory', page: 'transfers' } },
+  { id: 'procurement:orders', label: 'Purchase Orders', route: { module: 'procurement', page: 'orders' } },
+  { id: 'crm:pipeline', label: 'Sales Pipeline', route: { module: 'crm', page: 'pipeline' } },
+]
+export const QUICK_ACTIONS = [
+  { id: 'transfer', label: 'Stock Transfer' }, { id: 'po', label: 'Purchase Order' }, { id: 'so', label: 'Sales Order' }, { id: 'deal', label: 'Pipeline Deal' },
+  { id: 'item', label: 'Item' }, { id: 'customer', label: 'Customer' }, { id: 'supplier', label: 'Supplier' }, { id: 'warehouse', label: 'Warehouse' },
+] as const
+
+export function defaultPrefs(): Prefs {
+  return {
+    sections: [
+      { id: 'insights', label: 'Insights', modules: ['reports'] },
+      { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales'] },
+      { id: 'money', label: 'Finance & Relationships', modules: ['finance', 'crm'] },
+      { id: 'people', label: 'People', modules: ['hr'] },
+      { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
+    ],
+    hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'so', 'item'],
+    defaultBranch: 'all', landing: 'reports', sidebarCollapsed: false, presentation: false, branch: 'all', warehouse: 'all', demoGuide: true, navLayout: 'top', currentUser: 'u1', v: 3,
+  }
+}
+export function defaultFilters(): Omit<Filters, 'branch' | 'warehouse'> {
+  const t = today()
+  return { asOf: t, from: addDays(t, -29), to: t, category: 'all', group: 'all', sku: 'all', customer: 'all', segment: null }
+}
+
+export interface Route { module: ModuleId; page?: string }
+export type DrawerSpec =
+  | { kind: 'item'; sku: string } | { kind: 'item-new' } | { kind: 'item-edit'; sku: string }
+  | { kind: 'transfer'; id: string } | { kind: 'transfer-new'; preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }
+  | { kind: 'po'; id: string } | { kind: 'po-new'; preset?: { sku?: string; wh?: string; qty?: number } }
+  | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string } }
+  | { kind: 'invoice'; id: string }
+  | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
+  | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
+  | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
+  | { kind: 'journal'; id: string } | { kind: 'journal-new' }
+  | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
+
+export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; columns: string[] | null; sort: SavedView['sort']; groupBy: string; viewId: string | null }
+export interface Toast { id: string; kind: 'ok' | 'err' | 'info'; text: string }
+
+const LS = { data: 'qanat.data', prefs: 'qanat.prefs', views: 'qanat.views', reports: 'qanat.reportState' }
+function load<T>(k: string, fallback: () => T, valid: (v: T) => boolean = () => true, store: Storage = localStorage): T {
+  try { const raw = store.getItem(k); if (raw) { const v = JSON.parse(raw) as T; if (valid(v)) return v } } catch { /* ignore */ }
+  return fallback()
+}
+
+function save(store: Storage, k: string, v: unknown) { try { store.setItem(k, JSON.stringify(v)) } catch { /* storage unavailable: keep working in memory */ } }
+
+interface Ctx {
+  data: Data; idx: Index; prefs: Prefs; views: SavedView[]
+  route: Route; navigate: (r: Route) => void
+  drawers: DrawerSpec[]; openDrawer: (d: DrawerSpec, replace?: boolean) => void; closeDrawer: () => void; closeAllDrawers: () => void
+  act: (fn: (d: Data) => unknown, ok?: string) => boolean
+  setPrefs: (fn: (p: Prefs) => Prefs) => void
+  setViews: (fn: (v: SavedView[]) => SavedView[]) => void
+  reportState: Record<string, ReportState>; setReportState: (id: string, fn: (s: ReportState) => ReportState) => void
+  toasts: Toast[]; toast: (kind: Toast['kind'], text: string) => void
+  resetDemo: (resetPrefs: boolean) => void
+  demoProgress: Record<string, boolean>; markDemo: (k: string) => void
+  busy: boolean
+  can: (m: ModuleId, a: PermAction) => boolean; user: AppUser; role: Role; branchesAllowed: string[] | 'all'; shown: (m: ModuleId) => boolean
+  pagesOf: (m: ModuleId) => { id: string; label: string }[]; defaultPage: (m: ModuleId) => string
+  signedIn: boolean; signIn: (userId: string) => void; signOut: () => void
+  tour: boolean; setTour: (on: boolean) => void
+}
+const C = createContext<Ctx | null>(null)
+export const useApp = () => useContext(C)!
+
+function parseHash(landing: ModuleId): Route {
+  const h = location.hash.replace(/^#\/?/, '')
+  const [m, p] = h.split('/')
+  if (m && MODULES.some(x => x.id === m)) return { module: m as ModuleId, page: p || undefined }
+  return { module: landing }
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<Data>(() => load(LS.data, seedData, v => v.version === DATA_VERSION))
+  const dataRef = useRef(data)
+  const [prefs, setPrefsState] = useState<Prefs>(() => {
+    const saved = load<Prefs>(LS.prefs, defaultPrefs, v => Array.isArray(v.sections))
+    const p = { ...defaultPrefs(), ...saved }
+    // preferences saved by an older version: switch to the new default top menu once
+    if ((saved.v ?? 1) < 2) { p.navLayout = 'top'; p.v = 2 }
+    // HR & Payroll arrived in v3: give it its own menu group if no group holds it yet
+    if (!p.sections.some(x => x.modules.includes('hr'))) { const at = Math.max(0, p.sections.findIndex(x => x.id === 'setup')); p.sections = [...p.sections.slice(0, at), { id: 'people', label: 'People', modules: ['hr'] }, ...p.sections.slice(at)] }
+    p.v = 3
+    // A new browser session starts on the user's default branch; reloads keep the active one.
+    try {
+      if (!sessionStorage.getItem('qanat.session')) { p.branch = p.defaultBranch; p.warehouse = 'all'; sessionStorage.setItem('qanat.session', '1') }
+    } catch { /* ignore */ }
+    return p
+  })
+  const [views, setViewsState] = useState<SavedView[]>(() => load(LS.views, () => []))
+  const [reportState, setRS] = useState<Record<string, ReportState>>(() => load(LS.reports, () => ({}), () => true, sessionStorage))
+  const [route, setRoute] = useState<Route>(() => parseHash(prefs.landing))
+  const [drawers, setDrawers] = useState<DrawerSpec[]>([])
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [busy, setBusy] = useState(false)
+  const [signedIn, setSignedIn] = useState(() => { try { return !!sessionStorage.getItem('qanat.auth') } catch { return true } })
+  const [tour, setTour] = useState(false)
+  const [demoProgress, setDemoProgress] = useState<Record<string, boolean>>(() => load('qanat.demo', () => ({}), () => true, sessionStorage))
+
+  useEffect(() => { save(localStorage, LS.data, data) }, [data])
+  useEffect(() => { save(localStorage, LS.prefs, prefs) }, [prefs])
+  useEffect(() => { save(localStorage, LS.views, views) }, [views])
+  useEffect(() => { save(sessionStorage, LS.reports, reportState) }, [reportState])
+  useEffect(() => { save(sessionStorage, 'qanat.demo', demoProgress) }, [demoProgress])
+  useEffect(() => {
+    const on = () => setRoute(parseHash(prefs.landing))
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [prefs.landing])
+  useEffect(() => {
+    // keep several open tabs in step so a stale tab cannot post the same document twice
+    const on = (e: StorageEvent) => {
+      if (!e.newValue) return
+      try {
+        if (e.key === LS.data) { const v = JSON.parse(e.newValue) as Data; dataRef.current = v; setData(v) }
+        else if (e.key === LS.views) setViewsState(JSON.parse(e.newValue))
+      } catch { /* ignore */ }
+    }
+    window.addEventListener('storage', on)
+    return () => window.removeEventListener('storage', on)
+  }, [])
+  useEffect(() => { document.documentElement.classList.toggle('presentation', prefs.presentation) }, [prefs.presentation])
+
+  const idx = useMemo(() => buildIndex(data), [data])
+  const toast = useCallback((kind: Toast['kind'], text: string) => {
+    const id = uid('t')
+    setToasts(t => [...t.slice(-1), { id, kind, text }])
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), kind === 'err' ? 6000 : 3800)
+  }, [])
+  const act = useCallback((fn: (d: Data) => unknown, ok?: string) => {
+    const draft = structuredClone(dataRef.current)
+    try {
+      fn(draft)
+    } catch (e) {
+      toast('err', e instanceof PostingError ? e.message : `Something went wrong: ${(e as Error).message}`)
+      return false
+    }
+    dataRef.current = draft
+    setData(draft)
+    // brief cool-down so a double click cannot hit the next posting button that replaces this one
+    setBusy(true); setTimeout(() => setBusy(false), 700)
+    if (ok) toast('ok', ok)
+    return true
+  }, [toast])
+  const navigate = useCallback((r: Route) => {
+    const h = `#/${r.module}${r.page ? '/' + r.page : ''}`
+    if (location.hash !== h) location.hash = h
+    setRoute(r); setDrawers([])
+  }, [])
+  const setPrefs = useCallback((fn: (p: Prefs) => Prefs) => setPrefsState(p => fn(p)), [])
+  const setViews = useCallback((fn: (v: SavedView[]) => SavedView[]) => setViewsState(v => fn(v)), [])
+  const setReportState = useCallback((id: string, fn: (s: ReportState) => ReportState) => setRS(all => {
+    const cur = all[id] ?? { filters: defaultFilters(), columns: null, sort: null, groupBy: '', viewId: null }
+    return { ...all, [id]: fn(cur) }
+  }), [])
+  const resetDemo = useCallback((resetPrefs: boolean) => {
+    const fresh = seedData()
+    dataRef.current = fresh; setData(fresh); setViewsState([]); setRS({}); setDrawers([]); setDemoProgress({})
+    if (resetPrefs) setPrefsState(defaultPrefs())
+    toast('ok', 'Demo data reset. LED-12 is back to 84 in Dubai Main and 6 in Sharjah.')
+  }, [toast])
+  const markDemo = useCallback((k: string) => setDemoProgress(p => (p[k] ? p : { ...p, [k]: true })), [])
+
+  const openDrawer = useCallback((d: DrawerSpec, replace?: boolean) => setDrawers(s => (replace ? [...s.slice(0, -1), d] : [...s, d])), [])
+  const closeDrawer = useCallback(() => setDrawers(s => s.slice(0, -1)), [])
+  const closeAllDrawers = useCallback(() => setDrawers([]), [])
+  useMemo(() => setLang(prefs.lang ?? 'en'), [prefs.lang])
+  useMemo(() => applyTheme(resolveTheme(data.company.theme, data.company.brandColor), !!prefs.dark), [data.company.theme, data.company.brandColor, prefs.dark])
+  const user = curUser(data, prefs.currentUser)
+  const role = roleOf(data, user)
+  const can = useCallback((m: ModuleId, a: PermAction) => canFn(data, prefs.currentUser, m, a), [data, prefs.currentUser])
+  const branchesAllowed = allowedBranches(data, prefs.currentUser)
+  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && can(m, 'view'), [prefs.hidden, can])
+  const pagesOf = useCallback((m: ModuleId) => moduleById(m).pages.filter(p => !(m === 'reports' && p.id === 'insights' && !can('finance', 'view'))), [can])
+  const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') ? 'insights' : 'overview') : moduleById(m).pages[0].id), [role.id, can])
+  // keep the active branch inside the signed-in user's scope
+  useEffect(() => {
+    if (branchesAllowed !== 'all' && !branchesAllowed.includes(prefs.branch)) setPrefsState(p => ({ ...p, branch: branchesAllowed[0] ?? 'all', warehouse: 'all' }))
+  }, [branchesAllowed, prefs.branch])
+  const signIn = useCallback((userId: string) => {
+    const u = data.users.find(x => x.id === userId)
+    try { sessionStorage.setItem('qanat.auth', userId) } catch { /* ignore */ }
+    setPrefsState(p => ({ ...p, currentUser: userId, branch: !u || u.branches === 'all' ? p.defaultBranch : u.branches[0], warehouse: 'all' }))
+    setSignedIn(true); setDrawers([])
+    const h = '#/reports'; if (location.hash !== h) location.hash = h
+    setRoute({ module: 'reports' })
+    if (!prefs.tourDone) setTimeout(() => setTour(true), 450)
+  }, [data.users, prefs.tourDone])
+  const signOut = useCallback(() => { try { sessionStorage.removeItem('qanat.auth') } catch { /* ignore */ } setSignedIn(false); setDrawers([]); setTour(false) }, [])
+  const value: Ctx = {
+    data, idx, prefs, views, route, navigate, drawers,
+    openDrawer, closeDrawer, closeAllDrawers,
+    act, setPrefs, setViews, reportState, setReportState, toasts, toast, resetDemo, demoProgress, markDemo, busy, can, user, role, branchesAllowed, shown, pagesOf, defaultPage,
+    signedIn, signIn, signOut, tour, setTour,
+  }
+  return <C.Provider value={value}>{children}</C.Provider>
+}
+
+/** Names for the active branch / warehouse context, shown on reports and documents. */
+export function useScope() {
+  const { prefs, idx } = useApp()
+  const branch = prefs.branch === 'all' ? 'All branches' : idx.branches.get(prefs.branch)?.name ?? 'All branches'
+  const warehouse = prefs.warehouse === 'all' ? 'All warehouses' : idx.whs.get(prefs.warehouse)?.name ?? 'All warehouses'
+  return { branch, warehouse, branchId: prefs.branch, warehouseId: prefs.warehouse }
+}

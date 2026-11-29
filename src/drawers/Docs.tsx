@@ -1,0 +1,458 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send } from 'lucide-react'
+import { useApp, useScope, defaultFilters } from '../lib/store'
+import { recordPayment, unbilledReceipts } from '../lib/accounting'
+import { createTransfer, dispatchTransfer, receiveTransfer, createPO, receivePO, createSO, deliverSO, key, suggestQty, avgCostAsOf, invoiceBalance, VAT_RATE } from '../lib/engine'
+import { Drawer, StatusBadge, KV, Field, Section, Badge, DocStepper, AsideBlock, AsideRow, type DocNav } from '../components/ui'
+import type { DrawerSpec } from '../lib/store'
+import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
+import { addDays, cx, fmtAED, fmtDate, fmtQty, round2, today } from '../lib/util'
+
+function useStock() {
+  const { idx } = useApp()
+  return {
+    onHand: (sku: string, wh: string) => idx.balance.get(key(sku, wh)) ?? 0,
+    avail: (sku: string, wh: string) => (idx.balance.get(key(sku, wh)) ?? 0) - (idx.reserved.get(key(sku, wh)) ?? 0),
+    transitTo: (sku: string, wh: string) => idx.data.transfers.filter(t => t.toWh === wh && t.dispatch).reduce((s, t) => s + t.lines.filter(l => l.sku === sku).reduce((a, l) => a + l.qty - l.received, 0), 0),
+  }
+}
+/** Previous / next within a document list, ordered by document number. */
+function useDocNav(label: string, docs: { id: string; no: string }[], id: string, kind: 'transfer' | 'po' | 'so' | 'invoice'): DocNav {
+  const { openDrawer } = useApp()
+  const sorted = [...docs].sort((a, b) => a.no.localeCompare(b.no))
+  const i = sorted.findIndex(x => x.id === id)
+  const go = (j: number) => () => openDrawer({ kind, id: sorted[j].id } as DrawerSpec, true)
+  return { label, pos: i + 1, total: sorted.length, prev: i > 0 ? go(i - 1) : undefined, next: i >= 0 && i < sorted.length - 1 ? go(i + 1) : undefined }
+}
+function PartyBlock({ title, id, type }: { title: string; id: string; type: 'customers' | 'suppliers' }) {
+  const { idx, openDrawer } = useApp()
+  const p = (type === 'customers' ? idx.customers : idx.suppliers).get(id)
+  if (!p) return null
+  return (
+    <AsideBlock title={title}>
+      <button className="link" onClick={() => openDrawer({ kind: 'party', type, id })}>{p.name}</button>
+      <AsideRow label="Contact">{p.contact}</AsideRow>
+      <AsideRow label="Phone">{p.phone}</AsideRow>
+      <AsideRow label="Credit terms">{p.creditDays} days</AsideRow>
+      {p.trn && <AsideRow label="TRN">{p.trn}</AsideRow>}
+    </AsideBlock>
+  )
+}
+function ScopeLine() { const s = useScope(); return <span className="muted small">Working in <b>{s.branch}</b> · {s.warehouse}</span> }
+const WhSelect = ({ value, onChange, label, exclude, testid }: { value: string; onChange: (v: string) => void; label: string; exclude?: string; testid?: string }) => {
+  const { idx } = useApp()
+  return (
+    <Field label={label}>
+      <select value={value} onChange={e => onChange(e.target.value)} data-testid={testid}>
+        <option value="">Choose warehouse…</option>
+        {idx.data.branches.map(b => <optgroup key={b.id} label={b.name}>{idx.data.warehouses.filter(w => w.branchId === b.id && w.id !== exclude).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</optgroup>)}
+      </select>
+    </Field>
+  )
+}
+
+/* =================== ITEM =================== */
+export function ItemDrawer({ sku }: { sku: string }) {
+  const { idx, openDrawer, navigate, setReportState, prefs, setPrefs, markDemo } = useApp()
+  const st = useStock()
+  const it = idx.items.get(sku)
+  const [tab, setTab] = useState<'moves' | 'sales' | 'buys'>('moves')
+  useEffect(() => { if (sku === 'LED-12') markDemo('item') }, [sku, markDemo])
+  if (!it) return <Drawer title="Item not found"><p>This SKU no longer exists.</p></Drawer>
+  const rows = idx.data.warehouses.map(w => ({ w, onHand: st.onHand(sku, w.id), avail: st.avail(sku, w.id), transit: st.transitTo(sku, w.id) }))
+  const stocked = new Set(idx.sorted.filter(m => m.sku === sku).map(m => m.wh))
+  const low = rows.filter(r => stocked.has(r.w.id) && r.avail < it.reorderLevel)
+  const inScope = (wid: string) => (prefs.branch === 'all' || idx.whs.get(wid)!.branchId === prefs.branch) && (prefs.warehouse === 'all' || prefs.warehouse === wid)
+  const target = low.find(r => inScope(r.w.id)) ?? low[0]
+  const best = (to?: string) => rows.filter(r => r.w.id !== to).sort((a, b) => b.avail - a.avail)[0]
+  const history = idx.sorted.filter(m => m.sku === sku).slice(-14).reverse()
+  const avg = avgCostAsOf(idx, sku, today())
+  const openLedger = () => {
+    setReportState('ledger', s => ({ ...s, filters: { ...defaultFilters(), ...s.filters, sku, category: 'all', group: 'all', segment: null }, viewId: null }))
+    setPrefs(p => ({ ...p, branch: 'all', warehouse: 'all' }))
+    navigate({ module: 'reports', page: 'ledger' })
+  }
+  const kindLabel: Record<string, string> = { OPENING: 'Opening', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer out', TRANSFER_IN: 'Transfer in' }
+  const reserved = (wid: string) => idx.reserved.get(key(sku, wid)) ?? 0
+  const totOn = rows.reduce((s, r) => s + r.onHand, 0), totRes = rows.reduce((s, r) => s + reserved(r.w.id), 0), totTransit = rows.reduce((s, r) => s + r.transit, 0)
+  const maxOn = Math.max(1, ...rows.map(r => r.onHand))
+  const sales = idx.data.salesOrders.filter(so => so.lines.some(l => l.sku === sku)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12)
+  const buys = idx.data.pos.filter(po => po.lines.some(l => l.sku === sku)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12)
+  const margin = it.price ? (it.price - avg) / it.price : 0
+  const tabLabel = { moves: 'Recent movements', sales: 'Sales orders', buys: 'Purchase orders' } as const
+  return (
+    <Drawer wide title={<>{it.sku} · {it.name}</>} subtitle={<>Barcode {it.barcode} · {it.category} › {it.group} · Unit {it.uom}</>}
+      head={<div className="item-head" data-testid="item-head">
+        <div><span>Average cost</span><b>{fmtAED(avg)}</b></div>
+        <div><span>List price</span><b>{fmtAED(it.price)}</b></div>
+        <div><span>Margin at list</span><b className={margin < 0.15 ? 'neg' : ''}>{(margin * 100).toFixed(1)}%</b></div>
+        <div><span>Reorder level</span><b>{it.reorderLevel} {it.uom}</b></div>
+        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span></div>
+      </div>}
+      aside={<>
+        <AsideBlock title="Stock position">
+          <AsideRow label="On hand">{fmtQty(totOn)} {it.uom}</AsideRow>
+          <AsideRow label="Reserved for orders">{fmtQty(totRes)}</AsideRow>
+          <AsideRow label="Available">{fmtQty(totOn - totRes)}</AsideRow>
+          <AsideRow label="Inbound in transit">{fmtQty(totTransit)}</AsideRow>
+          <AsideRow label="Value at cost">{fmtAED(totOn * avg)}</AsideRow>
+        </AsideBlock>
+        <AsideBlock title="Stocked at">
+          <div className="aside-chips">{rows.filter(r => stocked.has(r.w.id)).map(r => <span key={r.w.id}>{r.w.name.replace(' Warehouse', '')}</span>)}</div>
+        </AsideBlock>
+      </>}
+      footer={<Actions>
+        <Btn perm={['inventory', 'create']} variant="primary" icon={<Truck size={16} />} data-testid="item-start-transfer" onClick={() => {
+          const to = target?.w.id ?? (prefs.warehouse !== 'all' ? prefs.warehouse : '')
+          const from = best(to)
+          openDrawer({ kind: 'transfer-new', preset: { sku, toWh: to, fromWh: from?.w.id, qty: target ? suggestQty(target.avail, it.reorderLevel) : 10, reason: target ? `${target.w.name} is below reorder level` : undefined } })
+        }}>{target ? `Transfer to ${target.w.name.replace(' Warehouse', '')}` : 'Start transfer'}</Btn>
+        <Btn perm={['procurement', 'create']} icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'po-new', preset: { sku, wh: target?.w.id, qty: target ? suggestQty(target.avail, it.reorderLevel) : undefined } })}>Create purchase order</Btn>
+        <Btn icon={<BookOpen size={16} />} onClick={openLedger} data-testid="item-open-ledger">Movement ledger (all locations)</Btn>
+        <Btn variant="ghost" onClick={() => openDrawer({ kind: 'item-edit', sku })}>Edit item</Btn>
+      </Actions>}>
+      <Section title="Stock by location" actions={<span className="legend-mini"><i className="lg-avail" />Available <i className="lg-res" />Reserved</span>}>
+        <table className="dt" data-testid="item-stock-table">
+          <thead><tr><th>Warehouse</th><th className="num">On hand</th><th className="num">Available</th><th className="num">In transit</th><th style={{ width: '26%' }}>Level</th><th>Status</th></tr></thead>
+          <tbody>{rows.map(r => {
+            const isLow = stocked.has(r.w.id) && r.avail < it.reorderLevel
+            const res = reserved(r.w.id)
+            return (
+              <tr key={r.w.id} className={isLow ? 'row-low' : ''} data-wh={r.w.id}>
+                <td>{r.w.name}<div className="muted small">{idx.branches.get(r.w.branchId)?.name}</div></td>
+                <td className="num" data-testid={`onhand-${r.w.id}`}>{fmtQty(r.onHand)}</td><td className="num">{fmtQty(r.avail)}</td><td className="num">{r.transit ? fmtQty(r.transit) : '—'}</td>
+                <td><span className="stock-bar" title={`${r.avail} available, ${res} reserved`}><span className="sb-avail" style={{ width: `${(Math.max(0, r.avail) / maxOn) * 100}%` }} /><span className="sb-res" style={{ width: `${(res / maxOn) * 100}%` }} />{stocked.has(r.w.id) && <span className="sb-reorder" style={{ left: `${Math.min(100, (it.reorderLevel / maxOn) * 100)}%` }} title={`Reorder level ${it.reorderLevel}`} />}</span></td>
+                <td>{!stocked.has(r.w.id) ? <span className="muted small">Not stocked</span> : isLow ? <StatusBadge status="Low" /> : <StatusBadge status="OK" />}</td>
+              </tr>)
+          })}</tbody>
+        </table>
+      </Section>
+      <Section title={tabLabel[tab]} actions={<div className="seg" role="tablist" aria-label="Item activity">{(['moves', 'sales', 'buys'] as const).map(k => <button key={k} role="tab" aria-selected={tab === k} className={cx('seg-btn', tab === k && 'on')} onClick={() => setTab(k)} data-testid={`item-tab-${k}`}>{tabLabel[k].replace('Recent ', '').replace(/^./, c => c.toUpperCase())}</button>)}</div>}>
+        {tab === 'moves' && <table className="dt">
+          <thead><tr><th>Date</th><th>Document</th><th>Movement</th><th>Warehouse</th><th className="num">Qty</th></tr></thead>
+          <tbody>{history.map(m => (
+            <tr key={m.id} className="clickable" onClick={() => openDrawer(m.docType === 'TRF' ? { kind: 'transfer', id: m.docId } : m.docType === 'PO' ? { kind: 'po', id: m.docId } : m.docType === 'SO' ? { kind: 'so', id: m.docId } : { kind: 'opening', id: m.docId })}>
+              <td>{fmtDate(m.date)}</td><td><span className="link">{m.docNo}</span> <span className="muted small">{m.refNo !== m.docNo ? m.refNo : ''}</span></td><td>{kindLabel[m.kind]}</td><td>{idx.whs.get(m.wh)?.name}</td>
+              <td className={`num ${m.qty < 0 ? 'neg' : 'pos'}`}>{m.qty > 0 ? '+' : ''}{fmtQty(m.qty)}</td>
+            </tr>))}</tbody>
+        </table>}
+        {tab === 'sales' && <table className="dt">
+          <thead><tr><th>Date</th><th>Order</th><th>Customer</th><th className="num">Qty</th><th className="num">Price</th><th>Status</th></tr></thead>
+          <tbody>{sales.length ? sales.map(so => { const l = so.lines.find(x => x.sku === sku)!; return (
+            <tr key={so.id} className="clickable" onClick={() => openDrawer({ kind: 'so', id: so.id })}><td>{fmtDate(so.date)}</td><td><span className="link">{so.no}</span></td><td>{idx.customers.get(so.customerId)?.name}</td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td><StatusBadge status={so.status} /></td></tr>) })
+            : <tr><td colSpan={6} className="empty-cell">No sales orders for this item yet.</td></tr>}</tbody>
+        </table>}
+        {tab === 'buys' && <table className="dt">
+          <thead><tr><th>Date</th><th>Order</th><th>Supplier</th><th className="num">Ordered</th><th className="num">Received</th><th className="num">Cost</th><th>Status</th></tr></thead>
+          <tbody>{buys.length ? buys.map(po => { const l = po.lines.find(x => x.sku === sku)!; return (
+            <tr key={po.id} className="clickable" onClick={() => openDrawer({ kind: 'po', id: po.id })}><td>{fmtDate(po.date)}</td><td><span className="link">{po.no}</span></td><td>{idx.suppliers.get(po.supplierId)?.name}</td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.received)}</td><td className="num">{fmtAED(l.cost)}</td><td><StatusBadge status={po.status} /></td></tr>) })
+            : <tr><td colSpan={7} className="empty-cell">No purchase orders for this item yet.</td></tr>}</tbody>
+        </table>}
+      </Section>
+    </Drawer>
+  )
+}
+
+/* =================== TRANSFER =================== */
+export function TransferNew({ preset }: { preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }) {
+  const { idx, prefs, act, openDrawer } = useApp()
+  const st = useStock()
+  const [fromWh, setFrom] = useState(preset?.fromWh ?? (prefs.warehouse !== 'all' ? prefs.warehouse : 'WH-DXB-MAIN'))
+  const [toWh, setTo] = useState(preset?.toWh ?? '')
+  const [note, setNote] = useState(preset?.reason ?? '')
+  const [lines, setLines] = useState<EditLine[]>(preset?.sku ? [{ sku: preset.sku, qty: preset.qty ?? 1 }] : [])
+  const save = (dispatch: boolean) => {
+    let id = ''
+    const ok = act(d => { const t = createTransfer(d, { fromWh, toWh, lines, note }); id = t.id; if (dispatch) dispatchTransfer(d, t.id) },
+      dispatch ? 'Transfer created and dispatched. Stock is now in transit.' : 'Transfer saved as draft.')
+    if (ok) openDrawer({ kind: 'transfer', id }, true)
+  }
+  const it = preset?.sku ? idx.items.get(preset.sku) : undefined
+  return (
+    <Drawer wide title="New stock transfer" subtitle={<ScopeLine />}
+      footer={<Actions><Btn perm={['inventory', 'post']} variant="primary" icon={<Send size={16} />} onClick={() => save(true)}>Save and dispatch</Btn><Btn perm={['inventory', 'create']} onClick={() => save(false)} data-testid="transfer-save-draft">Save draft</Btn></Actions>}>
+      {preset?.reason && it && preset.toWh && (
+        <div className="callout" data-testid="transfer-context">
+          <b>{it.sku} {it.name}</b> · {idx.whs.get(preset.toWh)?.name} has {st.avail(it.sku, preset.toWh)} available against a reorder level of {it.reorderLevel}. {preset.reason}.
+        </div>
+      )}
+      <div className="form-grid">
+        <WhSelect label="From (source)" value={fromWh} onChange={setFrom} exclude={toWh} testid="transfer-from" />
+        <WhSelect label="To (destination)" value={toWh} onChange={setTo} exclude={fromWh} testid="transfer-to" />
+        <Field label="Note" wide><input value={note} onChange={e => setNote(e.target.value)} placeholder="Optional reason or reference" /></Field>
+      </div>
+      <LineEditor lines={lines} onChange={setLines} info={(sku, qty) => {
+        if (!fromWh) return null
+        const a = st.avail(sku, fromWh)
+        return <span className={qty > a ? 'neg' : ''}>{idx.whs.get(fromWh)?.name.replace(' Warehouse', '')}: <b>{a}</b> available{toWh ? <> · {idx.whs.get(toWh)?.name.replace(' Warehouse', '')}: {st.onHand(sku, toWh)} on hand</> : null}{qty > a ? ' · not enough stock' : ''}</span>
+      }} />
+    </Drawer>
+  )
+}
+
+export function TransferView({ id }: { id: string }) {
+  const { idx, act, openDrawer, navigate, setReportState, setPrefs, busy } = useApp()
+  const st = useStock()
+  const t = idx.data.transfers.find(x => x.id === id)
+  const nav = useDocNav('Transfer', idx.data.transfers, id, 'transfer')
+  const [rec, setRec] = useState<Record<string, number>>({})
+  if (!t) return <Drawer title="Transfer not found"><p>This transfer no longer exists.</p></Drawer>
+  const from = idx.whs.get(t.fromWh)!, to = idx.whs.get(t.toWh)!
+  const canReceive = t.status === 'In Transit' || t.status === 'Partially Received'
+  const units = t.lines.reduce((a, l) => a + l.qty, 0), outUnits = t.dispatch ? t.lines.reduce((a, l) => a + l.qty - l.received, 0) : 0
+  const recQty = (sku: string, out: number) => rec[sku] ?? out
+  const openLedger = () => {
+    setReportState('ledger', s => ({ ...s, filters: { ...defaultFilters(), from: addDays(t.date, -1) < addDays(today(), -29) ? addDays(t.date, -1) : addDays(today(), -29), sku: t.lines.length === 1 ? t.lines[0].sku : 'all' }, viewId: null }))
+    setPrefs(p => ({ ...p, branch: 'all', warehouse: 'all' }))
+    navigate({ module: 'reports', page: 'ledger' })
+  }
+  return (
+    <Drawer wide nav={nav} title={<>{t.no} <StatusBadge status={t.status} /></>} subtitle={<>{from.name} <ArrowRight size={14} aria-hidden /> {to.name} · created {fmtDate(t.date)}{t.note ? ` · ${t.note}` : ''}</>}
+      head={<DocStepper steps={[
+        { label: 'Drafted', sub: fmtDate(t.date), state: 'done' },
+        { label: 'Dispatched', sub: t.dispatch ? fmtDate(t.dispatch.date) : 'Waiting', state: t.dispatch ? 'done' : 'current' },
+        { label: t.status === 'Partially Received' ? 'Partly received' : 'Received', sub: t.status === 'Received' ? fmtDate(t.receipts.at(-1)!.date) : t.dispatch ? `${fmtQty(units - outUnits)} of ${fmtQty(units)} units` : '', state: t.status === 'Received' ? 'done' : t.dispatch ? 'current' : 'todo' },
+      ]} />}
+      aside={<>
+        <AsideBlock title="Route">
+          <AsideRow label="From">{from.name}</AsideRow><AsideRow label="Branch">{idx.branches.get(from.branchId)?.name}</AsideRow>
+          <AsideRow label="To">{to.name}</AsideRow><AsideRow label="Branch">{idx.branches.get(to.branchId)?.name}</AsideRow>
+        </AsideBlock>
+        <AsideBlock title="Summary">
+          <AsideRow label="Lines">{t.lines.length}</AsideRow>
+          <AsideRow label="Units">{fmtQty(units)}</AsideRow>
+          <AsideRow label="Still in transit">{t.dispatch ? fmtQty(outUnits) : '—'}</AsideRow>
+          <AsideRow label="Value at cost">{fmtAED(t.lines.reduce((a, l) => a + l.qty * avgCostAsOf(idx, l.sku, today()), 0))}</AsideRow>
+          {t.note && <AsideRow label="Reason">{t.note}</AsideRow>}
+        </AsideBlock>
+        <AsideBlock title="History">
+          <ul className="aside-hist">
+            <li>Drafted<small>{fmtDate(t.date)}</small></li>
+            {t.dispatch && <li>Dispatched · {t.dispatch.no}<small>{fmtDate(t.dispatch.date)}</small></li>}
+            {t.receipts.map(r => <li key={r.id}>Received · {r.no}<small>{fmtDate(r.date)} · {r.lines.map(l => `${l.qty} ${l.sku}`).join(', ')}</small></li>)}
+          </ul>
+        </AsideBlock>
+      </>}
+      footer={<Actions>
+        {t.status === 'Draft' && <Btn perm={['inventory', 'post']} variant="primary" icon={<Send size={16} />} disabled={busy} data-testid="transfer-dispatch" onClick={() => act(d => dispatchTransfer(d, t.id), `${t.no} dispatched. ${from.name} reduced; stock is in transit to ${to.name}.`)}>Dispatch now</Btn>}
+        {canReceive && <Btn perm={['inventory', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="transfer-receive" onClick={() => {
+          const lines = t.lines.map(l => ({ sku: l.sku, qty: recQty(l.sku, l.qty - l.received) }))
+          if (act(d => receiveTransfer(d, t.id, lines), `Received at ${to.name}.`)) setRec({})
+        }}>Receive quantities</Btn>}
+        <Btn icon={<BookOpen size={16} />} onClick={openLedger} data-testid="transfer-open-ledger">View in movement ledger</Btn>
+      </Actions>}>
+      <Section title="Lines and live stock">
+        <table className="dt" data-testid="transfer-lines">
+          <thead><tr><th>Item</th><th className="num">Transfer qty</th><th className="num">Received</th><th className="num">In transit</th><th className="num">{from.name.replace(' Warehouse', '')} on hand</th><th className="num">{to.name.replace(' Warehouse', '')} on hand</th>{canReceive && <th className="num">Receive now</th>}</tr></thead>
+          <tbody>{t.lines.map(l => {
+            const out = t.dispatch ? l.qty - l.received : 0
+            const it = idx.items.get(l.sku)
+            return (
+              <tr key={l.sku}>
+                <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{it?.name}</span></td>
+                <td className="num">{fmtQty(l.qty)} {it?.uom}</td><td className="num">{fmtQty(l.received)}</td>
+                <td className="num" data-testid={`transit-${l.sku}`}><b>{fmtQty(out)}</b></td>
+                <td className="num" data-testid={`src-${l.sku}`}>{fmtQty(st.onHand(l.sku, t.fromWh))}</td><td className="num" data-testid={`dst-${l.sku}`}>{fmtQty(st.onHand(l.sku, t.toWh))}</td>
+                {canReceive && <td className="num">{out > 0 ? <input type="number" className="amt" min={0} max={out} step={1} value={recQty(l.sku, out)} aria-label={`Receive quantity for ${l.sku}`} data-testid={`receive-${l.sku}`}
+                  onChange={e => setRec(r => ({ ...r, [l.sku]: Math.max(0, Math.floor(Number(e.target.value))) }))} /> : <span className="muted">Done</span>}</td>}
+              </tr>)
+          })}</tbody>
+        </table>
+        {t.status === 'Draft' && <p className="muted small">Dispatch reduces stock at {from.name} and creates stock in transit. Nothing has been posted yet.</p>}
+        {canReceive && <p className="muted small">Enter a lower quantity for a partial receipt. The remainder stays in transit.</p>}
+      </Section>
+      <Section title="Finance posting (illustrative)"><Postings sourceId={t.id} /></Section>
+    </Drawer>
+  )
+}
+
+/* =================== PURCHASE ORDER =================== */
+export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: number } }) {
+  const { idx, prefs, act, openDrawer } = useApp()
+  const st = useStock()
+  const supFor = (sku?: string) => idx.data.pos.slice().reverse().find(p => p.lines.some(l => l.sku === sku))?.supplierId ?? idx.data.suppliers[0]?.id
+  const [supplierId, setSup] = useState(supFor(preset?.sku) ?? '')
+  const [wh, setWh] = useState(preset?.wh ?? (prefs.warehouse !== 'all' ? prefs.warehouse : 'WH-DXB-MAIN'))
+  const [expected, setExp] = useState(addDays(today(), 7))
+  const cost = (sku: string) => round2(avgCostAsOf(idx, sku, today()))
+  const [lines, setLines] = useState<EditLine[]>(preset?.sku ? [{ sku: preset.sku, qty: preset.qty ?? 10, amount: cost(preset.sku) }] : [])
+  const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
+  const save = () => {
+    let id = ''
+    if (act(d => { id = createPO(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0 })) }).id }, 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
+  }
+  return (
+    <Drawer wide title="New purchase order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['procurement', 'create']} variant="primary" onClick={save}>Issue purchase order</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Supplier"><select value={supplierId} onChange={e => setSup(e.target.value)}><option value="">Choose supplier…</option>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <WhSelect label="Deliver to" value={wh} onChange={setWh} />
+        <Field label="Expected delivery"><input type="date" value={expected} min={today()} onChange={e => setExp(e.target.value)} /></Field>
+      </div>
+      <LineEditor lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => cost(i.sku)} info={sku => wh ? <>On hand here: <b>{st.onHand(sku, wh)}</b></> : null} />
+      <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+    </Drawer>
+  )
+}
+
+export function POView({ id }: { id: string }) {
+  const { idx, act, openDrawer, busy } = useApp()
+  const po = idx.data.pos.find(x => x.id === id)
+  const nav = useDocNav('Purchase order', idx.data.pos, id, 'po')
+  const [rec, setRec] = useState<Record<string, number>>({})
+  if (!po) return <Drawer title="Purchase order not found"><p>This order no longer exists.</p></Drawer>
+  const canReceive = po.status !== 'Received'
+  const q = (sku: string, rem: number) => rec[sku] ?? rem
+  const net = po.lines.reduce((s, l) => s + l.qty * l.cost, 0)
+  const overdue = canReceive && po.expected < today()
+  const ord = po.lines.reduce((a, l) => a + l.qty, 0), rcv = po.lines.reduce((a, l) => a + l.received, 0)
+  return (
+    <Drawer wide nav={nav} title={<>{po.no} <StatusBadge status={po.status} />{overdue && <Badge tone="red">Overdue</Badge>}</>}
+      head={<DocStepper steps={[
+        { label: 'Ordered', sub: fmtDate(po.date), state: 'done' },
+        { label: 'Partly received', sub: po.receipts.length ? fmtDate(po.receipts[0].date) : `Expected ${fmtDate(po.expected)}`, state: po.receipts.length ? 'done' : 'current' },
+        { label: 'Fully received', sub: po.status === 'Received' ? fmtDate(po.receipts.at(-1)!.date) : `${fmtQty(rcv)} of ${fmtQty(ord)} units`, state: po.status === 'Received' ? 'done' : po.receipts.length ? 'current' : 'todo' },
+      ]} />}
+      aside={<>
+        <PartyBlock title="Supplier" id={po.supplierId} type="suppliers" />
+        <AsideBlock title="Delivery">
+          <AsideRow label="Warehouse">{idx.whs.get(po.wh)?.name}</AsideRow>
+          <AsideRow label="Branch">{idx.branches.get(idx.whs.get(po.wh)!.branchId)?.name}</AsideRow>
+          <AsideRow label="Expected">{fmtDate(po.expected)}{overdue ? ' · overdue' : ''}</AsideRow>
+        </AsideBlock>
+        <AsideBlock title="Amounts">
+          <AsideRow label="Net">{fmtAED(net)}</AsideRow><AsideRow label="VAT 5% (demo)">{fmtAED(net * VAT_RATE)}</AsideRow>
+          <AsideRow label="Total">{fmtAED(net * (1 + VAT_RATE))}</AsideRow>
+          <AsideRow label="Still to receive">{fmtAED(po.lines.reduce((a, l) => a + (l.qty - l.received) * l.cost, 0))}</AsideRow>
+        </AsideBlock>
+      </>} subtitle={<>{idx.suppliers.get(po.supplierId)?.name} · deliver to {idx.whs.get(po.wh)?.name} · ordered {fmtDate(po.date)} · expected {fmtDate(po.expected)}</>}
+      footer={canReceive ? <Actions><Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))), `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn></Actions> : undefined}>
+      <Section title="Lines">
+        <table className="dt">
+          <thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Received</th><th className="num">Remaining</th><th className="num">Unit cost</th><th className="num">Line value</th>{canReceive && <th className="num">Receive now</th>}</tr></thead>
+          <tbody>{po.lines.map(l => {
+            const rem = l.qty - l.received
+            return (
+              <tr key={l.sku}>
+                <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td>
+                <td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.received)}</td><td className="num"><b>{fmtQty(rem)}</b></td><td className="num">{fmtAED(l.cost)}</td><td className="num">{fmtAED(l.qty * l.cost)}</td>
+                {canReceive && <td className="num">{rem > 0 ? <input type="number" className="amt" min={0} max={rem} value={q(l.sku, rem)} aria-label={`Receive quantity for ${l.sku}`} data-testid={`po-receive-${l.sku}`} onChange={e => setRec(r => ({ ...r, [l.sku]: Math.max(0, Math.floor(Number(e.target.value))) }))} /> : <span className="muted">Done</span>}</td>}
+              </tr>)
+          })}</tbody>
+        </table>
+        <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+        {canReceive && <p className="muted small">Receive the full remaining quantity or enter less for a partial delivery.</p>}
+      </Section>
+      {po.receipts.length > 0 && <Section title="Goods receipts">
+        <ul className="plain">{po.receipts.map(r => <li key={r.id}><b>{r.no}</b> · {fmtDate(r.date)} · {r.lines.map(l => `${l.qty} × ${l.sku}`).join(', ')}</li>)}</ul>
+      </Section>}
+      <Section title="Supplier bills">
+        {idx.data.bills.filter(b => b.poId === po.id).map(b => <div key={b.id} className="wh-row"><button className="link" onClick={() => openDrawer({ kind: 'bill', id: b.id })}>{b.no} · {b.supplierRef}</button><span>{fmtAED(b.total)} · {b.total - b.paid <= 0 ? 'paid' : 'open'}</span></div>)}
+        {unbilledReceipts(idx.data, po.id).length > 0 ? <p className="muted small">{unbilledReceipts(idx.data, po.id).length} goods receipt(s) not yet billed. <Btn size="sm" perm={['finance', 'create']} onClick={() => openDrawer({ kind: 'bill-new', poId: po.id })} data-testid="po-bill">Record supplier bill</Btn></p>
+          : !idx.data.bills.some(b => b.poId === po.id) && <p className="muted small">Bills can be recorded once goods are received.</p>}
+      </Section>
+      <Section title="Finance posting (illustrative)"><Postings sourceId={po.id} /></Section>
+    </Drawer>
+  )
+}
+
+/* =================== SALES ORDER =================== */
+export function SONew() {
+  const { idx, prefs, act, openDrawer } = useApp()
+  const st = useStock()
+  const [customerId, setCust] = useState('')
+  const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : idx.data.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
+  const [lines, setLines] = useState<EditLine[]>([])
+  const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
+  const save = () => { let id = ''; if (act(d => { id = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }).id }, 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  return (
+    <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save}>Confirm sales order</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Customer"><select value={customerId} onChange={e => setCust(e.target.value)}><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</select></Field>
+        <WhSelect label="Ship from" value={wh} onChange={setWh} />
+      </div>
+      <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => i.price} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />
+      <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+    </Drawer>
+  )
+}
+export function SOView({ id }: { id: string }) {
+  const { idx, act, openDrawer, busy } = useApp()
+  const so = idx.data.salesOrders.find(x => x.id === id)
+  const nav = useDocNav('Sales order', idx.data.salesOrders, id, 'so')
+  if (!so) return <Drawer title="Sales order not found"><p>This order no longer exists.</p></Drawer>
+  const inv = idx.data.invoices.find(i => i.id === so.invoiceId)
+  const bal = inv ? invoiceBalance(inv) : 0
+  const net = so.lines.reduce((s, l) => s + l.qty * l.price, 0)
+  return (
+    <Drawer wide nav={nav} title={<>{so.no} <StatusBadge status={so.status} /></>}
+      head={<DocStepper steps={[
+        { label: 'Confirmed', sub: fmtDate(so.date), state: 'done' },
+        { label: 'Delivered', sub: so.delivery ? fmtDate(so.delivery.date) : 'Stock reserved', state: so.delivery ? 'done' : 'current' },
+        { label: 'Invoiced', sub: inv ? inv.no : '', state: inv ? 'done' : 'todo' },
+        { label: 'Paid', sub: inv ? (bal <= 0 ? 'Settled' : `${fmtAED(bal)} due ${fmtDate(inv.dueDate)}`) : '', state: inv && bal <= 0 ? 'done' : inv ? 'current' : 'todo' },
+      ]} />}
+      aside={<>
+        <PartyBlock title="Customer" id={so.customerId} type="customers" />
+        <AsideBlock title="Shipping">
+          <AsideRow label="Warehouse">{idx.whs.get(so.wh)?.name}</AsideRow>
+          <AsideRow label="Branch">{idx.branches.get(idx.whs.get(so.wh)!.branchId)?.name}</AsideRow>
+          <AsideRow label="Delivery note">{so.delivery?.no ?? 'Not yet'}</AsideRow>
+        </AsideBlock>
+        <AsideBlock title="Amounts">
+          <AsideRow label="Total incl. VAT">{fmtAED(net * (1 + VAT_RATE))}</AsideRow>
+          {inv && <AsideRow label="Invoice"><button className="link" onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>{inv.no}</button></AsideRow>}
+          {inv && <AsideRow label="Balance due">{fmtAED(bal)}</AsideRow>}
+        </AsideBlock>
+      </>} subtitle={<>{idx.customers.get(so.customerId)?.name} · ship from {idx.whs.get(so.wh)?.name} · ordered {fmtDate(so.date)}</>}
+      footer={<Actions>
+        {so.status === 'Confirmed' && <Btn perm={['sales', 'post']} variant="primary" icon={<Truck size={16} />} disabled={busy} data-testid="so-deliver" onClick={() => act(d => deliverSO(d, so.id), 'Delivery confirmed. Stock issued and invoice raised.')}>Confirm delivery</Btn>}
+        {inv && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>Open invoice {inv.no}</Btn>}
+      </Actions>}>
+      <Section title="Lines">
+        <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Line total</th></tr></thead>
+          <tbody>{so.lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+        <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+        {so.delivery ? <p className="small">Delivered on {fmtDate(so.delivery.date)} under <b>{so.delivery.no}</b>. The issue appears in the Stock Movement Ledger.</p> : <p className="muted small">Confirmed orders reserve stock, reducing available quantity until delivery.</p>}
+      </Section>
+      <Section title="Finance posting (illustrative)"><Postings sourceId={so.id} /></Section>
+    </Drawer>
+  )
+}
+
+/* =================== INVOICE / OPENING =================== */
+export function InvoiceView({ id }: { id: string }) {
+  const { idx, act, openDrawer } = useApp()
+  const inv = idx.data.invoices.find(i => i.id === id)
+  const nav = useDocNav('Invoice', idx.data.invoices, id, 'invoice')
+  const [amt, setAmt] = useState('')
+  if (!inv) return <Drawer title="Invoice not found"><p>This invoice no longer exists.</p></Drawer>
+  const bal = invoiceBalance(inv)
+  const late = Math.max(0, Math.round((Date.parse(today()) - Date.parse(inv.dueDate)) / 86400000))
+  return (
+    <Drawer wide nav={nav} title={<>{inv.no} <StatusBadge status={bal <= 0 ? 'Paid' : late ? 'Overdue' : 'Open'} /></>}
+      head={<DocStepper steps={[
+        { label: 'Issued', sub: fmtDate(inv.date), state: 'done' },
+        { label: 'Due', sub: fmtDate(inv.dueDate), state: bal <= 0 || late ? 'done' : 'current' },
+        { label: 'Paid', sub: bal <= 0 ? 'Settled' : `${fmtAED(bal)} open`, state: bal <= 0 ? 'done' : late ? 'current' : 'todo' },
+      ]} />}
+      aside={<PartyBlock title="Customer" id={inv.customerId} type="customers" />} subtitle={<>{idx.customers.get(inv.customerId)?.name} · {idx.branches.get(inv.branchId)?.name}</>}>
+      <KV items={[['Invoice date', fmtDate(inv.date)], ['Due date', `${fmtDate(inv.dueDate)}${late && bal > 0 ? ` (${late} days overdue)` : ''}`], ['Net', fmtAED(inv.net)], ['VAT 5% (demo)', fmtAED(inv.vat)], ['Total', fmtAED(inv.total)], ['Paid', fmtAED(inv.paid)], ['Balance due', <b key="b">{fmtAED(bal)}</b>]]} />
+      {inv.soId && <p><button className="link" onClick={() => openDrawer({ kind: 'so', id: inv.soId! })}>Open source sales order</button></p>}
+      {bal > 0 && <Section title="Record customer payment">
+        <div className="inline-form"><input type="number" min={0} step={0.01} value={amt} placeholder={bal.toFixed(2)} onChange={e => setAmt(e.target.value)} aria-label="Payment amount" />
+          <Btn perm={['finance', 'post']} variant="primary" onClick={() => { if (act(d => recordPayment(d, inv.id, Number(amt || bal)), 'Payment recorded. Receivables aging updated.')) setAmt('') }}>Record payment</Btn></div>
+      </Section>}
+    </Drawer>
+  )
+}
+export function OpeningView({ id }: { id: string }) {
+  const { idx } = useApp()
+  const o = idx.data.openings.find(x => x.id === id)
+  const mv = idx.sorted.filter(m => m.docId === id)
+  return (
+    <Drawer wide title={o ? `${o.no} · Opening stock` : 'Opening stock'} subtitle={o ? `Posted ${fmtDate(o.date)} · ${mv.length} lines` : ''}>
+      <table className="dt"><thead><tr><th>SKU</th><th>Warehouse</th><th className="num">Qty</th><th className="num">Unit cost</th></tr></thead>
+        <tbody>{mv.map(m => <tr key={m.id}><td>{m.sku}</td><td>{idx.whs.get(m.wh)?.name}</td><td className="num">{fmtQty(m.qty)}</td><td className="num">{fmtAED(m.unitCost ?? 0)}</td></tr>)}</tbody></table>
+    </Drawer>
+  )
+}

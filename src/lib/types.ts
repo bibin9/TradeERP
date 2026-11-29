@@ -1,0 +1,141 @@
+export type ModuleId =
+  | 'reports' | 'inventory' | 'procurement' | 'sales'
+  | 'finance' | 'crm' | 'hr' | 'branches' | 'settings'
+
+export interface Branch { id: string; code: string; name: string; city: string }
+export interface Warehouse { id: string; code: string; name: string; branchId: string }
+
+export type Uom = 'PCS' | 'ROLL' | 'LEN' | 'BOX'
+export interface Item {
+  sku: string; name: string; barcode: string; uom: Uom
+  category: string; group: string; cost: number; price: number; reorderLevel: number
+}
+export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
+export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean }
+
+export type LeadStage = 'Lead' | 'Qualified' | 'Customer' | 'Inactive'
+export interface Party {
+  id: string; code: string; name: string; contact: string; phone: string
+  email: string; city: string; trn: string; creditDays: number; stage?: LeadStage
+}
+
+export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN'
+export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO'
+export interface Movement {
+  id: string; seq: number; date: string; sku: string; wh: string; qty: number
+  kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
+  unitCost?: number; party?: string
+}
+
+export interface DocLine { sku: string; qty: number }
+export interface PostingEvent { id: string; no: string; date: string; lines: DocLine[]; wh?: string }
+
+export type TransferStatus = 'Draft' | 'In Transit' | 'Partially Received' | 'Received'
+export interface Transfer {
+  id: string; no: string; date: string; fromWh: string; toWh: string; status: TransferStatus
+  lines: { sku: string; qty: number; received: number }[]
+  dispatch?: PostingEvent; receipts: PostingEvent[]; note: string
+}
+
+export type POStatus = 'Open' | 'Partially Received' | 'Received'
+export interface PurchaseOrder {
+  id: string; no: string; date: string; expected: string; supplierId: string; wh: string
+  status: POStatus; lines: { sku: string; qty: number; cost: number; received: number }[]
+  receipts: PostingEvent[]; note: string
+}
+
+export type SOStatus = 'Confirmed' | 'Delivered'
+export interface SalesOrder {
+  id: string; no: string; date: string; customerId: string; wh: string; status: SOStatus
+  lines: { sku: string; qty: number; price: number }[]
+  delivery?: PostingEvent; invoiceId?: string
+}
+export interface Invoice {
+  id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
+  soId?: string; net: number; vat: number; total: number; paid: number
+}
+
+export interface OpeningDoc { id: string; no: string; date: string }
+
+export interface Data {
+  version: number; seededOn: string; company: CompanyProfile
+  branches: Branch[]; warehouses: Warehouse[]; items: Item[]; accounts: Account[]
+  customers: Party[]; suppliers: Party[]
+  pos: PurchaseOrder[]; transfers: Transfer[]; salesOrders: SalesOrder[]; invoices: Invoice[]
+  openings: OpeningDoc[]; deals: Deal[]; roles: Role[]; users: AppUser[]
+  movements: Movement[]; counters: Record<string, number>; seq: number
+  employees: Employee[]; leaves: LeaveRequest[]; attendance: Attendance[]; payrolls: PayrollRun[]
+  bills: Bill[]; payments: Payment[]; journals: ManualJournal[]; bankRecs: Record<string, BankRec>
+}
+
+/* ---------- HR and payroll (demo scope) ---------- */
+export type EmpStatus = 'Active' | 'On leave' | 'Left'
+export interface Employee {
+  id: string; no: string; name: string; nationality: string; department: string; designation: string; branchId: string
+  joinDate: string; status: EmpStatus; email: string; phone: string
+  basic: number; housing: number; transport: number; other: number
+  visaExpiry: string; eidExpiry: string; passportExpiry: string; laborCardNo: string
+  bank: string; iban: string; routingCode: string; leaveBalance: number; advance: number
+}
+export type LeaveType = 'Annual' | 'Sick' | 'Unpaid'
+export type LeaveStatus = 'Requested' | 'Approved' | 'Rejected'
+export interface LeaveRequest { id: string; no: string; empId: string; type: LeaveType; from: string; to: string; days: number; status: LeaveStatus; note: string; requested: string }
+/** Monthly attendance summary per employee (YYYY-MM). */
+export interface Attendance { id: string; empId: string; month: string; workDays: number; present: number; absent: number; leave: number; late: number; otHours: number }
+export type PayrollStatus = 'Draft' | 'Approved' | 'Paid'
+export interface PayrollLine {
+  empId: string; basic: number; housing: number; transport: number; other: number; overtime: number
+  unpaidDays: number; absenceDeduction: number; advanceDeduction: number; gross: number; net: number; gratuityAccrual: number
+}
+export interface PayrollRun { id: string; no: string; month: string; created: string; status: PayrollStatus; lines: PayrollLine[]; approvedOn?: string; paidOn?: string; bankAccount?: string }
+
+/* ---------- accounts (demo scope) ---------- */
+export interface Bill {
+  id: string; no: string; supplierRef: string; date: string; dueDate: string; supplierId: string; branchId: string
+  poId?: string; receiptIds: string[]; expenseAccount?: string; memo: string; net: number; vat: number; total: number; paid: number
+}
+export type PaymentKind = 'receipt' | 'supplier' | 'payroll'
+export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[] }
+export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number }[]; auto?: boolean }
+export interface BankRec { statementDate: string; statementBalance: number; cleared: string[] }
+
+export interface NavSection { id: string; label: string; modules: ModuleId[] }
+export type QuickActionId = 'transfer' | 'po' | 'so' | 'item' | 'customer' | 'supplier' | 'warehouse' | 'deal'
+export interface Prefs {
+  sections: NavSection[]; hidden: ModuleId[]; pinned: string[]; quickCreate: QuickActionId[]
+  defaultBranch: string; landing: ModuleId; sidebarCollapsed: boolean; presentation: boolean
+  branch: string; warehouse: string; demoGuide: boolean; navLayout: 'sidebar' | 'top'; currentUser: string; v?: number; dark?: boolean
+  lang?: 'en' | 'ar'; density?: 'comfortable' | 'compact'; tourDone?: boolean
+}
+
+export interface Filters {
+  asOf: string; from: string; to: string; branch: string; warehouse: string
+  category: string; group: string; sku: string; customer: string
+  segment: { key: string; value: string; label: string } | null
+}
+export interface SavedView {
+  id: string; name: string; report: string; filters: Filters
+  columns: string[]; sort: { key: string; dir: 'asc' | 'desc' } | null; groupBy: string
+  createdAt: string
+}
+
+export const DEAL_STAGES = ['Lead', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'] as const
+export type DealStage = typeof DEAL_STAGES[number]
+export const STAGE_PROBABILITY: Record<DealStage, number> = { Lead: 0.1, Qualified: 0.25, Proposal: 0.5, Negotiation: 0.75, Won: 1, Lost: 0 }
+export interface Deal {
+  id: string; no: string; title: string; customerId: string; owner: string; stage: DealStage
+  created: string; expectedClose: string; wh: string
+  lines: { sku: string; qty: number; price: number }[]
+  soId?: string; history: { date: string; stage: DealStage }[]
+}
+
+export interface CompanyProfile {
+  name: string; legalName: string; trn: string; address: string; phone: string; email: string
+  currency: 'AED'; vatRate: number; fiscalYearStart: string; docFooter: string
+  theme?: string; brandColor?: string
+}
+
+export const ACTIONS = ['view', 'create', 'post', 'export'] as const
+export type PermAction = typeof ACTIONS[number]
+export interface Role { id: string; name: string; description: string; locked?: boolean; perms: Record<ModuleId, PermAction[]> }
+export interface AppUser { id: string; name: string; email: string; roleId: string; branches: 'all' | string[]; active: boolean }

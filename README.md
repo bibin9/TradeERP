@@ -1,0 +1,264 @@
+# Qanat Trade — trading ERP demo prototype
+
+A working, offline product prototype of a trading ERP for UAE companies that move stock often
+between branches and warehouses. It is built as a product, not a one-off: the company is a
+profile you edit, modules can be switched on and off, and access follows users and roles.
+The shipped sample company is fictional (Marwa Coast Trading LLC). All data lives in the
+browser, so no external services are needed.
+
+Stack: React 19, TypeScript, Vite, Recharts. Transactions, saved views and preferences
+persist in `localStorage`.
+
+## Launch
+
+```bash
+npm install
+npm run dev            # opens http://localhost:5173
+```
+
+No install? Open `Qanat-Trade-prototype.html` (the single-file build) directly in Chrome, Edge
+or Safari. Rebuild it with `npm run build:single` (writes `dist-single/index.html`).
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Type-check and build to `dist/` |
+| `npm run lint` | oxlint |
+| `npm run test:unit` | Posting engine tests (stock, transit, duplicates, partial receipts) |
+| `npm run test:e2e` | Playwright browser tests at 1440×900 and 1280×800 (`npx playwright install chromium` first, or set `PW_CHROME=/path/to/chrome`) |
+| `npm run check` | lint + build + unit tests |
+
+## Three-minute demo script
+
+Start from **Settings › Sample Data › Reset demo data** so the numbers match. A discreet
+**Demo checklist** in the sidebar ticks off each step.
+
+0. **Sign in.** The branded sign-in screen lists one card per demo user. Click **Layla Haddad
+   (Owner)**. The first sign-in starts a short guided tour (8 steps); click through it or press
+   Escape. It can be replayed from the avatar menu › **Take the tour**.
+
+1. **Spot the issue.** On Reports (Company Insights, the Owner's landing page), choose **Sharjah** in the top-bar
+   branch selector and click the **Low-stock SKUs** KPI. Click **LED-12** to see its stock by
+   location (Dubai Main 84, Sharjah 6, reorder level 10) and movement history.
+2. **Start a transfer.** Click **Transfer 20** on the LED-12 row (or "Transfer to Sharjah
+   Branch" in the item panel). Item, source (Dubai Main) and destination (Sharjah Branch) are
+   preselected with 20 units. Click **Save draft**.
+3. **Dispatch.** Click **Dispatch now**. The panel shows Dubai Main 64, Sharjah 6, 20 in transit.
+4. **Receive.** Click **Receive quantities**. Sharjah 26, in transit 0, and LED-12 drops off
+   Sharjah's low-stock list. Click **View in movement ledger** to show the matching
+   transfer dispatch (DSP) and transfer receipt (RCV) for the same transfer.
+5. **Save and share.** Choose Sharjah again, click **Save view**, name it
+   **Sharjah Operations**, then **Export CSV**. In **Settings › Navigation**, pin **Reports**
+   and one other module (for example Inventory), then reload: the pins, the saved view and the
+   active branch are still there.
+
+Use **Present** in the top bar for larger text and a collapsed menu.
+
+Optional extras after the three minutes, if time allows:
+
+- Click **ع** in the top bar to switch the whole screen to Arabic, right to left. Click it again
+  for English.
+- Switch user to **Mariam Saeed (HR & Payroll Officer)** for the HR dashboard, then
+  **HR & Payroll › Payroll › Run payroll**. Switch to **Arjun Menon (Finance Manager)** to
+  approve, pay and see the journal land in **Finance › Trial Balance**.
+- **Finance › Bank & Cash:** tick the last few uncleared items to bring the difference to zero.
+
+## Sample barcodes
+
+| Barcode | SKU |
+| --- | --- |
+| **100002** | LED-12 LED Panel 12W (demo item) |
+| 100003 | LED-18 LED Panel 18W |
+| 200010 | CBL-25 Copper Cable 2.5mm² (100m roll) |
+| 300011 | SKT-13A Switched Socket 13A |
+
+Type a barcode into global search or any "Scan" box and press Enter. A keyboard-style scanner
+(fast digits + Enter) also works anywhere on the page outside a text field and opens the item.
+
+## What is in the prototype
+
+- **Sign-in, tour and brand:** a Qanat Trade logo, a branded sign-in screen with one card per
+  demo user (no password, demo only) and a guided tour on first sign-in. Sign out from the
+  avatar menu.
+- **Arabic and right to left:** the language button (ع) switches menus, page titles, KPIs,
+  table headings, buttons and the sign-in screen to Arabic, with the layout mirrored. Document
+  data (names, item descriptions) stays as entered. Charts keep left-to-right axes.
+- **Motion:** page transitions, KPI figures that count up and charts that draw in. All of it is
+  switched off when the operating system asks for reduced motion.
+- **Illustrations:** custom drawings for the sign-in screen, empty lists, no-access pages,
+  search with no results and an empty alert list.
+- **Density and smarter tables:** a Comfortable / Compact switch on tables (also in the avatar
+  menu) applies everywhere. List rows show quick actions on hover (Open, and for items
+  Transfer and Purchase order) and the first column stays put when a wide table scrolls.
+  Items › List price and Reorder level can be edited in place (double-click or the pencil;
+  Enter saves, Escape cancels).
+- **Phone and tablet:** below 760 px wide the menu becomes a slide-out sheet and a bottom bar
+  gives Home, Stock, Scan, Transfers and Menu. This layout is lighter than the desktop one.
+- **HR & Payroll (UAE-style, demo scope):** employee master (department, designation, branch,
+  joining date, basic and allowances, bank IBAN); visa, Emirates ID and passport expiry alerts
+  (also in the bell and Insights); monthly attendance with unpaid absence and overtime editable
+  in place; leave requests and approvals with a 30-day annual balance; a monthly payroll run
+  (prepared by HR, approved and paid by Finance) with proration for new joiners, unpaid absence,
+  overtime at 1.25×, salary advance recovery and gratuity accrual; a WPS-style SIF file (EDR and
+  SCR lines); payslips; and an end-of-service gratuity estimate per employee. Approving a run
+  posts the payroll journal to Finance; paying it records the WPS bank transfer.
+- **Detailed accounts (demo scope):** a 28-account chart of accounts; a double-entry ledger built
+  from every document (goods receipts, deliveries, invoices, bills, receipts, supplier payments,
+  payroll, manual journals); journal entries with a balanced manual journal form; general
+  ledger per account; trial balance; profit and loss and balance sheet for a chosen period;
+  purchase bills (from a received PO or as an expense) with supplier payments allocated to the
+  oldest bills first; customer receipts to bank or cash; bank and cash accounts with a simple
+  statement reconciliation; and a 5% VAT summary laid out like the VAT 201 return, by emirate.
+  Finance dashboards and Insights now read payables and cash from these books.
+
+- **Company Insights (Owner):** one page with the overall picture for the last 30 days, 90 days
+  or year to date, each compared with the period before: sales, gross margin, receivables,
+  payables, inventory value and low stock, a monthly sales and gross-profit chart, pipeline and
+  inventory health, and branch performance. Plain-language **highlights** and **risks** are
+  generated from the figures (for example sales trend, top category and branch, overdue
+  receivables, low stock, late deals, overdue POs, slow stock, payables due). Every number and
+  every sentence opens the report behind it.
+- **Role dashboards:** Reports › Dashboard shows a different default set for each role and
+  changes as soon as you switch user. Owner and Warehouse Supervisor get operations (stock,
+  transfers, low stock, POs to receive, orders to deliver); Finance Manager gets sales, margin,
+  overdue receivables, payables due and receivables aging; Sales gets pipeline, weighted
+  forecast, won deals, sales and follow-ups. Widgets a role cannot see are left out.
+- **CRM sales pipeline:** board with Lead, Qualified, Proposal, Negotiation, Won and Lost, AED
+  totals per stage, drag-and-drop (or arrow buttons), owner filter and search. A won deal
+  converts into a confirmed sales order once; it then follows the normal delivery and invoice
+  flow.
+- **Two menu layouts:** a top menu with dropdown groups (the default) or a left sidebar. Switch any time from
+  the top-bar layout button or the user menu. In Settings › Navigation you can reorder, hide
+  and show modules, rename groups, add groups and choose which modules sit in each dropdown.
+  Restore defaults resets both layouts.
+- **Theme and brand colour:** Settings › Company Profile offers five themes (Navy & Teal,
+  Midnight & Gold, Graphite & Blue, Forest & Sand, Plum & Rose) or the company's own brand
+  colour. Menus, buttons, highlights and charts change at once for every user. A brand colour
+  that is too light for white text is darkened slightly to keep it readable.
+- **Document pages:** transfers, purchase orders, sales orders and invoices open as a full
+  document page with a status stepper (for example Draft, Dispatched, Received), a side panel
+  with the party, dates, branch and totals, and Previous / Next buttons to move through the
+  list you came from without closing the panel.
+- **Item page:** a header card with average cost, list price, margin, reorder level and flags;
+  stock by location with bars for available and reserved against the reorder level; and tabs
+  for recent movements, sales and purchases.
+- **Quote to cash:** a funnel from quoted, won, ordered, delivered and invoiced to paid, with
+  counts and AED values, on the Sales dashboard and on Company Insights.
+- **Period choices on charts:** chart cards have their own period dropdown (30, 90 or 365
+  days; 8, 12 or 26 weeks; 3, 6 or 12 months) without changing the rest of the page.
+- **Breadcrumbs, Ctrl K, alerts and dark mode:** a breadcrumb trail under the top bar; Ctrl K
+  (or Cmd K, or /) opens search from anywhere; a bell lists alerts for the current role (low
+  stock, transfers in transit for two days or more, late POs, invoices over 60 days overdue,
+  won deals without an order, deals past their close date) with Mark all as read; and a
+  moon button switches to dark mode for the current user.
+- **Company profile and modules:** Settings › Company Profile holds name, legal name, TRN,
+  address, VAT rate and document footer (used on print views). Optional modules can be
+  switched off for a customer that does not need them.
+- **Users, roles and access:** Settings › Users & Roles has five seeded users (Owner, Finance
+  Manager, Warehouse Supervisor, Sales, and Mariam Saeed as HR & Payroll Officer), a permission matrix per module and action (view,
+  create, post/approve, export) and branch scope per user. Switch user from the avatar menu:
+  menus, buttons, Quick Create, branch choices and dashboards follow the role. Buttons the
+  role cannot use stay visible but disabled, with a note saying why.
+- **Workspace:** collapsible, grouped left menu (Reports, Inventory, Procurement, Sales,
+  Finance, CRM, Branches, Settings); top bar with branch and warehouse selectors, global search
+  (SKUs, barcodes, customers, suppliers, POs, transfers, sales orders, invoices), up to four
+  pinned shortcuts, Quick Create, Presentation Mode.
+- **Navigation Settings:** reorder sections and modules, hide optional modules, pin shortcuts,
+  choose Quick Create actions, default branch and landing page, Restore defaults.
+- **Reports:** Company Insights, role dashboards (KPIs, weekly movement trend, branch comparison, attention
+  list) plus Stock on Hand & Valuation, Stock Movement Ledger, Stock in Transit, Low Stock,
+  Procurement Status, Receivables Aging, Stock Aging, Sales & Gross Margin. One toolbar for all:
+  as-of date or date range, branch, warehouse, category, group, SKU, customer, filter chips,
+  sorting, grouping with subtotals, column selection, totals, saved views, CSV export of the
+  visible columns and filtered rows, and a print view with report name, filters and date.
+  KPIs open their report; chart bars filter the table; rows open the source document in a side
+  panel so the filter context stays put.
+- **Modules:** items with barcodes, stock by location, transfers (draft → dispatch → partial or
+  full receipt), purchase orders with partial receipts and an illustrative finance posting,
+  sales orders with delivery and invoice, chart of accounts, illustrative journal, customer
+  balances, customers (with lead stage) and suppliers, branches and warehouses (create new).
+
+## Methods used in the calculations
+
+- **Costing:** moving weighted average cost per SKU, company-wide, recalculated on each
+  purchase receipt. Transfers move stock at the current average; deliveries are costed at the
+  average at the moment of delivery (used for COGS and margin).
+- **Available stock:** on hand − quantity reserved by confirmed, undelivered sales orders.
+- **Low stock:** a warehouse that has stocked the SKU and whose available quantity is below the
+  item's reorder level. Suggested quantity brings it to 2× reorder level, rounded up to 10.
+- **Receivables aging:** days past due date (invoice date + customer credit days) on the as-of
+  date, in Current / 1–30 / 31–60 / 61–90 / Over 90 buckets.
+- **Stock aging:** FIFO layers per warehouse. On-hand quantity is matched to the most recent
+  inbound movements and each layer is aged from its inbound date.
+
+- **Period comparison (Insights):** the selected period against the same number of days just
+  before it. Margin change is shown in percentage points. Inventory change compares today's
+  value with the value at the start of the period.
+- **Payables:** open balances of posted purchase bills (bill total less supplier payments
+  allocated to it). Due dates follow supplier credit days. Goods received but not yet billed
+  sit in a separate "received not invoiced" account.
+- **Ledger:** goods receipt Dr Inventory / Cr Received not invoiced; bill Dr Received not
+  invoiced (or expense) and VAT input / Cr Accounts payable; delivery Dr COGS / Cr Inventory;
+  invoice Dr Receivables / Cr Sales and VAT output; receipts and payments through the chosen
+  bank or cash account. Payroll: Dr Salaries / Cr Salaries payable and staff advances, plus
+  Dr Gratuity expense / Cr Gratuity provision; payment Dr Salaries payable / Cr Bank.
+- **VAT:** output VAT on invoices and input VAT on bills at 5% for the selected quarter;
+  payable = output − input.
+- **Payroll:** gross = basic + allowances, prorated by calendar days for a joiner's first
+  month; unpaid absence and unpaid leave deduct (basic + allowances) / 30 per day; overtime is
+  basic / 30 / 8 × 1.25 per hour; up to AED 1,000 of an outstanding advance is recovered each
+  month.
+- **Gratuity (estimate):** 21 days' basic pay per year for the first five years and 30 days per
+  year after, nothing under one year of service, capped at two years' basic pay.
+- **Pipeline:** open value is the sum of open deals; the weighted forecast multiplies each deal
+  by its stage probability (Lead 10%, Qualified 25%, Proposal 50%, Negotiation 75%).
+
+Every dashboard figure, chart, report and export is computed from the same posted movements
+and documents, so they update immediately after a receipt, dispatch or delivery.
+
+## Prototype limitations
+
+- Single browser. Data lives in `localStorage`; clearing site data or using another browser
+  starts from the seed.
+- **Users, roles and permissions are illustrative only.** They run in the browser to show how
+  access would work; the sign-in screen has no password and anyone can switch user. They are
+  not a security control.
+- **Accounting and tax are demo scope.** The ledger, statements, VAT summary and chart of
+  accounts show how the books would work. They are not a statutory ledger or an FTA-compliant
+  VAT return: no credit notes, reverse charge, period close, depreciation or multi-currency.
+- **HR and payroll rules are simplified** UAE-style examples. Gratuity, leave, overtime and
+  the SIF layout are illustrations, not legal or WPS-certified calculations. Check MOHRE rules
+  and your bank's SIF specification before relying on them.
+- Arabic covers the main labels; some longer help text, notes and generated sentences stay in
+  English.
+- One unit of measure per item, no unit conversions, batches, serials or bin locations.
+- Transfers have no in-transit cost differences, cancellation or reversal; posted documents
+  cannot be edited or voided.
+- Seed transactions are dated relative to the day you reset, so dates move with the calendar.
+- This version adds HR, payroll and full books to the sample data, so data saved by an earlier
+  version is replaced with the new seed on first load. Saved menus keep their layout and gain an
+  HR & Payroll group.
+- Saved views store filters and layout, not a snapshot of the data.
+
+## What production would need
+
+The code is already split so it can move to a backend: `src/lib/types.ts` (data model),
+`src/lib/engine.ts` (posting rules and validations, pure functions), `src/lib/metrics.ts`
+(KPI figures), `src/lib/access.ts` (roles), with the UI calling them through one store.
+
+- **Backend and database:** an API (for example Node or .NET) over PostgreSQL, with the posting
+  engine running server-side inside database transactions, document numbering, and optimistic
+  locking so two users cannot post the same stock twice.
+- **Real authentication and authorization:** sign-in (SSO, MFA), sessions, and role and branch
+  permissions enforced on the server for every read, write and export, not only in the UI.
+- **Multi-tenant SaaS:** one database per company or tenant-scoped rows, tenant onboarding,
+  subscription and module licensing, backups and data export.
+- **Audit and controls:** full audit trail, approvals with limits, cancellation and reversal of
+  posted documents, period close and locking.
+- **UAE compliance:** FTA-compliant VAT (tax invoices, credit notes, VAT return, reverse charge,
+  e-invoicing readiness), proper double-entry accounting with purchase invoices, payments and
+  bank statement import and matching, and a full Arabic translation.
+- **Operations:** units of measure, batches and serials, bins, landed cost, barcode printing,
+  mobile scanning, notifications, scheduled reports, integrations (banks, e-commerce, shipping)
+  and monitoring.

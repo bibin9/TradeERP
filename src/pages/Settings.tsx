@@ -1,0 +1,206 @@
+import { THEMES, isHex, resolveTheme } from '../lib/theme'
+import { useState } from 'react'
+import { cx } from '../lib/util'
+import { ArrowDown, ArrowUp, RotateCcw, Pin, Eye, EyeOff, Lock } from 'lucide-react'
+import { updateCompany } from '../lib/engine'
+import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, defaultPrefs, moduleById } from '../lib/store'
+import type { ModuleId, QuickActionId } from '../lib/types'
+import { Btn, Modal, PageHeader, Section, Field } from '../components/ui'
+import { MODULE_ICON } from '../Shell'
+import { DEMO } from '../lib/seed'
+
+const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const j = i + d; if (j < 0 || j >= b.length) return a; [b[i], b[j]] = [b[j], b[i]]; return b }
+
+export function NavigationSettings() {
+  const { prefs, setPrefs, idx, toast } = useApp()
+  const [confirm, setConfirm] = useState(false)
+  const togglePin = (id: string) => setPrefs(p => {
+    if (p.pinned.includes(id)) return { ...p, pinned: p.pinned.filter(x => x !== id) }
+    if (p.pinned.length >= 4) { toast('err', 'You can pin up to four shortcuts. Unpin one first.'); return p }
+    return { ...p, pinned: [...p.pinned, id] }
+  })
+  return (
+    <div className="settings">
+      <PageHeader title="Navigation Settings" subtitle={<span className="muted">Changes apply immediately and are remembered on this device after reload.</span>}
+        actions={<Btn icon={<RotateCcw size={16} />} onClick={() => setConfirm(true)} data-testid="restore-defaults">Restore defaults</Btn>} />
+      <div className="settings-grid">
+        <Section title="Menu layout and groups" className="span-2">
+          <div className="layout-pick" role="radiogroup" aria-label="Menu layout">
+            {([['sidebar', 'Sidebar', 'Dark navy menu on the left, collapsible'], ['top', 'Top menu', 'Horizontal menu with one dropdown per group']] as const).map(([v, l, d]) => (
+              <label key={v} className={`layout-opt ${prefs.navLayout === v ? 'on' : ''}`} data-testid={`layout-${v}`}>
+                <input type="radio" name="navLayout" checked={prefs.navLayout === v} onChange={() => setPrefs(p => ({ ...p, navLayout: v }))} />
+                <span className={`layout-thumb thumb-${v}`} aria-hidden><i /><i /><i /></span>
+                <span><b>{l}</b><span className="muted small">{d}</span></span>
+              </label>
+            ))}
+          </div>
+          <p className="muted small">Both layouts use these groups. Rename a group, move modules between groups, reorder them, and hide optional modules. In the top menu each group becomes a dropdown. Reports and Settings always stay available.</p>
+          {prefs.sections.map((sec, si) => (
+            <div key={sec.id} className="nav-sec">
+              <div className="nav-sec-head">
+                <input className="sec-name" value={sec.label} aria-label={`Rename group ${sec.label}`} data-testid={`group-name-${sec.id}`}
+                  onChange={e => setPrefs(p => ({ ...p, sections: p.sections.map(x => x.id === sec.id ? { ...x, label: e.target.value } : x) }))} />
+                {!sec.modules.length && <button className="link small" onClick={() => setPrefs(p => ({ ...p, sections: p.sections.filter(x => x.id !== sec.id) }))}>Remove empty group</button>}
+                <span className="nav-move">
+                  <button className="icon-btn" aria-label={`Move section ${sec.label} up`} disabled={si === 0} onClick={() => setPrefs(p => ({ ...p, sections: move(p.sections, si, -1) }))}><ArrowUp size={16} /></button>
+                  <button className="icon-btn" aria-label={`Move section ${sec.label} down`} disabled={si === prefs.sections.length - 1} onClick={() => setPrefs(p => ({ ...p, sections: move(p.sections, si, 1) }))}><ArrowDown size={16} /></button>
+                </span>
+              </div>
+              {sec.modules.map((id, mi) => {
+                const m = moduleById(id); const hidden = prefs.hidden.includes(id)
+                return (
+                  <div key={id} className={`nav-row ${hidden ? 'is-hidden' : ''}`} data-testid={`navrow-${id}`}>
+                    <span className="nav-name">{MODULE_ICON[id]} {m.label}{!m.optional && <span className="muted small"><Lock size={11} /> always shown</span>}</span>
+                    <span className="nav-ctrls">
+                      <select className="move-group" value={sec.id} aria-label={`Group for ${m.label}`} data-testid={`group-of-${id}`}
+                        onChange={e => { const to = e.target.value; setPrefs(p => ({ ...p, sections: p.sections.map(x => x.id === sec.id ? { ...x, modules: x.modules.filter(y => y !== id) } : x.id === to ? { ...x, modules: [...x.modules, id] } : x) })) }}>
+                        {prefs.sections.map(x => <option key={x.id} value={x.id}>{x.label || 'Untitled group'}</option>)}
+                      </select>
+                      <button className="icon-btn" aria-label={`Move ${m.label} up`} disabled={mi === 0} onClick={() => setPrefs(p => ({ ...p, sections: p.sections.map((s, k) => k === si ? { ...s, modules: move(s.modules, mi, -1) } : s) }))}><ArrowUp size={16} /></button>
+                      <button className="icon-btn" aria-label={`Move ${m.label} down`} disabled={mi === sec.modules.length - 1} onClick={() => setPrefs(p => ({ ...p, sections: p.sections.map((s, k) => k === si ? { ...s, modules: move(s.modules, mi, 1) } : s) }))}><ArrowDown size={16} /></button>
+                      <button className={`btn btn-sm ${hidden ? '' : 'btn-ghost'}`} disabled={!m.optional} aria-pressed={!hidden} onClick={() => setPrefs(p => ({ ...p, hidden: hidden ? p.hidden.filter(x => x !== id) : [...p.hidden, id], landing: p.landing === id ? 'reports' : p.landing }))}>
+                        {hidden ? <><EyeOff size={14} /> Hidden</> : <><Eye size={14} /> Shown</>}</button>
+                      <button className={`btn btn-sm ${prefs.pinned.includes(id) ? 'btn-on' : ''}`} aria-pressed={prefs.pinned.includes(id)} onClick={() => togglePin(id)} data-testid={`pin-toggle-${id}`}><Pin size={14} /> {prefs.pinned.includes(id) ? 'Pinned' : 'Pin'}</button>
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+          <Btn size="sm" onClick={() => setPrefs(p => ({ ...p, sections: [...p.sections, { id: `grp-${Date.now().toString(36)}`, label: 'New group', modules: [] }] }))} data-testid="add-group">Add group</Btn>
+        </Section>
+        <Section title={`Top-bar shortcuts (${prefs.pinned.length}/4)`}>
+          <p className="muted small">Pin up to four modules or reports to the top menu.</p>
+          {SHORTCUTS.filter(s => !MODULES.some(m => m.id === s.id) || !prefs.hidden.includes(s.id as ModuleId)).map(s => (
+            <label key={s.id} className="check"><input type="checkbox" checked={prefs.pinned.includes(s.id)} disabled={!prefs.pinned.includes(s.id) && prefs.pinned.length >= 4} onChange={() => togglePin(s.id)} data-testid={`shortcut-${s.id}`} /> {s.label}{s.route.page ? <span className="muted small"> · {moduleById(s.route.module).label}</span> : null}</label>
+          ))}
+        </Section>
+        <Section title="Quick Create actions">
+          <p className="muted small">Choose what appears under Quick Create.</p>
+          {QUICK_ACTIONS.map(q => (
+            <label key={q.id} className="check"><input type="checkbox" checked={prefs.quickCreate.includes(q.id as QuickActionId)} onChange={e => setPrefs(p => ({ ...p, quickCreate: e.target.checked ? QUICK_ACTIONS.map(x => x.id).filter(x => x === q.id || p.quickCreate.includes(x)) as QuickActionId[] : p.quickCreate.filter(x => x !== q.id) }))} /> {q.label}</label>
+          ))}
+        </Section>
+        <Section title="Defaults">
+          <label className="field"><span className="field-label">Default branch</span>
+            <select value={prefs.defaultBranch} onChange={e => setPrefs(p => ({ ...p, defaultBranch: e.target.value }))} data-testid="default-branch"><option value="all">All branches</option>{idx.data.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+            <span className="field-hint">Used when a new browser session starts.</span></label>
+          <label className="field"><span className="field-label">Landing page</span>
+            <select value={prefs.landing} onChange={e => setPrefs(p => ({ ...p, landing: e.target.value as ModuleId }))} data-testid="landing-page">{MODULES.filter(m => !prefs.hidden.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+            <span className="field-hint">Opens when you launch the app.</span></label>
+          <label className="check"><input type="checkbox" checked={prefs.demoGuide} onChange={e => setPrefs(p => ({ ...p, demoGuide: e.target.checked }))} /> Show the demo checklist</label>
+        </Section>
+      </div>
+      {confirm && <Modal title="Restore default navigation?" onClose={() => setConfirm(false)}
+        actions={<><Btn onClick={() => setConfirm(false)}>Cancel</Btn><Btn variant="primary" data-testid="confirm-restore" onClick={() => { setPrefs(p => ({ ...defaultPrefs(), branch: p.branch, warehouse: p.warehouse, presentation: p.presentation })); setConfirm(false); toast('ok', 'Navigation restored to defaults.') }}>Restore defaults</Btn></>}>
+        <p>Menu layout, groups and order, hidden modules, pinned shortcuts, Quick Create actions, default branch and landing page go back to their original settings. Your data and saved views are not affected.</p>
+      </Modal>}
+    </div>
+  )
+}
+
+export function DemoSettings() {
+  const { resetDemo, navigate } = useApp()
+  const [confirm, setConfirm] = useState(false)
+  const [withPrefs, setWithPrefs] = useState(true)
+  return (
+    <div className="settings">
+      <PageHeader title="Sample Data" subtitle={<span className="muted">Sample company and transactions for evaluation and client demos, stored in this browser.</span>}
+        actions={<Btn variant="danger" icon={<RotateCcw size={16} />} onClick={() => setConfirm(true)} data-testid="reset-demo">Reset demo data</Btn>} />
+      <div className="settings-grid">
+        <Section title="Three-minute client demo" className="span-2">
+          <ol className="script">
+            <li><b>Spot the issue.</b> Open Reports, choose <b>Sharjah</b> in the branch selector and click the <b>Low-stock SKUs</b> KPI. Click <b>LED-12</b> to see its movement history and 84 units available in Dubai Main.</li>
+            <li><b>Start a transfer.</b> Click <b>Transfer</b> on the LED-12 row (or in the item panel). Item, source and destination are preselected. Set the quantity to <b>20</b> and save the draft.</li>
+            <li><b>Dispatch.</b> Click <b>Dispatch now</b>. Dubai Main shows 64, Sharjah still 6, and 20 units in transit.</li>
+            <li><b>Receive.</b> Click <b>Receive quantities</b>. Sharjah shows 26, in transit is 0 and LED-12 drops off Sharjah's low-stock list. Click <b>View in movement ledger</b> to see the matching dispatch and receipt.</li>
+            <li><b>Save and share.</b> Choose Sharjah, click <b>Save view</b>, name it <b>Sharjah Operations</b>, and <b>Export CSV</b>. In Settings › Navigation pin <b>Reports</b> and one other module, then reload the page.</li>
+          </ol>
+          <Btn variant="primary" onClick={() => navigate({ module: 'reports', page: 'overview' })}>Go to Reports</Btn>
+        </Section>
+        <Section title="Sample barcodes">
+          <table className="dt compact-table"><thead><tr><th>Barcode</th><th>SKU</th></tr></thead>
+            <tbody><tr><td><b>{DEMO.barcode}</b></td><td>LED-12 LED Panel 12W</td></tr><tr><td>100003</td><td>LED-18 LED Panel 18W</td></tr><tr><td>200010</td><td>CBL-25 Copper Cable 2.5mm²</td></tr><tr><td>300011</td><td>SKT-13A Switched Socket</td></tr></tbody></table>
+          <p className="muted small">Type a barcode into global search or any scan box and press Enter. A keyboard-style scanner works anywhere on the page.</p>
+        </Section>
+        <Section title="What reset does">
+          <p className="small">Reloads the fictional master data and about four months of transactions, dated relative to today, and removes saved views. LED-12 returns to 84 units in Dubai Main and 6 in Sharjah, with nothing in transit between them.</p>
+        </Section>
+      </div>
+      {confirm && <Modal title="Reset demo data?" onClose={() => setConfirm(false)}
+        actions={<><Btn onClick={() => setConfirm(false)}>Cancel</Btn><Btn variant="danger" data-testid="confirm-reset" onClick={() => { resetDemo(withPrefs); setConfirm(false); navigate({ module: 'reports', page: 'overview' }) }}>Reset demo data</Btn></>}>
+        <p>All transactions you posted, and all saved views, will be replaced with the original demo dataset. This cannot be undone.</p>
+        <label className="check"><input type="checkbox" checked={withPrefs} onChange={e => setWithPrefs(e.target.checked)} /> Also restore navigation preferences and pinned shortcuts</label>
+      </Modal>}
+    </div>
+  )
+}
+
+export function CompanySettings() {
+  const { data, act, prefs, setPrefs, idx } = useApp()
+  const [f, setF] = useState(data.company)
+  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value })
+  const enabled = MODULES.filter(m => m.optional)
+  return (
+    <div className="settings">
+      <PageHeader title="Company Profile" subtitle={<span className="muted">Your company details appear on the menu, printed reports and documents.</span>}
+        actions={<Btn variant="primary" data-testid="company-save" onClick={() => { const { theme: _t, brandColor: _b, ...rest } = f; void _t; void _b; act(d => updateCompany(d, rest), 'Company profile saved.') }}>Save profile</Btn>} />
+      <div className="settings-grid">
+        <Section title="Company details" className="span-2">
+          <div className="form-grid flat">
+            <Field label="Trading name"><input value={f.name} onChange={s('name')} data-testid="company-name" /></Field>
+            <Field label="Legal name"><input value={f.legalName} onChange={s('legalName')} /></Field>
+            <Field label="TRN (VAT registration)" hint="15 digits"><input value={f.trn} onChange={s('trn')} inputMode="numeric" /></Field>
+            <Field label="Phone"><input value={f.phone} onChange={s('phone')} /></Field>
+            <Field label="Email"><input type="email" value={f.email} onChange={s('email')} /></Field>
+            <Field label="Fiscal year starts (DD-MM)"><input value={f.fiscalYearStart} onChange={s('fiscalYearStart')} /></Field>
+            <Field label="Address" wide><input value={f.address} onChange={s('address')} /></Field>
+            <Field label="Document footer" wide><input value={f.docFooter} onChange={s('docFooter')} /></Field>
+          </div>
+          <p className="muted small">Currency is AED and VAT is shown at {Math.round(data.company.vatRate * 100)}% for illustration. Tax configuration is outside the prototype's scope.</p>
+        </Section>
+        <ThemePicker />
+        <Section title="Modules in use">
+          <p className="muted small">Switch off modules your company does not use. They disappear from both menu layouts; data is kept.</p>
+          {enabled.map(m => (
+            <label key={m.id} className="check"><input type="checkbox" checked={!prefs.hidden.includes(m.id)} data-testid={`module-${m.id}`}
+              onChange={e => setPrefs(p => ({ ...p, hidden: e.target.checked ? p.hidden.filter(x => x !== m.id) : [...p.hidden, m.id], landing: !e.target.checked && p.landing === m.id ? 'reports' : p.landing }))} /> {m.label}</label>
+          ))}
+        </Section>
+        <Section title="Locations">
+          <p className="small">{idx.data.branches.length} branches and {idx.data.warehouses.length} warehouses. Manage them under Branches.</p>
+        </Section>
+      </div>
+    </div>
+  )
+}
+
+function ThemePicker() {
+  const { data, act } = useApp()
+  const cur = data.company.theme ?? 'qanat'
+  const [brand, setBrand] = useState(data.company.brandColor ?? '#0f766e')
+  const apply = (patch: { theme: string; brandColor?: string }, name: string) => act(d => updateCompany(d, patch), `Theme changed to ${name}.`)
+  const valid = isHex(brand)
+  const used = valid ? resolveTheme('custom', brand).accent : ''
+  return (
+    <Section title="Theme and brand colour" className="span-2">
+      <p className="muted small">Pick a look for the whole app: menus, buttons, highlights and charts. It applies to every user of this company straight away.</p>
+      <div className="themes">
+        {THEMES.map(t => (
+          <button key={t.id} className={cx('theme-card', cur === t.id && 'on')} aria-pressed={cur === t.id} onClick={() => apply({ theme: t.id }, t.name)} data-testid={`theme-${t.id}`}>
+            <span className="theme-prev"><span style={{ background: t.navy }}><i /><i style={{ background: t.accent }} /><i /></span><span><b style={{ background: t.accent }} /><em /><em /></span></span>
+            <span className="theme-name">{t.name}</span>
+          </button>
+        ))}
+      </div>
+      <div className="brand-row">
+        <span className="small"><b>Your brand colour</b></span>
+        <input type="color" value={valid ? brand : '#0f766e'} onChange={e => setBrand(e.target.value)} aria-label="Brand colour" />
+        <input type="text" value={brand} onChange={e => setBrand(e.target.value.trim())} data-testid="brand-color" aria-label="Brand colour hex code" />
+        <Btn variant={cur === 'custom' ? 'default' : 'primary'} disabled={!valid} onClick={() => apply({ theme: 'custom', brandColor: brand }, 'your brand colour')} data-testid="brand-apply">Use this colour</Btn>
+        {valid && used.toLowerCase() !== brand.toLowerCase() && <span className="muted small">Darkened slightly to {used} so white text stays readable.</span>}
+        {cur === 'custom' && <span className="muted small">In use now.</span>}
+      </div>
+    </Section>
+  )
+}

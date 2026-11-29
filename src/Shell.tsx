@@ -1,0 +1,396 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, ListChecks, Check, X, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard } from 'lucide-react'
+import { Notifications } from './components/Notifications'
+import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
+import type { ModuleId } from './lib/types'
+import { cx } from './lib/util'
+import { findItem } from './drawers/common'
+import { DEMO } from './lib/seed'
+import { t } from './lib/i18n'
+import { LogoMark } from './components/Art'
+
+export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
+  reports: <BarChart3 size={19} />, inventory: <Boxes size={19} />, procurement: <ShoppingCart size={19} />, sales: <BadgeDollarSign size={19} />,
+  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
+}
+export function Logo({ small }: { small?: boolean }) {
+  const { data } = useApp()
+  return (
+    <span className="logo" aria-label="Qanat Trade">
+      <LogoMark size={30} />
+      {!small && <span className="logo-text"><span><b>Qanat</b> Trade</span><span className="logo-org">{data.company.name}</span></span>}
+    </span>
+  )
+}
+
+export function openSavedView(app: ReturnType<typeof useApp>, id: string) {
+  const v = app.views.find(x => x.id === id); if (!v) return
+  const { branch, warehouse, ...rest } = v.filters
+  app.setReportState(v.report, () => ({ filters: rest, columns: v.columns, sort: v.sort, groupBy: v.groupBy, viewId: v.id }))
+  app.setPrefs(p => ({ ...p, branch, warehouse }))
+  app.navigate({ module: 'reports', page: v.report })
+}
+
+export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => void } = {}) {
+  const app = useApp()
+  const { prefs, setPrefs, route, navigate, views } = app
+  const collapsed = !mobile && (prefs.sidebarCollapsed || prefs.presentation)
+  return (
+    <nav className={cx('sidebar', collapsed && 'collapsed', mobile && 'sb-mobile')} aria-label="Main menu">
+      <button className="sb-logo" onClick={() => navigate({ module: 'reports' })} title="Go to Reports"><Logo small={collapsed} /></button>
+      <div className="sb-scroll">
+        {prefs.sections.map(sec => {
+          const mods = sec.modules.filter(m => app.shown(m))
+          if (!mods.length) return null
+          return (
+            <div className="sb-section" key={sec.id}>
+              {!collapsed && <div className="sb-heading">{t(sec.label)}</div>}
+              {mods.map(id => {
+                const m = moduleById(id)
+                const active = route.module === id
+                return (
+                  <div key={id} className="sb-group">
+                    <button className={cx('sb-item', active && 'active')} aria-current={active ? 'page' : undefined} title={collapsed ? t(m.label) : undefined}
+                      onClick={() => { navigate({ module: id }); if (mobile && app.pagesOf(id).length <= 1) onNavigate?.() }} data-testid={`nav-${id}`}>
+                      {MODULE_ICON[id]}{!collapsed && <span>{t(m.label)}</span>}
+                    </button>
+                    {(active || mobile) && !collapsed && (
+                      <div className="sb-sub">
+                        {app.pagesOf(id).map(p => {
+                          const cur = route.module === id && (route.page ?? app.defaultPage(id)) === p.id
+                          return <button key={p.id} className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate({ module: id, page: p.id }); onNavigate?.() }}>{t(p.label)}</button>
+                        })}
+                        {id === 'reports' && views.length > 0 && <>
+                          <div className="sb-subhead"><Bookmark size={12} /> Saved views</div>
+                          {views.map(v => <button key={v.id} className={cx('sb-subitem', app.reportState[v.report]?.viewId === v.id && route.page === v.report && 'active')} onClick={() => openSavedView(app, v.id)} data-testid={`view-${v.name}`}>{v.name}</button>)}
+                        </>}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+      {!mobile && <DemoGuide collapsed={collapsed} />}
+      {!mobile && <button className="sb-collapse" onClick={() => setPrefs(p => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed }))} disabled={prefs.presentation} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}>
+        {collapsed ? <ChevronsRight size={18} /> : <><ChevronsLeft size={18} /><span>Collapse menu</span></>}
+      </button>}
+    </nav>
+  )
+}
+
+interface Hit { group: string; label: string; sub: string; open: () => void }
+function GlobalSearch() {
+  const { idx, openDrawer, toast } = useApp()
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [sel, setSel] = useState(0)
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !(e.target as HTMLElement).closest('input,textarea,select'))) { e.preventDefault(); ref.current?.focus() } }
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
+  }, [])
+  const hits = useMemo<Hit[]>(() => {
+    const s = q.trim().toLowerCase(); if (s.length < 2 && !/^\d+$/.test(s)) return []
+    const out: Hit[] = []
+    const go = (d: DrawerSpec) => () => { openDrawer(d); setQ(''); setOpen(false) }
+    for (const i of idx.data.items) if (i.sku.toLowerCase().includes(s) || i.name.toLowerCase().includes(s) || i.barcode.includes(s)) out.push({ group: 'Items', label: `${i.sku} · ${i.name}`, sub: `Barcode ${i.barcode} · ${i.category}`, open: go({ kind: 'item', sku: i.sku }) })
+    for (const c of idx.data.customers) if (c.name.toLowerCase().includes(s) || c.code.toLowerCase().includes(s)) out.push({ group: 'Customers', label: c.name, sub: `${c.code} · ${c.city} · ${c.stage}`, open: go({ kind: 'party', type: 'customers', id: c.id }) })
+    for (const c of idx.data.suppliers) if (c.name.toLowerCase().includes(s) || c.code.toLowerCase().includes(s)) out.push({ group: 'Suppliers', label: c.name, sub: `${c.code} · ${c.city}`, open: go({ kind: 'party', type: 'suppliers', id: c.id }) })
+    for (const p of [...idx.data.pos].reverse()) if (p.no.toLowerCase().includes(s) || (idx.suppliers.get(p.supplierId)?.name.toLowerCase().includes(s) && s.length > 3)) out.push({ group: 'Purchase orders', label: p.no, sub: `${idx.suppliers.get(p.supplierId)?.name} · ${p.status}`, open: go({ kind: 'po', id: p.id }) })
+    for (const t of [...idx.data.transfers].reverse()) if (t.no.toLowerCase().includes(s) || t.dispatch?.no.toLowerCase() === s || t.receipts.some(r => r.no.toLowerCase() === s)) out.push({ group: 'Transfers', label: t.no, sub: `${idx.whs.get(t.fromWh)?.name} → ${idx.whs.get(t.toWh)?.name} · ${t.status}`, open: go({ kind: 'transfer', id: t.id }) })
+    for (const dl of [...idx.data.deals].reverse()) if (dl.no.toLowerCase().includes(s) || dl.title.toLowerCase().includes(s)) out.push({ group: 'Pipeline deals', label: `${dl.no} · ${dl.title}`, sub: `${idx.customers.get(dl.customerId)?.name} · ${dl.stage}`, open: go({ kind: 'deal', id: dl.id }) })
+    for (const o of [...idx.data.salesOrders].reverse()) if (o.no.toLowerCase().includes(s)) out.push({ group: 'Sales orders', label: o.no, sub: `${idx.customers.get(o.customerId)?.name} · ${o.status}`, open: go({ kind: 'so', id: o.id }) })
+    for (const i of [...idx.data.invoices].reverse()) if (i.no.toLowerCase().includes(s)) out.push({ group: 'Invoices', label: i.no, sub: idx.customers.get(i.customerId)?.name ?? '', open: go({ kind: 'invoice', id: i.id }) })
+    const groups = new Map<string, Hit[]>()
+    for (const h of out) { const g = groups.get(h.group) ?? []; if (g.length < 5) g.push(h); groups.set(h.group, g) }
+    return [...groups.values()].flat()
+  }, [q, idx, openDrawer])
+  const enter = () => {
+    const it = findItem(idx.data.items, q)
+    if (it && it.barcode === q.trim()) { openDrawer({ kind: 'item', sku: it.sku }); setQ(''); setOpen(false); return }
+    if (hits[sel]) hits[sel].open()
+    else if (q.trim()) toast('info', `Nothing matches “${q}”.`)
+  }
+  return (
+    <div className="search" role="combobox" aria-expanded={open && hits.length > 0} aria-haspopup="listbox">
+      <Search size={17} aria-hidden />
+      <input ref={ref} value={q} placeholder={t('Search SKU, barcode, customer, PO, transfer…')} aria-label="Global search" data-testid="global-search"
+        onChange={e => { setQ(e.target.value); setOpen(true); setSel(0) }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => Math.min(hits.length - 1, s + 1)) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(s => Math.max(0, s - 1)) }
+          else if (e.key === 'Enter') { e.preventDefault(); enter() }
+          else if (e.key === 'Escape') { setQ(''); setOpen(false) }
+        }} />
+      <kbd title="Press Ctrl+K (or /) to search">Ctrl K</kbd>
+      {open && q.trim() && (
+        <div className="search-pop" role="listbox">
+          {hits.length === 0 && <div className="search-empty">No matches. Try a SKU (LED-12), a barcode (100002), a customer, or a document number (TRF-0042).</div>}
+          {hits.map((h, i) => (
+            <div key={h.group + h.label}>
+              {(i === 0 || hits[i - 1].group !== h.group) && <div className="search-group">{h.group}</div>}
+              <button role="option" aria-selected={i === sel} className={cx('search-hit', i === sel && 'sel')} onMouseDown={e => { e.preventDefault(); h.open() }} onMouseEnter={() => setSel(i)}>
+                <span>{h.label}</span><span className="muted small">{h.sub}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const QC_MODULE: Record<string, ModuleId> = { transfer: 'inventory', po: 'procurement', so: 'sales', item: 'inventory', customer: 'crm', supplier: 'crm', warehouse: 'branches', deal: 'crm' }
+function QuickCreate() {
+  const { prefs, openDrawer, can } = useApp()
+  const [open, setOpen] = useState(false)
+  const run = (id: string) => {
+    setOpen(false)
+    const map: Record<string, DrawerSpec> = { transfer: { kind: 'transfer-new' }, po: { kind: 'po-new' }, so: { kind: 'so-new' }, item: { kind: 'item-new' }, customer: { kind: 'party-new', type: 'customers' }, deal: { kind: 'deal-new' }, supplier: { kind: 'party-new', type: 'suppliers' }, warehouse: { kind: 'warehouse-new' } }
+    openDrawer(map[id])
+  }
+  return (
+    <div className="popover-anchor">
+      <button className="btn btn-primary" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="quick-create"><Plus size={16} /> <span className="qc-label">{t('Quick Create')}</span></button>
+      {open && <>
+        <div className="click-away" onClick={() => setOpen(false)} />
+        <div className="popover menu right" role="menu">
+          {prefs.quickCreate.filter(id => can(QC_MODULE[id], 'create')).map(id => <button key={id} role="menuitem" onClick={() => run(id)}>{t(QUICK_ACTIONS.find(q => q.id === id)?.label ?? '')}</button>)}
+          {!prefs.quickCreate.length && <div className="muted small pad-s">No actions chosen. Pick them in Settings › Navigation.</div>}
+        </div>
+      </>}
+    </div>
+  )
+}
+
+function UserMenu() {
+  const { data, prefs, setPrefs, user, role, navigate, can, toast, setTour, signOut } = useApp()
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="popover-anchor">
+      <button className="user-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="user-menu" title="Switch user">
+        <span className="avatar big">{user.name.split(' ').map(x => x[0]).join('').slice(0, 2)}</span>
+        <span className="user-meta hide-sm"><b>{user.name.split(' ')[0]}</b><span>{role.name}</span></span>
+      </button>
+      {open && <>
+        <div className="click-away" onClick={() => setOpen(false)} />
+        <div className="popover menu right user-pop" role="menu">
+          <div className="popover-title small muted">{t('Switch user (demo)')}</div>
+          {data.users.filter(u => u.active).map(u => {
+            const r = data.roles.find(x => x.id === u.roleId)
+            return <button key={u.id} role="menuitemradio" aria-checked={u.id === user.id} className={u.id === user.id ? 'on' : ''} data-testid={`as-${u.roleId}`}
+              onClick={() => { setOpen(false); setPrefs(p => ({ ...p, currentUser: u.id, branch: u.branches === 'all' ? p.branch : u.branches[0], warehouse: 'all' })); navigate({ module: 'reports' }); toast('info', `Signed in as ${u.name} (${r?.name}).`) }}>
+              <b>{u.name}</b><span className="muted small">{r?.name}{u.branches === 'all' ? ' · all branches' : ` · ${u.branches.map(b => data.branches.find(x => x.id === b)?.name).join(', ')}`}</span></button>
+          })}
+          <div className="menu-sep" />
+          <button role="menuitem" onClick={() => { setOpen(false); setPrefs(p => ({ ...p, navLayout: p.navLayout === 'top' ? 'sidebar' : 'top' })) }}>{t(prefs.navLayout === 'top' ? 'Use left menu' : 'Use top menu')}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setPrefs(p => ({ ...p, density: p.density === 'compact' ? 'comfortable' : 'compact' })) }} data-testid="density-menu">{prefs.density === 'compact' ? <Rows3 size={15} /> : <Rows4 size={15} />} {t(prefs.density === 'compact' ? 'Comfortable tables' : 'Compact tables')}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'reports' }); setTimeout(() => setTour(true), 250) }} data-testid="tour-start"><Compass size={15} /> {t('Take the product tour')}</button>
+          {can('settings', 'view') && <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'settings', page: 'company' }) }}>{t('Company profile and theme…')}</button>}
+          {can('settings', 'view') && <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'settings', page: 'users' }) }}>{t('Users & roles…')}</button>}
+          <div className="menu-sep" />
+          <button role="menuitem" onClick={() => { setOpen(false); signOut() }} data-testid="sign-out"><LogOut size={15} /> {t('Sign out')}</button>
+        </div>
+      </>}
+    </div>
+  )
+}
+
+export function Topbar({ onMenu }: { onMenu?: () => void } = {}) {
+  const { idx, prefs, setPrefs, navigate, route, branchesAllowed, shown } = useApp()
+  const whs = idx.data.warehouses.filter(w => prefs.branch === 'all' || w.branchId === prefs.branch)
+  const pins = (prefs.pinned.map(id => SHORTCUTS.find(s => s.id === id)).filter(Boolean) as typeof SHORTCUTS).filter(s => shown(s.route.module))
+  return (
+    <header className="topbar">
+      {onMenu && <button className="btn btn-ghost layout-toggle mob-menu-btn" onClick={onMenu} aria-label={t('Menu')} data-testid="mobile-menu"><Menu size={20} /></button>}
+      {onMenu && <span className="mob-logo"><LogoMark size={28} /></span>}
+      <div className="ctx" aria-label="Active location">
+        <label className="ctx-sel"><span>{t('Branch')}</span>
+          <select value={prefs.branch} onChange={e => setPrefs(p => ({ ...p, branch: e.target.value, warehouse: 'all' }))} data-testid="branch-select">
+            {branchesAllowed === 'all' && <option value="all">{t('All branches')}</option>}{idx.data.branches.filter(b => branchesAllowed === 'all' || branchesAllowed.includes(b.id)).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select></label>
+        <label className="ctx-sel"><span>{t('Warehouse')}</span>
+          <select value={prefs.warehouse} onChange={e => setPrefs(p => ({ ...p, warehouse: e.target.value }))} data-testid="warehouse-select">
+            <option value="all">{t('All warehouses')}</option>{whs.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select></label>
+      </div>
+      <GlobalSearch />
+      <div className="pins" aria-label="Pinned shortcuts">
+        {pins.map(s => {
+          const active = route.module === s.route.module && (!s.route.page || s.route.page === route.page)
+          return <button key={s.id} className={cx('pin', active && 'active')} onClick={() => navigate(s.route)} data-testid={`pin-${s.id}`}><Pin size={13} aria-hidden />{t(s.label)}</button>
+        })}
+      </div>
+      <div className="top-actions">
+        <button className="btn btn-ghost layout-toggle" onClick={() => setPrefs(p => ({ ...p, navLayout: p.navLayout === 'top' ? 'sidebar' : 'top' }))} data-testid="layout-toggle"
+          title={prefs.navLayout === 'top' ? 'Switch to left menu' : 'Switch to top menu'} aria-label={prefs.navLayout === 'top' ? 'Switch to left menu' : 'Switch to top menu'}>
+          {prefs.navLayout === 'top' ? <PanelLeft size={18} /> : <PanelTop size={18} />}
+        </button>
+        {shown('settings') && <button className={cx('btn btn-ghost layout-toggle', route.module === 'settings' && 'btn-on')} onClick={() => navigate({ module: 'settings' })} data-testid="settings-btn" title="Setup: company, theme, users, navigation" aria-label="Setup and settings"><Settings size={18} /></button>}
+        <Notifications />
+        <button className="btn btn-ghost layout-toggle lang-btn" onClick={() => setPrefs(p => ({ ...p, lang: p.lang === 'ar' ? 'en' : 'ar' }))} data-testid="lang-toggle"
+          title={prefs.lang === 'ar' ? 'English' : 'العربية'} aria-label={prefs.lang === 'ar' ? 'Switch to English' : 'Switch to Arabic'}><Languages size={17} /><span>{prefs.lang === 'ar' ? 'EN' : 'ع'}</span></button>
+        <button className="btn btn-ghost layout-toggle" onClick={() => setPrefs(p => ({ ...p, dark: !p.dark }))} aria-pressed={!!prefs.dark} data-testid="dark-toggle"
+          title={prefs.dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={prefs.dark ? 'Switch to light mode' : 'Switch to dark mode'}>{prefs.dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+        <QuickCreate />
+        <UserMenu />
+        <button className={cx('btn', prefs.presentation ? 'btn-on' : 'btn-ghost')} aria-pressed={prefs.presentation} onClick={() => setPrefs(p => ({ ...p, presentation: !p.presentation }))} title="Presentation Mode: larger text and collapsed menu" data-testid="presentation-toggle">
+          <Presentation size={17} /> <span className="hide-sm">{t(prefs.presentation ? 'Exit presenting' : 'Present')}</span>
+        </button>
+      </div>
+    </header>
+  )
+}
+
+export function DemoGuide({ collapsed }: { collapsed: boolean }) {
+  const app = useApp()
+  const { data, views, prefs, setPrefs, demoProgress } = app
+  const [open, setOpen] = useState(false)
+  const trf = [...data.transfers].reverse().find(t => t.date >= data.seededOn && t.fromWh === DEMO.fromWh && t.toWh === DEMO.toWh && t.lines.some(l => l.sku === DEMO.sku))
+  const steps = [
+    { label: 'Reports › Sharjah › Low Stock KPI, open LED-12', done: !!demoProgress.lowstock && !!demoProgress.item },
+    { label: 'Start a transfer of 20 from Dubai Main to Sharjah', done: !!trf },
+    { label: 'Dispatch: Dubai 64, Sharjah 6, 20 in transit', done: !!trf && trf.status !== 'Draft' },
+    { label: 'Receive 20: Sharjah 26, LED-12 leaves low stock', done: trf?.status === 'Received' },
+    { label: 'Save “Sharjah Operations”, export, pin Reports', done: views.some(v => v.name.toLowerCase() === 'sharjah operations') && prefs.pinned.includes('reports') },
+  ]
+  if (!prefs.demoGuide) return null
+  const n = steps.filter(s => s.done).length
+  return (
+    <div className={cx('demo-guide', open && 'open')}>
+      {open ? (
+        <div className="demo-card" role="dialog" aria-label="Demo checklist">
+          <div className="demo-head"><b>Client demo · 3 minutes</b><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close checklist"><X size={16} /></button></div>
+          <ol>{steps.map((s, i) => <li key={i} className={s.done ? 'done' : ''}><span className="tick">{s.done ? <Check size={13} /> : i + 1}</span>{s.label}</li>)}</ol>
+          <div className="demo-foot"><span className="muted small">Sample barcode 100002 (LED-12)</span>
+            <button className="link small" onClick={() => app.navigate({ module: 'settings', page: 'demo' })}>Reset demo…</button>
+            <button className="link small" onClick={() => setPrefs(p => ({ ...p, demoGuide: false }))}>Hide</button></div>
+        </div>
+      ) : (
+        <button className="demo-pill" onClick={() => setOpen(true)} aria-label={`Demo checklist, ${n} of 5 done`} title="Demo checklist" data-testid="demo-guide"><ListChecks size={15} />{!collapsed && <><span className="dp-label"> {t('Demo checklist')}</span> <span className="demo-n">{n}/5</span></>}</button>
+      )}
+    </div>
+  )
+}
+
+/** Keyboard-style barcode scanners type digits very fast and end with Enter. Catch scans outside inputs and open the item. */
+export function useScanner() {
+  const { idx, openDrawer, toast } = useApp()
+  useEffect(() => {
+    let buf = '', last = 0
+    const h = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.closest('input,textarea,select,[contenteditable]')) return
+      const now = performance.now()
+      if (now - last > 60) buf = ''
+      last = now
+      if (e.key === 'Enter') {
+        if (buf.length >= 5) {
+          const it = idx.data.items.find(i => i.barcode === buf)
+          if (it) { openDrawer({ kind: 'item', sku: it.sku }); toast('info', `Scanned ${buf}: ${it.sku} ${it.name}`) } else toast('err', `Barcode ${buf} is not in the item master.`)
+        }
+        buf = ''
+      } else if (/^[0-9A-Za-z-]$/.test(e.key)) buf += e.key
+    }
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
+  }, [idx, openDrawer, toast])
+}
+export { MODULES }
+
+/** Horizontal top menu: one dropdown per menu group, same order, hiding and grouping as the sidebar. */
+export function TopNav() {
+  const app = useApp()
+  const { prefs, route, navigate, views } = app
+  const [open, setOpen] = useState<string | null>(null)
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(null) }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null) }
+    document.addEventListener('mousedown', h); window.addEventListener('keydown', k)
+    return () => { document.removeEventListener('mousedown', h); window.removeEventListener('keydown', k) }
+  }, [])
+  const go = (r: Parameters<typeof navigate>[0]) => { setOpen(null); navigate(r) }
+  return (
+    <nav className="topnav" aria-label="Main menu" ref={ref}>
+      <button className="tn-logo" onClick={() => go({ module: 'reports' })} title="Go to Reports"><Logo /></button>
+      <div className="tn-items">
+        {prefs.sections.map(sec => {
+          const mods = sec.modules.filter(m => app.shown(m))
+          if (!mods.length) return null
+          const single = mods.length === 1 ? moduleById(mods[0]) : null
+          const label = t(single ? single.label : sec.label)
+          const active = mods.includes(route.module)
+          const isOpen = open === sec.id
+          return (
+            <div key={sec.id} className="tn-group">
+              <button className={cx('tn-btn', active && 'active', isOpen && 'open')} aria-expanded={isOpen} aria-haspopup="menu" onClick={() => setOpen(isOpen ? null : sec.id)} data-testid={`topnav-${sec.id}`}>
+                {single ? MODULE_ICON[single.id] : null}{label}<ChevronDown size={14} aria-hidden />
+              </button>
+              {isOpen && (
+                <div className={cx('tn-menu', mods.length > 1 && 'multi')} role="menu">
+                  {mods.map(id => {
+                    const m = moduleById(id)
+                    return (
+                      <div key={id} className="tn-col">
+                        <button role="menuitem" className={cx('tn-mod', route.module === id && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
+                        {app.pagesOf(id).map(p => <button key={p.id} role="menuitem" className={cx('tn-page', route.module === id && (route.page ?? app.defaultPage(id)) === p.id && 'active')} onClick={() => go({ module: id, page: p.id })}>{t(p.label)}</button>)}
+                        {id === 'reports' && views.length > 0 && <>
+                          <div className="tn-sub"><Bookmark size={12} /> Saved views</div>
+                          {views.map(v => <button key={v.id} role="menuitem" className="tn-page" onClick={() => { setOpen(null); openSavedView(app, v.id) }} data-testid={`view-${v.name}`}>{v.name}</button>)}
+                        </>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <div className="tn-right"><DemoGuide collapsed={false} /></div>
+    </nav>
+  )
+}
+
+/** Location trail above each page: Group › Module › Page. */
+export function Breadcrumbs() {
+  const { route, prefs, navigate, pagesOf, defaultPage } = useApp()
+  const sec = prefs.sections.find(x => x.modules.includes(route.module))
+  const m = moduleById(route.module)
+  const pid = route.page ?? defaultPage(route.module)
+  const page = pagesOf(route.module).find(p => p.id === pid) ?? m.pages.find(p => p.id === pid)
+  return (
+    <nav className="crumbs" aria-label="Breadcrumb" data-testid="breadcrumbs">
+      <button onClick={() => navigate({ module: 'reports' })} aria-label="Home"><Home size={14} /></button>
+      {sec && sec.modules.length > 1 && <><ChevronRight size={13} aria-hidden /><span>{t(sec.label)}</span></>}
+      <ChevronRight size={13} aria-hidden /><button onClick={() => navigate({ module: route.module })}>{t(m.label)}</button>
+      {page && <><ChevronRight size={13} aria-hidden /><span aria-current="page"><b>{t(page.label)}</b></span></>}
+    </nav>
+  )
+}
+
+/** Bottom tab bar on phones: the screens warehouse staff use most. */
+export function MobileBar({ onMenu }: { onMenu: () => void }) {
+  const { navigate, route, shown } = useApp()
+  const tabs = [
+    { id: 'home', label: 'Home', icon: <Home size={20} />, on: route.module === 'reports', go: () => navigate({ module: 'reports' }), show: true },
+    { id: 'stock', label: 'Stock', icon: MODULE_ICON.inventory, on: route.module === 'inventory' && route.page === 'stock', go: () => navigate({ module: 'inventory', page: 'stock' }), show: shown('inventory') },
+    { id: 'scan', label: 'Scan', icon: <ScanLine size={22} />, on: route.module === 'inventory' && (route.page ?? 'items') === 'items', go: () => { navigate({ module: 'inventory', page: 'items' }); setTimeout(() => (document.querySelector('.scan input') as HTMLInputElement | null)?.focus(), 80) }, show: shown('inventory'), main: true },
+    { id: 'transfers', label: 'Transfers', icon: <ArrowLeftRight size={20} />, on: route.module === 'inventory' && route.page === 'transfers', go: () => navigate({ module: 'inventory', page: 'transfers' }), show: shown('inventory') },
+    { id: 'menu', label: 'Menu', icon: <Menu size={20} />, on: false, go: onMenu, show: true },
+  ]
+  return (
+    <nav className="mob-bar" aria-label="Quick tabs" data-testid="mobile-bar">
+      {tabs.filter(x => x.show).map(x => <button key={x.id} className={cx('mob-tab', x.on && 'on', x.main && 'main')} onClick={x.go} data-testid={`mtab-${x.id}`}>{x.icon}<span>{t(x.label)}</span></button>)}
+    </nav>
+  )
+}
+
+export function useMedia(q: string) {
+  const [m, setM] = useState(() => { try { return window.matchMedia(q).matches } catch { return false } })
+  useEffect(() => { const mq = window.matchMedia(q); const h = () => setM(mq.matches); mq.addEventListener('change', h); return () => mq.removeEventListener('change', h) }, [q])
+  return m
+}

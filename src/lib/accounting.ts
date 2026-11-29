@@ -1,0 +1,310 @@
+/* Double-entry ledger for the demo. Every entry is derived from the posted records, so the books always tie to the documents.
+   Demo scope: simplified UAE VAT at 5%, no multi-currency, no period locks, no statutory formats. */
+import type { Account, Bill, Data, Payment } from './types'
+import { PostingError, VAT_RATE, nextNo, type Index } from './engine'
+import { addDays, daysBetween, round2, today, uid } from './util'
+
+const fail = (msg: string): never => { throw new PostingError(msg) }
+
+export const ACC = {
+  bank: '1110', cash: '1120', ar: '1200', advances: '1260', inventory: '1300', transit: '1350', vatIn: '1410',
+  ap: '2100', grni: '2150', vatOut: '2200', salaries: '2300', eosb: '2400',
+  capital: '3000', opening: '3100', retained: '3200',
+  sales: '4000', cogs: '5000', payroll: '6400', gratuity: '6410',
+} as const
+
+export const CHART: Account[] = [
+  { code: '1110', name: 'Emirates NBD Current Account', type: 'Asset', bank: true, system: true },
+  { code: '1120', name: 'Petty Cash', type: 'Asset', bank: true, system: true },
+  { code: '1200', name: 'Accounts Receivable', type: 'Asset', system: true },
+  { code: '1260', name: 'Staff Advances', type: 'Asset', system: true },
+  { code: '1300', name: 'Inventory', type: 'Asset', system: true },
+  { code: '1350', name: 'Goods in Transit', type: 'Asset', system: true },
+  { code: '1410', name: 'VAT Input (Recoverable)', type: 'Asset', system: true },
+  { code: '1500', name: 'Furniture & Warehouse Equipment', type: 'Asset' },
+  { code: '1510', name: 'Delivery Vehicles', type: 'Asset' },
+  { code: '2100', name: 'Accounts Payable', type: 'Liability', system: true },
+  { code: '2150', name: 'Goods Received Not Invoiced', type: 'Liability', system: true },
+  { code: '2200', name: 'VAT Output (Payable)', type: 'Liability', system: true },
+  { code: '2300', name: 'Salaries Payable', type: 'Liability', system: true },
+  { code: '2400', name: 'End-of-Service Provision', type: 'Liability', system: true },
+  { code: '3000', name: 'Share Capital', type: 'Equity', system: true },
+  { code: '3100', name: 'Opening Balance Equity', type: 'Equity', system: true },
+  { code: '3200', name: 'Retained Earnings', type: 'Equity', system: true },
+  { code: '4000', name: 'Sales – Electrical Goods', type: 'Income', system: true },
+  { code: '4100', name: 'Other Income', type: 'Income' },
+  { code: '5000', name: 'Cost of Goods Sold', type: 'Expense', system: true },
+  { code: '6100', name: 'Warehouse Rent', type: 'Expense' },
+  { code: '6200', name: 'Freight & Logistics', type: 'Expense' },
+  { code: '6300', name: 'Utilities (DEWA / SEWA / ADDC)', type: 'Expense' },
+  { code: '6400', name: 'Salaries & Allowances', type: 'Expense', system: true },
+  { code: '6410', name: 'End-of-Service Benefits', type: 'Expense', system: true },
+  { code: '6500', name: 'Visa & Labour Fees', type: 'Expense' },
+  { code: '6600', name: 'Bank Charges', type: 'Expense' },
+  { code: '6700', name: 'Office & Admin', type: 'Expense' },
+]
+
+export type SourceKind = 'po' | 'transfer' | 'so' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening'
+export interface JournalLine { account: string; debit: number; credit: number }
+export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean }
+
+const L = (account: string, debit: number, credit = 0): JournalLine => ({ account, debit: round2(debit), credit: round2(credit) })
+
+/** All journal entries, newest first. */
+export function journalFor(idx: Index): JournalEntry[] {
+  const out: JournalEntry[] = []
+  const d = idx.data
+  const costOf = (refNo: string) => idx.sorted.filter(m => m.refNo === refNo).reduce((s, m) => s + Math.abs(m.qty) * (idx.movCost.get(m.id) ?? 0), 0)
+  for (const o of d.openings) {
+    const v = round2(costOf(o.no))
+    out.push({ id: o.id, date: o.date, docNo: o.no, ref: o.no, memo: 'Opening stock', source: { kind: 'opening', id: o.id }, lines: [L(ACC.inventory, v), L(ACC.opening, 0, v)] })
+  }
+  for (const po of d.pos) for (const r of po.receipts) {
+    const net = round2(r.lines.reduce((s, l) => s + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0))
+    out.push({ id: r.id, date: r.date, docNo: po.no, ref: r.no, memo: `Goods received from ${idx.suppliers.get(po.supplierId)?.name}`, source: { kind: 'po', id: po.id }, lines: [L(ACC.inventory, net), L(ACC.grni, 0, net)] })
+  }
+  for (const t of d.transfers) {
+    if (t.dispatch) { const v = round2(costOf(t.dispatch.no)); out.push({ id: t.dispatch.id, date: t.dispatch.date, docNo: t.no, ref: t.dispatch.no, memo: `Dispatched to ${idx.whs.get(t.toWh)?.name}`, source: { kind: 'transfer', id: t.id }, lines: [L(ACC.transit, v), L(ACC.inventory, 0, v)] }) }
+    for (const r of t.receipts) { const v = round2(costOf(r.no)); out.push({ id: r.id, date: r.date, docNo: t.no, ref: r.no, memo: `Received at ${idx.whs.get(t.toWh)?.name}`, source: { kind: 'transfer', id: t.id }, lines: [L(ACC.inventory, v), L(ACC.transit, 0, v)] }) }
+  }
+  for (const so of d.salesOrders) {
+    if (!so.delivery) continue
+    const inv = d.invoices.find(i => i.id === so.invoiceId)
+    const cogs = round2(costOf(so.delivery.no))
+    const lines: JournalLine[] = []
+    if (inv) lines.push(L(ACC.ar, inv.total), L(ACC.sales, 0, inv.net), L(ACC.vatOut, 0, inv.vat))
+    lines.push(L(ACC.cogs, cogs), L(ACC.inventory, 0, cogs))
+    out.push({ id: so.delivery.id, date: so.delivery.date, docNo: so.no, ref: `${so.delivery.no}${inv ? ' / ' + inv.no : ''}`, memo: `Delivered to ${idx.customers.get(so.customerId)?.name}`, source: { kind: 'so', id: so.id }, lines })
+  }
+  for (const b of d.bills) {
+    out.push({ id: b.id, date: b.date, docNo: b.no, ref: b.supplierRef, memo: `Bill from ${idx.suppliers.get(b.supplierId)?.name}${b.memo ? ' · ' + b.memo : ''}`, source: { kind: 'bill', id: b.id },
+      lines: [L(b.expenseAccount ?? ACC.grni, b.net), L(ACC.vatIn, b.vat), L(ACC.ap, 0, b.total)] })
+  }
+  for (const p of d.payments) {
+    const party = p.kind === 'receipt' ? idx.customers.get(p.partyId)?.name : p.kind === 'supplier' ? idx.suppliers.get(p.partyId)?.name : 'Staff (WPS)'
+    const lines = p.kind === 'receipt' ? [L(p.bankAccount, p.amount), L(ACC.ar, 0, p.amount)] : p.kind === 'supplier' ? [L(ACC.ap, p.amount), L(p.bankAccount, 0, p.amount)] : [L(ACC.salaries, p.amount), L(p.bankAccount, 0, p.amount)]
+    out.push({ id: p.id, date: p.date, docNo: p.no, ref: p.ref, memo: `${p.kind === 'receipt' ? 'Receipt from' : p.kind === 'supplier' ? 'Payment to' : 'Salary transfer:'} ${party}`, source: { kind: 'payment', id: p.id }, lines })
+  }
+  for (const r of d.payrolls) {
+    if (r.status === 'Draft' || !r.approvedOn) continue
+    const gross = round2(r.lines.reduce((s, l) => s + l.gross, 0)), net = round2(r.lines.reduce((s, l) => s + l.net, 0))
+    const adv = round2(r.lines.reduce((s, l) => s + l.advanceDeduction, 0)), eosb = round2(r.lines.reduce((s, l) => s + l.gratuityAccrual, 0))
+    const lines = [L(ACC.payroll, gross), L(ACC.salaries, 0, net)]
+    if (adv) lines.push(L(ACC.advances, 0, adv))
+    if (round2(gross - net - adv)) lines.push(L(ACC.salaries, 0, round2(gross - net - adv)))
+    if (eosb) lines.push(L(ACC.gratuity, eosb), L(ACC.eosb, 0, eosb))
+    out.push({ id: r.id, date: r.approvedOn, docNo: r.no, ref: r.month, memo: `Payroll ${monthName(r.month)} · ${r.lines.length} employees`, source: { kind: 'payroll', id: r.id }, lines })
+  }
+  for (const j of d.journals) out.push({ id: j.id, date: j.date, docNo: j.no, ref: j.no, memo: j.memo, source: { kind: 'journal', id: j.id }, lines: j.lines, manual: !j.auto })
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id.localeCompare(a.id)))
+}
+
+export const monthName = (ym: string) => new Date(ym + '-01T00:00:00Z').toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/* ---------------- ledger views ---------------- */
+export interface Balance { code: string; name: string; type: Account['type']; debit: number; credit: number; net: number }
+/** Debit and credit totals per account for entries dated from..to (inclusive). */
+export function balances(idx: Index, entries: JournalEntry[], from: string | null, to: string): Map<string, Balance> {
+  const acc = new Map(idx.data.accounts.map(a => [a.code, a]))
+  const m = new Map<string, Balance>()
+  for (const e of entries) {
+    if (e.date > to || (from && e.date < from)) continue
+    for (const l of e.lines) {
+      const a = acc.get(l.account)
+      const b = m.get(l.account) ?? { code: l.account, name: a?.name ?? l.account, type: a?.type ?? 'Asset', debit: 0, credit: 0, net: 0 }
+      b.debit += l.debit; b.credit += l.credit; b.net = round2(b.debit - b.credit); m.set(l.account, b)
+    }
+  }
+  for (const b of m.values()) { b.debit = round2(b.debit); b.credit = round2(b.credit) }
+  return m
+}
+export const isDebitNature = (t: Account['type']) => t === 'Asset' || t === 'Expense'
+
+export function trialBalance(idx: Index, entries: JournalEntry[], asOf: string) {
+  const b = balances(idx, entries, null, asOf)
+  const rows = idx.data.accounts.map(a => {
+    const x = b.get(a.code); const net = x?.net ?? 0
+    return { code: a.code, name: a.name, type: a.type, debit: net > 0 ? net : 0, credit: net < 0 ? -net : 0 }
+  }).filter(r => r.debit || r.credit)
+  const dr = round2(rows.reduce((s, r) => s + r.debit, 0)), cr = round2(rows.reduce((s, r) => s + r.credit, 0))
+  return { rows, dr, cr, balanced: Math.abs(dr - cr) < 0.01 }
+}
+
+export function profitAndLoss(idx: Index, entries: JournalEntry[], from: string, to: string) {
+  const b = balances(idx, entries, from, to)
+  const pick = (t: Account['type']) => idx.data.accounts.filter(a => a.type === t).map(a => ({ code: a.code, name: a.name, amount: round2(t === 'Income' ? -(b.get(a.code)?.net ?? 0) : b.get(a.code)?.net ?? 0) })).filter(r => r.amount)
+  const income = pick('Income'), exp = pick('Expense')
+  const cogs = exp.filter(r => r.code.startsWith('5')), opex = exp.filter(r => !r.code.startsWith('5'))
+  const sum = (a: { amount: number }[]) => round2(a.reduce((s, r) => s + r.amount, 0))
+  const revenue = sum(income), cost = sum(cogs), gross = round2(revenue - cost), op = sum(opex), net = round2(gross - op)
+  return { income, cogs, opex, revenue, cost, gross, op, net }
+}
+
+export function balanceSheet(idx: Index, entries: JournalEntry[], asOf: string) {
+  const b = balances(idx, entries, null, asOf)
+  const pick = (t: Account['type']) => idx.data.accounts.filter(a => a.type === t).map(a => ({ code: a.code, name: a.name, amount: round2((isDebitNature(t) ? 1 : -1) * (b.get(a.code)?.net ?? 0)) })).filter(r => r.amount)
+  const assets = pick('Asset'), liabilities = pick('Liability'), equity = pick('Equity')
+  // Profit not yet closed to retained earnings
+  let earnings = 0
+  for (const a of idx.data.accounts) if (a.type === 'Income' || a.type === 'Expense') earnings -= b.get(a.code)?.net ?? 0
+  earnings = round2(earnings)
+  const sum = (a: { amount: number }[]) => round2(a.reduce((s, r) => s + r.amount, 0))
+  const ta = sum(assets), tl = sum(liabilities), te = round2(sum(equity) + earnings)
+  return { assets, liabilities, equity, earnings, ta, tl, te, balanced: Math.abs(ta - tl - te) < 0.01 }
+}
+
+/** Lines posted to one account, oldest first, with a running balance (debit positive). */
+export function ledgerFor(entries: JournalEntry[], account: string, from: string, to: string) {
+  let opening = 0
+  const lines: { id: string; date: string; docNo: string; ref: string; memo: string; debit: number; credit: number; balance: number; source: JournalEntry['source'] }[] = []
+  const asc = [...entries].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id.localeCompare(b.id)))
+  for (const e of asc) for (const l of e.lines) {
+    if (l.account !== account) continue
+    if (e.date < from) { opening += l.debit - l.credit; continue }
+    if (e.date > to) continue
+    lines.push({ id: e.id + '|' + lines.length, date: e.date, docNo: e.docNo, ref: e.ref, memo: e.memo, debit: l.debit, credit: l.credit, balance: 0, source: e.source })
+  }
+  let run = round2(opening)
+  for (const x of lines) { run = round2(run + x.debit - x.credit); x.balance = run }
+  return { opening: round2(opening), lines, closing: run }
+}
+
+/* ---------------- VAT (demo: standard rate 5%, VAT 201 style boxes) ---------------- */
+const EMIRATE: Record<string, string> = { 'BR-DXB': 'Dubai', 'BR-SHJ': 'Sharjah', 'BR-AUH': 'Abu Dhabi' }
+export function vatSummary(idx: Index, from: string, to: string) {
+  const byEmirate = new Map<string, { net: number; vat: number }>()
+  for (const i of idx.data.invoices) {
+    if (i.date < from || i.date > to) continue
+    const e = EMIRATE[i.branchId] ?? 'Other emirates'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
+    x.net += i.net; x.vat += i.vat; byEmirate.set(e, x)
+  }
+  let inNet = 0, inVat = 0
+  for (const b of idx.data.bills) if (b.date >= from && b.date <= to) { inNet += b.net; inVat += b.vat }
+  const outNet = [...byEmirate.values()].reduce((s, x) => s + x.net, 0), outVat = [...byEmirate.values()].reduce((s, x) => s + x.vat, 0)
+  return {
+    emirates: ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'].map(e => ({ emirate: e, net: round2(byEmirate.get(e)?.net ?? 0), vat: round2(byEmirate.get(e)?.vat ?? 0) })),
+    outNet: round2(outNet), outVat: round2(outVat), inNet: round2(inNet), inVat: round2(inVat), payable: round2(outVat - inVat),
+  }
+}
+/** Calendar quarters (demo tax periods) up to today. */
+export function vatPeriods(asOf: string, n = 4) {
+  const [y, m] = asOf.split('-').map(Number)
+  const q = Math.floor((m - 1) / 3)
+  const out: { id: string; label: string; from: string; to: string }[] = []
+  for (let i = 0; i < n; i++) {
+    const qq = q - i, yy = y + Math.floor(qq / 4), qi = ((qq % 4) + 4) % 4
+    const from = `${yy}-${String(qi * 3 + 1).padStart(2, '0')}-01`
+    const end = new Date(Date.UTC(yy, qi * 3 + 3, 0)).toISOString().slice(0, 10)
+    out.push({ id: `${yy}Q${qi + 1}`, label: `Q${qi + 1} ${yy} (${['Jan–Mar', 'Apr–Jun', 'Jul–Sep', 'Oct–Dec'][qi]})`, from, to: end })
+  }
+  return out
+}
+
+/* ---------------- AP: bills and supplier payments ---------------- */
+export const billBalance = (b: Bill) => round2(b.total - b.paid)
+/** Receipts on a PO that no bill covers yet. */
+export function unbilledReceipts(d: Data, poId: string) {
+  const po = d.pos.find(p => p.id === poId); if (!po) return []
+  const billed = new Set(d.bills.flatMap(b => b.receiptIds))
+  return po.receipts.filter(r => !billed.has(r.id))
+}
+export function createBillFromPO(d: Data, poId: string, p: { supplierRef: string; date?: string; receiptIds?: string[] }): Bill {
+  const po = d.pos.find(x => x.id === poId) ?? fail('Purchase order not found.')
+  const open = unbilledReceipts(d, poId).filter(r => !p.receiptIds || p.receiptIds.includes(r.id))
+  if (!open.length) fail(`Every goods receipt on ${po.no} is already billed.`)
+  if (!p.supplierRef.trim()) fail("Enter the supplier's invoice number.")
+  if (d.bills.some(b => b.supplierId === po.supplierId && b.supplierRef.trim().toLowerCase() === p.supplierRef.trim().toLowerCase())) fail(`Supplier invoice ${p.supplierRef} is already recorded. Duplicate bill blocked.`)
+  const net = round2(open.reduce((s, r) => s + r.lines.reduce((t, l) => t + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0), 0))
+  const vat = round2(net * VAT_RATE)
+  const date = p.date ?? today()
+  const terms = d.suppliers.find(s => s.id === po.supplierId)?.creditDays ?? 30
+  const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: po.supplierId,
+    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no, net, vat, total: round2(net + vat), paid: 0 }
+  d.bills.push(bill)
+  return bill
+}
+export function createExpenseBill(d: Data, p: { supplierId: string; supplierRef: string; account: string; net: number; date?: string; memo: string; branchId?: string }): Bill {
+  if (!d.suppliers.find(s => s.id === p.supplierId)) fail('Choose a supplier.')
+  if (!d.accounts.find(a => a.code === p.account && a.type !== 'Income')) fail('Choose an expense or asset account.')
+  if (!(p.net > 0)) fail('Enter an amount above zero.')
+  if (!p.supplierRef.trim()) fail("Enter the supplier's invoice number.")
+  if (d.bills.some(b => b.supplierId === p.supplierId && b.supplierRef.trim().toLowerCase() === p.supplierRef.trim().toLowerCase())) fail(`Supplier invoice ${p.supplierRef} is already recorded. Duplicate bill blocked.`)
+  const date = p.date ?? today(); const net = round2(p.net); const vat = round2(net * VAT_RATE)
+  const terms = d.suppliers.find(s => s.id === p.supplierId)?.creditDays ?? 30
+  const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: p.supplierId, branchId: p.branchId ?? 'BR-DXB',
+    receiptIds: [], expenseAccount: p.account, memo: p.memo.trim(), net, vat, total: round2(net + vat), paid: 0 }
+  d.bills.push(bill)
+  return bill
+}
+const bankOk = (d: Data, code: string) => d.accounts.find(a => a.code === code && a.bank) ?? fail('Choose a bank or cash account.')
+/** Pay one or more bills of a supplier, oldest due first. */
+export function paySupplier(d: Data, p: { supplierId: string; amount: number; bankAccount: string; date?: string; ref?: string; billIds?: string[] }): Payment {
+  bankOk(d, p.bankAccount)
+  const open = d.bills.filter(b => b.supplierId === p.supplierId && billBalance(b) > 0 && (!p.billIds || p.billIds.includes(b.id))).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const due = round2(open.reduce((s, b) => s + billBalance(b), 0))
+  if (!(p.amount > 0)) fail('Enter a payment amount above zero.')
+  if (p.amount > due + 0.001) fail(`Payment exceeds the open bills of AED ${due.toFixed(2)}.`)
+  let left = round2(p.amount); const allocations: Payment['allocations'] = []
+  for (const b of open) { if (left <= 0) break; const a = Math.min(left, billBalance(b)); b.paid = round2(b.paid + a); left = round2(left - a); allocations.push({ docId: b.id, amount: round2(a) }) }
+  const pay: Payment = { id: uid('pay'), no: nextNo(d, 'PV'), date: p.date ?? today(), kind: 'supplier', partyId: p.supplierId, bankAccount: p.bankAccount, amount: round2(p.amount), ref: p.ref ?? allocations.map(a => d.bills.find(b => b.id === a.docId)?.supplierRef).join(', '), allocations }
+  d.payments.push(pay)
+  return pay
+}
+/** Customer receipt against one invoice. */
+export function receiveCustomer(d: Data, invoiceId: string, amount: number, bankAccount: string = ACC.bank, date = today()): Payment {
+  bankOk(d, bankAccount)
+  const inv = d.invoices.find(i => i.id === invoiceId) ?? fail('Invoice not found.')
+  const due = round2(inv.total - inv.paid)
+  if (!(amount > 0)) fail('Enter a payment amount above zero.')
+  if (amount > due + 0.001) fail(`Payment exceeds the outstanding balance of AED ${due.toFixed(2)}.`)
+  inv.paid = round2(inv.paid + amount)
+  const pay: Payment = { id: uid('rcpt'), no: nextNo(d, 'RV'), date, kind: 'receipt', partyId: inv.customerId, bankAccount, amount: round2(amount), ref: inv.no, allocations: [{ docId: inv.id, amount: round2(amount) }] }
+  d.payments.push(pay)
+  return pay
+}
+export const recordPayment = (d: Data, invoiceId: string, amount: number) => receiveCustomer(d, invoiceId, amount)
+
+/* ---------------- manual journals and bank reconciliation ---------------- */
+export function addJournal(d: Data, p: { date: string; memo: string; lines: { account: string; debit: number; credit: number }[] }, auto = false) {
+  const lines = p.lines.filter(l => l.account && (l.debit || l.credit)).map(l => ({ account: l.account, debit: round2(l.debit || 0), credit: round2(l.credit || 0) }))
+  if (lines.length < 2) fail('A journal needs at least two lines.')
+  for (const l of lines) { if (!d.accounts.find(a => a.code === l.account)) fail(`Unknown account ${l.account}.`); if (l.debit < 0 || l.credit < 0) fail('Amounts cannot be negative.'); if (l.debit && l.credit) fail('Put each amount in either Debit or Credit, not both.') }
+  const dr = round2(lines.reduce((s, l) => s + l.debit, 0)), cr = round2(lines.reduce((s, l) => s + l.credit, 0))
+  if (Math.abs(dr - cr) > 0.001) fail(`Debits (AED ${dr.toFixed(2)}) and credits (AED ${cr.toFixed(2)}) must be equal.`)
+  if (!p.memo.trim()) fail('Add a short description.')
+  const j = { id: uid('jv'), no: nextNo(d, 'JV'), date: p.date || today(), memo: p.memo.trim(), lines, auto }
+  d.journals.push(j)
+  return j
+}
+export function bankLines(entries: JournalEntry[], account: string) {
+  return ledgerFor(entries, account, '0000-01-01', '9999-12-31').lines.map(l => ({ ...l, key: l.id.split('|')[0] }))
+}
+export function toggleCleared(d: Data, account: string, key: string) {
+  const r = d.bankRecs[account] ?? (d.bankRecs[account] = { statementDate: today(), statementBalance: 0, cleared: [] })
+  r.cleared = r.cleared.includes(key) ? r.cleared.filter(k => k !== key) : [...r.cleared, key]
+}
+export function setStatement(d: Data, account: string, date: string, balance: number) {
+  const r = d.bankRecs[account] ?? (d.bankRecs[account] = { statementDate: date, statementBalance: 0, cleared: [] })
+  r.statementDate = date; r.statementBalance = round2(balance)
+}
+
+/* ---------------- AP aging used by dashboards ---------------- */
+export function payablesFromBills(idx: Index, asOf: string) {
+  let total = 0, dueSoon = 0, overdue = 0
+  for (const b of idx.data.bills) {
+    if (b.date > asOf) continue
+    const bal = billBalance(b); if (bal <= 0) continue
+    total += bal
+    const days = daysBetween(asOf, b.dueDate)
+    if (days < 0) overdue += bal; else if (days <= 14) dueSoon += bal
+  }
+  // goods received but not yet billed
+  const billed = new Set(idx.data.bills.flatMap(b => b.receiptIds))
+  let grni = 0
+  for (const po of idx.data.pos) for (const r of po.receipts) if (!billed.has(r.id) && r.date <= asOf) grni += r.lines.reduce((s, l) => s + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0)
+  return { total: round2(total), dueSoon: round2(dueSoon), overdue: round2(overdue), grni: round2(grni) }
+}
+export function cashPosition(idx: Index, entries: JournalEntry[], asOf: string) {
+  const b = balances(idx, entries, null, asOf)
+  return round2(idx.data.accounts.filter(a => a.bank).reduce((s, a) => s + (b.get(a.code)?.net ?? 0), 0))
+}

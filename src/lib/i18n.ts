@@ -1,0 +1,71 @@
+/** Light-weight UI translation. English strings are the keys; anything not listed stays in English. */
+export type Lang = 'en' | 'ar'
+let current: Lang = 'en'
+export const getLang = () => current
+
+export function setLang(l: Lang) {
+  current = l
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = l
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'
+  }
+}
+
+export const AR: Record<string, string> = {
+  // modules, pages, groups
+  Reports: 'التقارير', Inventory: 'المخزون', Procurement: 'المشتريات', Sales: 'المبيعات', Finance: 'المالية', CRM: 'العملاء',
+  Branches: 'الفروع', Settings: 'الإعدادات', Insights: 'الرؤى', Operations: 'العمليات', 'Finance & Relationships': 'المالية والعلاقات', Setup: 'الإعداد',
+  'Company Insights': 'رؤى الشركة', Dashboard: 'لوحة المعلومات', 'Stock on Hand & Valuation': 'المخزون المتوفر والتقييم',
+  'Stock Movement Ledger': 'سجل حركة المخزون', 'Stock in Transit': 'مخزون قيد النقل', 'Low Stock': 'مخزون منخفض',
+  'Procurement Status': 'حالة المشتريات', 'Receivables Aging': 'أعمار الذمم المدينة', 'Stock Aging': 'أعمار المخزون',
+  'Sales & Gross Margin': 'المبيعات وهامش الربح', Items: 'الأصناف', 'Stock by Location': 'المخزون حسب الموقع', Transfers: 'التحويلات',
+  'Purchase Orders': 'أوامر الشراء', 'Goods Receipts': 'استلام البضائع', 'Sales Orders': 'أوامر البيع', Invoices: 'الفواتير',
+  'Chart of Accounts': 'دليل الحسابات', 'Journal (illustrative)': 'دفتر اليومية (توضيحي)', 'Customer Balances': 'أرصدة العملاء',
+  'Sales Pipeline': 'مسار المبيعات', Customers: 'العملاء', Suppliers: 'الموردون', 'Branches & Warehouses': 'الفروع والمستودعات',
+  'Company Profile': 'ملف الشركة', 'Users & Roles': 'المستخدمون والأدوار', Navigation: 'التنقل', 'Sample Data': 'بيانات تجريبية',
+  'Movement Ledger': 'سجل الحركة', People: 'الموظفون', 'HR & Payroll': 'الموارد البشرية والرواتب', Employees: 'الموظفون', 'Visas & Documents': 'التأشيرات والمستندات',
+  Attendance: 'الحضور', Leave: 'الإجازات', Payroll: 'الرواتب', 'End of Service': 'مكافأة نهاية الخدمة', 'Profit & Loss': 'الأرباح والخسائر', 'Balance Sheet': 'الميزانية العمومية',
+  'Trial Balance': 'ميزان المراجعة', 'General Ledger': 'دفتر الأستاذ العام', 'Journal Entries': 'قيود اليومية', 'Purchase Bills': 'فواتير المشتريات', 'Supplier Payments': 'مدفوعات الموردين',
+  'Customer Receipts': 'مقبوضات العملاء', 'Bank & Cash': 'البنك والنقدية', 'VAT Summary': 'ملخص ضريبة القيمة المضافة', 'HR Dashboard': 'لوحة الموارد البشرية',
+  Headcount: 'عدد الموظفين', 'Monthly payroll': 'الرواتب الشهرية', 'Documents expiring': 'مستندات قاربت على الانتهاء', 'On leave today': 'في إجازة اليوم', 'Cash and bank': 'النقد والبنك', 'Net profit': 'صافي الربح',
+  // top bar and menus
+  Branch: 'الفرع', Warehouse: 'المستودع', 'All branches': 'كل الفروع', 'All warehouses': 'كل المستودعات',
+  'Search SKU, barcode, customer, PO, transfer…': 'ابحث عن صنف، باركود، عميل، أمر شراء، تحويل…',
+  'Quick Create': 'إنشاء سريع', Present: 'عرض', 'Exit presenting': 'إنهاء العرض', 'Demo checklist': 'قائمة العرض',
+  'Switch user (demo)': 'تبديل المستخدم (تجريبي)', 'Use left menu': 'استخدام القائمة الجانبية', 'Use top menu': 'استخدام القائمة العلوية',
+  'Company profile and theme…': 'ملف الشركة والمظهر…', 'Users & roles…': 'المستخدمون والأدوار…', 'Take the product tour': 'جولة تعريفية',
+  'Sign out': 'تسجيل الخروج', 'Compact tables': 'جداول مضغوطة', 'Comfortable tables': 'جداول مريحة', Notifications: 'التنبيهات',
+  'Mark all as read': 'تحديد الكل كمقروء', 'No alerts right now.': 'لا توجد تنبيهات حالياً.', Menu: 'القائمة', Home: 'الرئيسية', Stock: 'المخزون', Scan: 'مسح',
+  'Stock Transfer': 'تحويل مخزون', 'Purchase Order': 'أمر شراء', 'Sales Order': 'أمر بيع', 'Pipeline Deal': 'صفقة', Item: 'صنف', Customer: 'عميل', Supplier: 'مورد',
+  // dashboards
+  'Good morning': 'صباح الخير', 'Good afternoon': 'مساء الخير', 'Good evening': 'مساء الخير',
+  'Finance Dashboard': 'لوحة المالية', 'Sales Dashboard': 'لوحة المبيعات', 'Operations Dashboard': 'لوحة العمليات',
+  'Sales, last 30 days': 'المبيعات، آخر 30 يوماً', 'Gross margin': 'هامش الربح', 'Overdue receivables': 'ذمم مدينة متأخرة',
+  'Payables due in 14 days': 'مستحقات خلال 14 يوماً', 'Inventory value': 'قيمة المخزون', 'Low-stock SKUs': 'أصناف منخفضة المخزون',
+  'Stock in transit': 'مخزون قيد النقل', 'Open pipeline': 'المسار المفتوح', 'Weighted forecast': 'التوقع المرجّح', 'Won, last 30 days': 'الصفقات الرابحة، آخر 30 يوماً',
+  'Open sales orders': 'أوامر بيع مفتوحة', 'Orders to deliver': 'أوامر للتسليم', Receivables: 'الذمم المدينة', Payables: 'الذمم الدائنة',
+  'POs to receive': 'أوامر شراء للاستلام', 'Stock value': 'قيمة المخزون',
+  'Highlights': 'أبرز النقاط', 'Risks to watch': 'مخاطر للمتابعة', 'Sales and gross profit': 'المبيعات وإجمالي الربح', Pipeline: 'المسار',
+  'Inventory health': 'صحة المخزون', 'Quote to cash': 'من العرض إلى التحصيل', 'Branch performance': 'أداء الفروع', 'Branch comparison': 'مقارنة الفروع',
+  'Stock movement trend': 'اتجاه حركة المخزون', 'Needs attention': 'يحتاج إلى متابعة', 'Receivables aging': 'أعمار الذمم', 'Margin by category': 'الهامش حسب الفئة',
+  'Collections to chase': 'تحصيلات للمتابعة', 'Pipeline by stage': 'المسار حسب المرحلة', 'Top customers': 'أهم العملاء', 'Follow up': 'للمتابعة',
+  Quoted: 'عرض سعر', Won: 'رابحة', Ordered: 'طلب', Delivered: 'تم التسليم', Invoiced: 'تمت الفوترة', Paid: 'مدفوع',
+  'Last 30 days': 'آخر 30 يوماً', 'Last 90 days': 'آخر 90 يوماً', 'Year to date': 'منذ بداية السنة',
+  // tables and common
+  SKU: 'رمز الصنف', 'Item name': 'اسم الصنف', Barcode: 'الباركود', Unit: 'الوحدة', Category: 'الفئة', 'Stock group': 'مجموعة المخزون',
+  'Avg cost': 'متوسط التكلفة', 'List price': 'سعر القائمة', 'Reorder level': 'حد إعادة الطلب', 'On hand (scope)': 'المتوفر (النطاق)', 'On hand (all)': 'المتوفر (الكل)',
+  Transfer: 'تحويل', Created: 'تاريخ الإنشاء', From: 'من', To: 'إلى', Lines: 'البنود', Status: 'الحالة', Date: 'التاريخ', Total: 'الإجمالي',
+  'New item': 'صنف جديد', 'Filter this list…': 'تصفية هذه القائمة…', 'Scan barcode…': 'امسح الباركود…', records: 'سجل', Open: 'فتح',
+  'Edit': 'تعديل', Save: 'حفظ', Cancel: 'إلغاء', Close: 'إغلاق', 'Export CSV': 'تصدير CSV', Print: 'طباعة', 'Save view': 'حفظ العرض',
+  'No access': 'لا توجد صلاحية', 'Page not found': 'الصفحة غير موجودة',
+  // sign-in and tour
+  'Sign in': 'تسجيل الدخول', 'Welcome back': 'مرحباً بعودتك', 'Choose a demo account to continue': 'اختر حساباً تجريبياً للمتابعة',
+  'Trading, stock and finance for UAE distributors': 'التجارة والمخزون والمالية للموزعين في الإمارات',
+  Next: 'التالي', Back: 'السابق', 'Skip tour': 'تخطي الجولة', Done: 'تم', 'Start the tour': 'ابدأ الجولة',
+}
+
+export function t(s: string): string {
+  return current === 'ar' ? AR[s] ?? s : s
+}
+/** Translate only when the whole child is a plain string. */
+export function tn<T>(v: T): T | string { return typeof v === 'string' ? t(v) : v }

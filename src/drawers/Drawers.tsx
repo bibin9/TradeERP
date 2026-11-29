@@ -1,0 +1,44 @@
+import { useApp } from '../lib/store'
+import { ItemDrawer, TransferNew, TransferView, PONew, POView, SONew, SOView, InvoiceView, OpeningView } from './Docs'
+import { DealView, DealNew } from './Deals'
+import { BillView, BillNew, SupplierPay, PaymentView, JournalView, JournalNew } from './Books'
+import { EmployeeView, LeaveNew, PayrollView, Payslip } from './People'
+import { ItemForm, PartyForm, PartyView, WarehouseForm, BranchForm, AccountForm } from './Masters'
+
+export function Drawers() {
+  const { drawers } = useApp()
+  const d = drawers[drawers.length - 1]
+  if (!d) return null
+  const k = JSON.stringify(d) + drawers.length
+  switch (d.kind) {
+    case 'item': return <ItemDrawer key={k} sku={d.sku} />
+    case 'item-new': return <ItemForm key={k} />
+    case 'item-edit': return <ItemForm key={k} sku={d.sku} />
+    case 'transfer': return <TransferView key={k} id={d.id} />
+    case 'transfer-new': return <TransferNew key={k} preset={d.preset} />
+    case 'po': return <POView key={k} id={d.id} />
+    case 'po-new': return <PONew key={k} preset={d.preset} />
+    case 'so': return <SOView key={k} id={d.id} />
+    case 'so-new': return <SONew key={k} />
+    case 'deal': return <DealView key={k} id={d.id} />
+    case 'deal-new': return <DealNew key={k} preset={d.preset} />
+    case 'invoice': return <InvoiceView key={k} id={d.id} />
+    case 'opening': return <OpeningView key={k} id={d.id} />
+    case 'party': return <PartyView key={k} type={d.type} id={d.id} />
+    case 'party-new': return <PartyForm key={k} type={d.type} />
+    case 'party-edit': return <PartyForm key={k} type={d.type} id={d.id} />
+    case 'warehouse-new': return <WarehouseForm key={k} />
+    case 'branch-new': return <BranchForm key={k} />
+    case 'account-new': return <AccountForm key={k} />
+    case 'bill': return <BillView key={k} id={d.id} />
+    case 'bill-new': return <BillNew key={k} poId={d.poId} />
+    case 'supplier-pay': return <SupplierPay key={k} supplierId={d.supplierId} billId={d.billId} />
+    case 'payment': return <PaymentView key={k} id={d.id} />
+    case 'journal': return <JournalView key={k} id={d.id} />
+    case 'journal-new': return <JournalNew key={k} />
+    case 'employee': return <EmployeeView key={k} id={d.id} />
+    case 'leave-new': return <LeaveNew key={k} empId={d.empId} />
+    case 'payroll': return <PayrollView key={k} id={d.id} />
+    case 'payslip': return <Payslip key={k} runId={d.runId} empId={d.empId} />
+  }
+}

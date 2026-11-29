@@ -1,0 +1,52 @@
+import { AppProvider, useApp } from './lib/store'
+import { useState } from 'react'
+import { Sidebar, Topbar, TopNav, useScanner, Breadcrumbs, MobileBar, useMedia } from './Shell'
+import { Login } from './components/Login'
+import { Tour } from './components/Tour'
+import { Drawers } from './drawers/Drawers'
+import { Toasts, EmptyState } from './components/ui'
+import { Overview } from './reports/Overview'
+import { Insights } from './reports/Insights'
+import { ReportView } from './reports/ReportView'
+import { reportById } from './reports/defs'
+import { ModulePage } from './pages/Modules'
+import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
+import { UsersRoles } from './pages/Users'
+import { cx } from './lib/util'
+
+function Gate() {
+  const { signedIn } = useApp()
+  return signedIn ? <Main /> : <><Login /><Toasts /></>
+}
+function Main() {
+  const { route, prefs, shown, role, defaultPage, can } = useApp()
+  const mobile = useMedia('(max-width: 760px)')
+  const [menu, setMenu] = useState(false)
+  useScanner()
+  let page: React.ReactNode
+  if (!shown(route.module) && route.module !== 'reports') page = <EmptyState art="lock" title="No access">The {role.name} role cannot open this module, or it is switched off. Ask an Owner to change it in Settings › Users & Roles.</EmptyState>
+  else if (route.module === 'reports') {
+    const rp = route.page ?? defaultPage('reports')
+    page = rp === 'insights' ? (can('finance', 'view') ? <Insights /> : <EmptyState art="lock" title="No access">Company Insights includes receivables, payables and margin, so it needs view access to Finance. Your role ({role.name}) has its own dashboard under Reports.</EmptyState>)
+      : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
+  }
+  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : <CompanySettings />
+  else page = <ModulePage key={route.module + route.page} route={route} />
+  return (
+    <div className={cx('app', mobile ? 'mobile-layout' : prefs.navLayout === 'top' ? 'top-layout' : (prefs.sidebarCollapsed || prefs.presentation) && 'sb-collapsed', prefs.density === 'compact' && 'dense')}>
+      <a className="skip" href="#main">Skip to content</a>
+      {mobile ? (menu && <div className="mob-sheet" onClick={e => { if (e.target === e.currentTarget) setMenu(false) }}><Sidebar mobile onNavigate={() => setMenu(false)} /></div>)
+        : prefs.navLayout === 'top' ? null : <Sidebar />}
+      <div className="workspace">
+        {!mobile && prefs.navLayout === 'top' && <TopNav />}
+        <Topbar onMenu={mobile ? () => setMenu(m => !m) : undefined} />
+        <main id="main" className="content" tabIndex={-1}><Breadcrumbs /><div className="page-anim" key={route.module + '/' + (route.page ?? '')}>{page}</div></main>
+      </div>
+      {mobile && <MobileBar onMenu={() => setMenu(m => !m)} />}
+      <Drawers />
+      <Toasts />
+      <Tour />
+    </div>
+  )
+}
+export default function App() { return <AppProvider><Gate /></AppProvider> }
