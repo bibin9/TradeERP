@@ -1,11 +1,12 @@
-import type { Data, Item, Party } from './types'
+import type { Data, Item, Party, EnquirySource } from './types'
+import { ENQUIRY_SOURCES } from './types'
 import { seedRoles, seedUsers } from './access'
 import { CHART } from './accounting'
 import { seedPeopleAndBooks } from './seedBooks'
 import { addDays, mulberry32, round2, today } from './util'
-import { createDeal, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
+import { createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 7
+export const DATA_VERSION = 8
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -68,7 +69,7 @@ export function emptyData(): Data {
     items: ITEMS.map(i => ({ ...i })),
     accounts: CHART.map(a => ({ ...a })),
     customers: CUSTOMERS.map(c => ({ ...c })), suppliers: SUPPLIERS.map(s => ({ ...s })),
-    pos: [], transfers: [], salesOrders: [], invoices: [], openings: [], deals: [], roles: seedRoles(), users: seedUsers(), movements: [],
+    pos: [], transfers: [], salesOrders: [], invoices: [], enquiries: [], quotations: [], openings: [], deals: [], roles: seedRoles(), users: seedUsers(), movements: [],
     employees: [], leaves: [], attendance: [], payrolls: [], bills: [], payments: [], journals: [], bankRecs: {},
     counters: { C: 10, S: 4 }, seq: 0,
   }
@@ -220,6 +221,8 @@ export function seedData(): Data {
     else for (let i = 1; i <= order.indexOf(target as typeof order[number]); i++) moveDeal(d, deal.id, order[i], addDays(T, start + i * 4))
   }
 
+  seedEnquiries(d, T, rnd)
+
   // Receivables: settle most older invoices deterministically
   for (const inv of d.invoices) {
     const late = -((new Date(inv.dueDate).getTime() - new Date(T).getTime()) / 86400000)
@@ -232,4 +235,50 @@ export function seedData(): Data {
   }
   seedPeopleAndBooks(d, T, rnd)
   return d
+}
+
+/** Enquiries and quotations behind the larger (project) orders, plus enquiries that were never quoted and
+ *  quotations that were declined, expired or are still open, so each funnel stage feeds the next. */
+function seedEnquiries(d: Data, T: string, rnd: () => number) {
+  const owners = ['Aisha', 'Rohan', 'Fatima']
+  const pick = <V,>(a: readonly V[]) => a[Math.floor(rnd() * a.length)]
+  const from = addDays(T, -200)
+  const value = (ls: { qty: number; price: number }[]) => ls.reduce((a, l) => a + l.qty * l.price, 0)
+  const won = d.salesOrders.filter(so => so.date >= from && so.date < addDays(T, -1) && value(so.lines) >= 4000)
+  type Spec = { date: string; customerId: string; wh: string; lines: { sku: string; qty: number; price: number }[]; quoteOn?: string; soId?: string; outcome: 'won' | 'declined' | 'expired' | 'open-quote' | 'lost' | 'open' }
+  const specs: Spec[] = won.map(so => {
+    const quoteOn = addDays(so.date, -(1 + Math.floor(rnd() * 4)))
+    return { date: addDays(quoteOn, -(1 + Math.floor(rnd() * 5))), customerId: so.customerId, wh: so.wh, lines: so.lines, quoteOn, soId: so.id, outcome: 'won' as const }
+  })
+  // about 1.3 extra enquiries for every order won, spread over the same period
+  const extra = Math.round(won.length * 1.3)
+  for (let i = 0; i < extra; i++) {
+    const base = pick(won.length ? won : d.salesOrders)
+    const date = addDays(T, -Math.floor(rnd() * 200))
+    const lines = base.lines.map(l => ({ ...l, qty: Math.max(1, Math.round(l.qty * (0.6 + rnd() * 0.8))) }))
+    const age = -((new Date(date).getTime() - new Date(T).getTime()) / 86400000)
+    const r = rnd()
+    // half of the extra enquiries get a quotation; the rest are lost (or still open if recent)
+    const outcome: Spec['outcome'] = r < 0.52
+      ? (age < 16 ? 'open-quote' : rnd() < 0.6 ? 'declined' : 'expired')
+      : (age < 10 ? 'open' : 'lost')
+    const quoteOn = outcome === 'open' || outcome === 'lost' ? undefined : addDays(date, 1 + Math.floor(rnd() * 3))
+    specs.push({ date, customerId: base.customerId, wh: base.wh, lines, quoteOn: quoteOn && quoteOn > T ? T : quoteOn, outcome })
+  }
+  specs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const subjects = ['Price request for', 'Project enquiry:', 'Requirement for', 'Tender clarification for', 'Repeat order request:']
+  for (const sp of specs) {
+    const first = d.items.find(i => i.sku === sp.lines[0].sku)
+    const e = createEnquiry(d, { customerId: sp.customerId, source: pick(ENQUIRY_SOURCES) as EnquirySource, subject: `${pick(subjects)} ${first?.name ?? sp.lines[0].sku}`, owner: pick(owners), wh: sp.wh, date: sp.date,
+      lines: sp.lines.map(l => ({ sku: l.sku, qty: l.qty, price: d.items.find(i => i.sku === l.sku)!.price })) })
+    if (sp.outcome === 'lost') { e.status = 'Lost'; e.lostReason = pick(['Customer bought elsewhere', 'Budget postponed', 'Brand not approved', 'Delivery time too long']); continue }
+    if (sp.outcome === 'open' || !sp.quoteOn) continue
+    const q = quoteEnquiry(d, e.id, { date: sp.quoteOn, lines: sp.soId ? sp.lines : sp.lines.map(l => ({ ...l, price: round2(l.price * (0.94 + rnd() * 0.04)) })) })
+    if (sp.outcome === 'won' && sp.soId) {
+      const so = d.salesOrders.find(x => x.id === sp.soId)!
+      q.status = 'Accepted'; q.decidedOn = so.date; q.soId = so.id; so.quoteId = q.id
+      if (q.validUntil < so.date) q.validUntil = addDays(so.date, 3)
+    } else if (sp.outcome === 'declined') { q.status = 'Declined'; q.decidedOn = addDays(sp.quoteOn, 4 + Math.floor(rnd() * 8)); if (q.decidedOn > T) q.decidedOn = T }
+    else if (sp.outcome === 'expired') q.status = 'Expired'
+  }
 }

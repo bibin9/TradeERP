@@ -102,6 +102,8 @@ function GlobalSearch() {
     for (const p of [...idx.data.pos].reverse()) if (p.no.toLowerCase().includes(s) || (idx.suppliers.get(p.supplierId)?.name.toLowerCase().includes(s) && s.length > 3)) out.push({ group: 'Purchase orders', label: p.no, sub: `${idx.suppliers.get(p.supplierId)?.name} · ${p.status}`, open: go({ kind: 'po', id: p.id }) })
     for (const t of [...idx.data.transfers].reverse()) if (t.no.toLowerCase().includes(s) || t.dispatch?.no.toLowerCase() === s || t.receipts.some(r => r.no.toLowerCase() === s)) out.push({ group: 'Transfers', label: t.no, sub: `${idx.whs.get(t.fromWh)?.name} → ${idx.whs.get(t.toWh)?.name} · ${t.status}`, open: go({ kind: 'transfer', id: t.id }) })
     for (const dl of [...idx.data.deals].reverse()) if (dl.no.toLowerCase().includes(s) || dl.title.toLowerCase().includes(s)) out.push({ group: 'Pipeline deals', label: `${dl.no} · ${dl.title}`, sub: `${idx.customers.get(dl.customerId)?.name} · ${dl.stage}`, open: go({ kind: 'deal', id: dl.id }) })
+    for (const o of [...idx.data.quotations].reverse()) if (o.no.toLowerCase().includes(s)) out.push({ group: 'Quotations', label: o.no, sub: `${idx.customers.get(o.customerId)?.name} · ${o.status}`, open: go({ kind: 'quote', id: o.id }) })
+    for (const o of [...idx.data.enquiries].reverse()) if (o.no.toLowerCase().includes(s) || o.subject.toLowerCase().includes(s)) out.push({ group: 'Enquiries', label: o.no, sub: `${idx.customers.get(o.customerId)?.name} · ${o.subject}`, open: go({ kind: 'enquiry', id: o.id }) })
     for (const o of [...idx.data.salesOrders].reverse()) if (o.no.toLowerCase().includes(s)) out.push({ group: 'Sales orders', label: o.no, sub: `${idx.customers.get(o.customerId)?.name} · ${o.status}`, open: go({ kind: 'so', id: o.id }) })
     for (const i of [...idx.data.invoices].reverse()) if (i.no.toLowerCase().includes(s)) out.push({ group: 'Invoices', label: i.no, sub: idx.customers.get(i.customerId)?.name ?? '', open: go({ kind: 'invoice', id: i.id }) })
     const groups = new Map<string, Hit[]>()
@@ -143,13 +145,13 @@ function GlobalSearch() {
   )
 }
 
-const QC_MODULE: Record<string, ModuleId> = { transfer: 'inventory', po: 'procurement', so: 'sales', item: 'inventory', customer: 'crm', supplier: 'crm', warehouse: 'branches', deal: 'crm' }
+const QC_MODULE: Record<string, ModuleId> = { transfer: 'inventory', po: 'procurement', so: 'sales', enquiry: 'sales', item: 'inventory', customer: 'crm', supplier: 'crm', warehouse: 'branches', deal: 'crm' }
 function QuickCreate() {
   const { prefs, openDrawer, can } = useApp()
   const [open, setOpen] = useState(false)
   const run = (id: string) => {
     setOpen(false)
-    const map: Record<string, DrawerSpec> = { transfer: { kind: 'transfer-new' }, po: { kind: 'po-new' }, so: { kind: 'so-new' }, item: { kind: 'item-new' }, customer: { kind: 'party-new', type: 'customers' }, deal: { kind: 'deal-new' }, supplier: { kind: 'party-new', type: 'suppliers' }, warehouse: { kind: 'warehouse-new' } }
+    const map: Record<string, DrawerSpec> = { transfer: { kind: 'transfer-new' }, po: { kind: 'po-new' }, so: { kind: 'so-new' }, enquiry: { kind: 'enquiry-new' }, item: { kind: 'item-new' }, customer: { kind: 'party-new', type: 'customers' }, deal: { kind: 'deal-new' }, supplier: { kind: 'party-new', type: 'suppliers' }, warehouse: { kind: 'warehouse-new' } }
     openDrawer(map[id])
   }
   return (

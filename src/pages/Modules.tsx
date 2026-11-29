@@ -4,7 +4,8 @@ import { InlineNumber, DensityToggle } from '../components/TableBits'
 import { t } from '../lib/i18n'
 import { updateItem } from '../lib/engine'
 import { useApp, moduleById, type Route } from '../lib/store'
-import { key, invoiceBalance, avgCostAsOf, whInScope } from '../lib/engine'
+import { key, invoiceBalance, avgCostAsOf, whInScope, docValue } from '../lib/engine'
+import { quoteStatus } from '../drawers/Quotes'
 import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash, VatSummary } from './Finance'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
 import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
@@ -129,6 +130,35 @@ function GoodsReceipts() {
 }
 
 /* ---------------- Sales ---------------- */
+function Enquiries() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('Open')
+  const rows: Row[] = [...idx.data.enquiries].reverse().filter(e => scope.has(e.wh) && (tab === 'All' || e.status === tab)).map(e => ({
+    _id: e.id, no: e.no, date: e.date, customer: idx.customers.get(e.customerId)?.name, subject: e.subject, source: e.source, owner: e.owner, value: docValue(e.lines), status: e.status,
+    quote: idx.data.quotations.find(q => q.id === e.quoteId)?.no ?? '' }))
+  return <ListPage title="Enquiries" sub="Customer requests by phone, email, WhatsApp or walk-in. Prepare a quotation from any open enquiry." rows={rows} onRow={r => openDrawer({ kind: 'enquiry', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['Open', 'Quoted', 'Lost', 'All'] }}
+    actions={<Btn perm={['sales', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'enquiry-new' })} data-testid="enq-new">New enquiry</Btn>}
+    cols={[{ key: 'no', label: 'Enquiry' }, { key: 'date', label: 'Received', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'subject', label: 'Request' }, { key: 'source', label: 'Via' }, { key: 'owner', label: 'Owner' },
+      { key: 'value', label: 'Est. value', type: 'aed', total: true }, { key: 'quote', label: 'Quotation' }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
+function Quotations() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('Sent')
+  const all = [...idx.data.quotations].reverse().filter(q => scope.has(q.wh))
+  const rows: Row[] = all.filter(q => tab === 'All' || quoteStatus(q) === tab).map(q => ({
+    _id: q.id, no: q.no, date: q.date, valid: q.validUntil, customer: idx.customers.get(q.customerId)?.name, owner: q.owner, value: docValue(q.lines), status: quoteStatus(q),
+    enquiry: idx.data.enquiries.find(e => e.id === q.enquiryId)?.no ?? '', so: idx.data.salesOrders.find(s => s.id === q.soId)?.no ?? '' }))
+  const decided = all.filter(q => q.status !== 'Sent')
+  const winRate = decided.length ? decided.filter(q => q.status === 'Accepted').length / decided.length : 0
+  return <ListPage title="Quotations" sub={`Quotes sent to customers. Accepting one creates the sales order with the same lines. Win rate ${Math.round(winRate * 100)}% of decided quotes.`} rows={rows} onRow={r => openDrawer({ kind: 'quote', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['Sent', 'Accepted', 'Declined', 'Expired', 'All'] }}
+    actions={<Btn perm={['sales', 'create']} icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'enquiry-new' })}>New enquiry</Btn>}
+    cols={[{ key: 'no', label: 'Quotation' }, { key: 'date', label: 'Issued', type: 'date' }, { key: 'valid', label: 'Valid until', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'owner', label: 'Owner' },
+      { key: 'value', label: 'Net value', type: 'aed', total: true }, { key: 'enquiry', label: 'Enquiry' }, { key: 'so', label: 'Sales order' }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
 function SalesOrders() {
   const { idx, openDrawer } = useApp()
   const scope = useWhScope()
@@ -219,6 +249,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'inventory/transfers': return <Transfers />
     case 'procurement/orders': return <PurchaseOrders />
     case 'procurement/receipts': return <GoodsReceipts />
+    case 'sales/enquiries': return <Enquiries />
+    case 'sales/quotations': return <Quotations />
     case 'sales/orders': return <SalesOrders />
     case 'sales/invoices': return <Invoices />
     case 'finance/pnl': return <ProfitLoss />

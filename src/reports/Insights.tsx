@@ -14,7 +14,7 @@ import { payablesFromBills, journalFor, profitAndLoss, cashPosition } from '../l
 import { docAlerts, monthOf } from '../lib/hr'
 import { reportById } from './defs'
 import { Greeting, useGoReport, SalesFunnel, PeriodSelect } from './RoleDash'
-import { cx } from '../lib/util'
+import { cx, round2 } from '../lib/util'
 
 const PERIODS = [{ id: '30', label: 'Last 30 days', days: 30 }, { id: '90', label: 'Last 90 days', days: 90 }, { id: 'ytd', label: 'Year to date', days: 0 }]
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`
@@ -93,7 +93,7 @@ export function Insights() {
   return (
     <div className="overview insights">
       <Greeting />
-      <PageHeader title="Company Insights" subtitle={<><ScopeBadge /> <span className="muted">{P.label} compared with the {days} days before. Every figure opens the report behind it.</span></>}
+      <PageHeader title="Company Insights" subtitle={<><ScopeBadge /> <span className="muted">{P.label} compared with the {days} days before</span></>}
         actions={<div className="seg" role="tablist" aria-label="Period">{PERIODS.map(p => <button key={p.id} role="tab" aria-selected={p.id === period} className={cx('seg-btn', p.id === period && 'on')} onClick={() => setPeriod(p.id)} data-testid={`period-${p.id}`}>{tr(p.label)}</button>)}</div>} />
       <div className="kpis kpis-6">
         <Kpi testid="ins-sales" label="Sales" value={fmtAEDShort(m.cur.revenue)} sub={`${m.cur.orders} deliveries`} icon={<Banknote size={18} />} spark={m.months.map(x => x.revenue)} delta={<Delta value={dS} />} onClick={() => goReport('sales-margin', salesRange)} />
@@ -103,20 +103,10 @@ export function Insights() {
         <Kpi testid="ins-inv" label="Inventory value" value={fmtAEDShort(m.inv.value)} sub={`${fmtAEDShort(m.inv.transitValue)} in transit`} tone="blue" icon={<Boxes size={18} />} delta={<Delta value={change(m.inv.value, m.invPrev.value)} good={false} label="vs period start" />} onClick={() => goReport('stock-valuation')} />
         <Kpi testid="kpi-low" label="Low-stock SKUs" value={String(m.inv.lowSkus)} sub={`${m.inv.low} location${m.inv.low === 1 ? '' : 's'} below reorder`} tone={m.inv.low ? 'red' : 'green'} icon={<AlertTriangle size={18} />} onClick={() => goReport('low-stock')} />
       </div>
-      <div className="ins-notes">
-        <div className="card note-card note-good" data-testid="highlights">
-          <div className="card-head"><h3><Lightbulb size={17} aria-hidden /> {tr('Highlights')}</h3></div>
-          {highlights.length ? <ul>{highlights.map(n => <li key={n.id}><button onClick={n.go}><CheckCircle2 size={16} aria-hidden /><span>{n.text}</span></button></li>)}</ul> : <p className="muted pad-s">Nothing stands out yet for this period.</p>}
-        </div>
-        <div className="card note-card note-risk" data-testid="risks">
-          <div className="card-head"><h3><ShieldAlert size={17} aria-hidden /> {tr('Risks to watch')}</h3></div>
-          {risks.length ? <ul>{risks.map(n => <li key={n.id}><button onClick={n.go}><AlertTriangle size={16} aria-hidden /><span>{n.text}</span></button></li>)}</ul> : <p className="muted pad-s">No risks flagged.</p>}
-        </div>
-      </div>
-      <div className="ov-grid">
+      <div className="ov-grid q-executive">
         <div className="card">
           <div className="card-head"><h3>{tr('Sales and gross profit')}</h3><span className="card-actions"><span className="muted small">Click a month to open sales</span><PeriodSelect value={months} onChange={setMonths} options={[{ v: 3, label: 'Last 3 months' }, { v: 6, label: 'Last 6 months' }, { v: 12, label: 'Last 12 months' }]} testid="period-months" /></span></div>
-          <ResponsiveContainer width="100%" height={260}>
+          <ResponsiveContainer width="100%" height={224}>
             <ComposedChart data={m.months} margin={{ top: 6, right: 8, left: 4, bottom: 0 }} onClick={(s: { activeIndex?: number | string | null }) => { const x = s?.activeIndex != null ? m.months[Number(s.activeIndex)] : undefined; if (x) goReport('sales-margin', { from: x.from, to: x.to }) }}>
               <CartesianGrid vertical={false} stroke="#e6eaf0" />
               <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#4a5568' }} /><YAxis tick={{ fontSize: 12, fill: '#4a5568' }} tickFormatter={fmtAxis} width={74} />
@@ -126,6 +116,17 @@ export function Insights() {
               <Line dataKey="margin" name="Gross profit" stroke={chart.accent} strokeWidth={2.5} dot={{ r: 3.5 }} isAnimationActive={chartAnim()} animationDuration={750} />
             </ComposedChart>
           </ResponsiveContainer>
+        </div>
+        <div className="card note-card note-risk" data-testid="risks">
+          <div className="card-head"><h3><ShieldAlert size={17} aria-hidden /> {tr('Needs attention')}</h3></div>
+          {risks.length ? <ul>{[...risks].sort((x, y) => rank(x.id) - rank(y.id)).map(n => <li key={n.id}><button onClick={n.go}><AlertTriangle size={16} aria-hidden /><span><strong>{tr(RISK_TITLES[n.id] ?? '')}</strong><span className="attention-detail">{n.text}</span></span></button></li>)}</ul> : <p className="muted pad-s">No risks flagged.</p>}
+        </div>
+      </div>
+      <OwnerVisuals branches={m.branches} ar={m.ar} period={P.label} asOf={t} onBranch={id => { setPrefs(p => ({ ...p, branch: id, warehouse: 'all' })); goReport('sales-margin', salesRange) }} onReceivables={() => goReport('receivables-aging')} />
+      <div className="ov-grid q-context">
+        <div className="card note-card note-good" data-testid="highlights">
+          <div className="card-head"><h3><Lightbulb size={17} aria-hidden /> {tr('Highlights')}</h3></div>
+          {highlights.length ? <ul>{highlights.map(n => <li key={n.id}><button onClick={n.go}><CheckCircle2 size={16} aria-hidden /><span>{n.text}</span></button></li>)}</ul> : <p className="muted pad-s">Nothing stands out yet for this period.</p>}
         </div>
         <div className="card ins-side">
           <div className="card-head"><h3>{tr('Pipeline')}</h3><button className="link" onClick={() => navigate({ module: 'crm', page: 'pipeline' })}>Open board</button></div>
@@ -143,7 +144,7 @@ export function Insights() {
         </div>
       </div>
       <div className="card">
-        <div className="card-head"><h3>{tr('Quote to cash')}</h3><span className="muted small">{P.label} · deals quoted and won, then orders followed to delivery, invoice and payment</span></div>
+        <div className="card-head"><h3>{tr('Sales funnel')}</h3><span className="muted small">{P.label} · {tr('enquiries received, followed to quotation, order, invoice and payment')}</span></div>
         <SalesFunnel from={from} to={t} branch={branch} testid="ins-funnel" />
       </div>
       <div className="card">
@@ -168,5 +169,38 @@ export function Insights() {
         </div>
       </div>
     </div>
+  )
+}
+
+const RISK_TITLES: Record<string, string> = { ar: 'Overdue customer balances', low: 'Stock below reorder level', po: 'Overdue purchase orders', ap: 'Supplier bills', aged: 'Aging stock', docs: 'Employee documents', payroll: 'Payroll due', late: 'Deals past close date', sales: 'Sales trend', margin: 'Gross margin', pl: 'Net result' }
+const PRIORITY = ['ar', 'low', 'po']
+const rank = (id: string) => (PRIORITY.includes(id) ? PRIORITY.indexOf(id) : 3)
+
+/** Owner visuals: sales by branch bars and the receivables aging strip. */
+function OwnerVisuals({ branches, ar, period, asOf, onBranch, onReceivables }: { branches: { id: string; name: string; sales: number }[]; ar: { total: number; overdue: number; over60: number }; period: string; asOf: string; onBranch: (id: string) => void; onReceivables: () => void }) {
+  const max = Math.max(1, ...branches.map(b => b.sales))
+  const parts = [
+    { label: 'Current', amount: Math.max(0, round2(ar.total - ar.overdue)), tone: 'current' },
+    { label: '1–60 days overdue', amount: Math.max(0, round2(ar.overdue - ar.over60)), tone: 'due' },
+    { label: '61+ days overdue', amount: ar.over60, tone: 'late' },
+  ]
+  return (
+    <section className="q-owner-visuals" aria-label="Owner visual reports">
+      <article className="card">
+        <div className="card-head"><h3>{tr('Sales by branch')}</h3><span className="muted small">{tr(period)}</span></div>
+        {branches.length ? <div className="q-branch-bars">{[...branches].sort((x, y) => y.sales - x.sales).map(b =>
+          <button type="button" key={b.id} className="q-branch-row" onClick={() => onBranch(b.id)} title={fmtAED(b.sales)}>
+            <span>{b.name}</span><span className="q-branch-track" aria-hidden><span style={{ width: `${Math.max(0, (b.sales / max) * 100)}%` }} /></span><strong>{fmtAEDShort(b.sales)}</strong>
+          </button>)}</div> : <p className="muted q-visual-empty">{tr('No branch sales to display.')}</p>}
+      </article>
+      <article className="card">
+        <div className="card-head"><h3>{tr('Receivables aging')}</h3><button type="button" className="link" onClick={onReceivables}>{tr('Open report')}</button></div>
+        <div className="q-receivables-chart">
+          <div className="q-balance-head"><strong>{fmtAEDShort(ar.total)}</strong><span className="muted small">{tr('As of')} {asOf}</span></div>
+          <div className="q-aging-track" aria-hidden>{parts.filter(x => x.amount > 0).map(x => <span key={x.tone} className={`q-tone-${x.tone}`} style={{ flexGrow: x.amount }} />)}</div>
+          <ul className="q-aging-legend">{parts.map(x => <li key={x.tone}><span className={`q-tone-${x.tone}`} aria-hidden /><span>{tr(x.label)}</span><strong title={fmtAED(x.amount)}>{fmtAEDShort(x.amount)}</strong></li>)}</ul>
+        </div>
+      </article>
+    </section>
   )
 }

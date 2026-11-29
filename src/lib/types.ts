@@ -48,7 +48,21 @@ export type SOStatus = 'Confirmed' | 'Delivered'
 export interface SalesOrder {
   id: string; no: string; date: string; customerId: string; wh: string; status: SOStatus
   lines: { sku: string; qty: number; price: number }[]
-  delivery?: PostingEvent; invoiceId?: string
+  delivery?: PostingEvent; invoiceId?: string; quoteId?: string
+}
+
+/* ---------- Enquiry → quotation → order ---------- */
+export const ENQUIRY_SOURCES = ['Phone', 'Email', 'WhatsApp', 'Walk-in', 'Website', 'Tender'] as const
+export type EnquirySource = typeof ENQUIRY_SOURCES[number]
+export type EnquiryStatus = 'Open' | 'Quoted' | 'Lost'
+export interface Enquiry {
+  id: string; no: string; date: string; customerId: string; source: EnquirySource; subject: string; owner: string; wh: string
+  lines: { sku: string; qty: number; price: number }[]; status: EnquiryStatus; quoteId?: string; lostReason?: string
+}
+export type QuoteStatus = 'Sent' | 'Accepted' | 'Declined' | 'Expired'
+export interface Quotation {
+  id: string; no: string; date: string; validUntil: string; customerId: string; wh: string; owner: string
+  enquiryId?: string; lines: { sku: string; qty: number; price: number }[]; status: QuoteStatus; decidedOn?: string; soId?: string
 }
 export interface Invoice {
   id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
@@ -62,6 +76,7 @@ export interface Data {
   branches: Branch[]; warehouses: Warehouse[]; items: Item[]; accounts: Account[]
   customers: Party[]; suppliers: Party[]
   pos: PurchaseOrder[]; transfers: Transfer[]; salesOrders: SalesOrder[]; invoices: Invoice[]
+  enquiries: Enquiry[]; quotations: Quotation[]
   openings: OpeningDoc[]; deals: Deal[]; roles: Role[]; users: AppUser[]
   movements: Movement[]; counters: Record<string, number>; seq: number
   employees: Employee[]; leaves: LeaveRequest[]; attendance: Attendance[]; payrolls: PayrollRun[]
@@ -100,7 +115,7 @@ export interface ManualJournal { id: string; no: string; date: string; memo: str
 export interface BankRec { statementDate: string; statementBalance: number; cleared: string[] }
 
 export interface NavSection { id: string; label: string; modules: ModuleId[] }
-export type QuickActionId = 'transfer' | 'po' | 'so' | 'item' | 'customer' | 'supplier' | 'warehouse' | 'deal'
+export type QuickActionId = 'transfer' | 'po' | 'so' | 'item' | 'customer' | 'supplier' | 'warehouse' | 'deal' | 'enquiry'
 export interface Prefs {
   sections: NavSection[]; hidden: ModuleId[]; pinned: string[]; quickCreate: QuickActionId[]
   defaultBranch: string; landing: ModuleId; sidebarCollapsed: boolean; presentation: boolean

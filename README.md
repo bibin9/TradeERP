@@ -11,9 +11,10 @@ persist in `localStorage`.
 
 ## Live demo
 
-- **https://bibin9.github.io/TradeERP/** shows the Reports redesign (`demo/index.html`, a prebuilt
-  single file).
-- **https://bibin9.github.io/TradeERP/classic/** shows the build from the source in this repository.
+- **https://bibin9.github.io/TradeERP/** is built from the source in this repository.
+- **https://bibin9.github.io/TradeERP/codex/** is the original Codex Reports redesign (`demo/index.html`, a
+  prebuilt single file), kept for reference while its features are rebuilt here. Both save demo data in the
+  same browser storage, so use one at a time.
 
 Every push to `main` republishes both.
 
@@ -151,8 +152,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Item page:** a header card with average cost, list price, margin, reorder level and flags;
   stock by location with bars for available and reserved against the reorder level; and tabs
   for recent movements, sales and purchases.
-- **Quote to cash:** a funnel from quoted, won, ordered, delivered and invoiced to paid, with
-  counts and AED values, on the Sales dashboard and on Company Insights.
+- **Enquiries and quotations:** Sales › Enquiries records customer requests (phone, email, WhatsApp,
+  walk-in, website, tender). **Prepare quotation** turns an open enquiry into a quotation with the same
+  lines; **Accept and create sales order** converts a quotation into a sales order (duplicates and expired
+  quotations are blocked), or mark it declined. Enquiries can be closed as lost with a reason.
+- **Sales funnel:** a funnel-shaped chart on Company Insights and the Sales dashboard follows the
+  enquiries received in the period to quotation, order, invoice and payment, with AED values and the
+  conversion at each step. Every stage opens its list. Counter sales without an enquiry are not included.
 - **Period choices on charts:** chart cards have their own period dropdown (30, 90 or 365
   days; 8, 12 or 26 weeks; 3, 6 or 12 months) without changing the rest of the page.
 - **Breadcrumbs, Ctrl K, alerts and dark mode:** a breadcrumb trail under the top bar; Ctrl K

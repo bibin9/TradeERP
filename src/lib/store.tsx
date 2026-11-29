@@ -16,7 +16,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },
   { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }] },
   { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'orders', label: 'Purchase Orders' }, { id: 'receipts', label: 'Goods Receipts' }] },
-  { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }] },
+  { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'enquiries', label: 'Enquiries' }, { id: 'quotations', label: 'Quotations' }, { id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }] },
   { id: 'finance', label: 'Finance', optional: true, pages: [
     { id: 'pnl', label: 'Profit & Loss' }, { id: 'balance-sheet', label: 'Balance Sheet' }, { id: 'trial-balance', label: 'Trial Balance' },
     { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'accounts', label: 'Chart of Accounts' },
@@ -40,7 +40,7 @@ export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
   { id: 'crm:pipeline', label: 'Sales Pipeline', route: { module: 'crm', page: 'pipeline' } },
 ]
 export const QUICK_ACTIONS = [
-  { id: 'transfer', label: 'Stock Transfer' }, { id: 'po', label: 'Purchase Order' }, { id: 'so', label: 'Sales Order' }, { id: 'deal', label: 'Pipeline Deal' },
+  { id: 'transfer', label: 'Stock Transfer' }, { id: 'po', label: 'Purchase Order' }, { id: 'enquiry', label: 'Enquiry' }, { id: 'so', label: 'Sales Order' }, { id: 'deal', label: 'Pipeline Deal' },
   { id: 'item', label: 'Item' }, { id: 'customer', label: 'Customer' }, { id: 'supplier', label: 'Supplier' }, { id: 'warehouse', label: 'Warehouse' },
 ] as const
 
@@ -53,7 +53,7 @@ export function defaultPrefs(): Prefs {
       { id: 'people', label: 'People', modules: ['hr'] },
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
-    hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'so', 'item'],
+    hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'enquiry', 'so', 'item'],
     defaultBranch: 'all', landing: 'reports', sidebarCollapsed: false, presentation: false, branch: 'all', warehouse: 'all', demoGuide: true, navLayout: 'top', currentUser: 'u1', v: 3,
   }
 }
@@ -68,7 +68,7 @@ export type DrawerSpec =
   | { kind: 'transfer'; id: string } | { kind: 'transfer-new'; preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }
   | { kind: 'po'; id: string } | { kind: 'po-new'; preset?: { sku?: string; wh?: string; qty?: number } }
   | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string } }
-  | { kind: 'invoice'; id: string }
+  | { kind: 'invoice'; id: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote'; id: string }
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }

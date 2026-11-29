@@ -1,6 +1,7 @@
 import { useApp } from '../lib/store'
 import { ItemDrawer, TransferNew, TransferView, PONew, POView, SONew, SOView, InvoiceView, OpeningView } from './Docs'
 import { DealView, DealNew } from './Deals'
+import { EnquiryView, EnquiryNew, QuoteView } from './Quotes'
 import { BillView, BillNew, SupplierPay, PaymentView, JournalView, JournalNew } from './Books'
 import { EmployeeView, LeaveNew, PayrollView, Payslip } from './People'
 import { ItemForm, PartyForm, PartyView, WarehouseForm, BranchForm, AccountForm } from './Masters'
@@ -22,6 +23,9 @@ export function Drawers() {
     case 'so-new': return <SONew key={k} />
     case 'deal': return <DealView key={k} id={d.id} />
     case 'deal-new': return <DealNew key={k} preset={d.preset} />
+    case 'enquiry': return <EnquiryView key={k} id={d.id} />
+    case 'enquiry-new': return <EnquiryNew key={k} />
+    case 'quote': return <QuoteView key={k} id={d.id} />
     case 'invoice': return <InvoiceView key={k} id={d.id} />
     case 'opening': return <OpeningView key={k} id={d.id} />
     case 'party': return <PartyView key={k} type={d.type} id={d.id} />

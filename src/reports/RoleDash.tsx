@@ -8,7 +8,7 @@ import { useApp, type Route } from '../lib/store'
 import { Btn, PageHeader, ScopeBadge } from '../components/ui'
 import { Delta, Kpi } from '../components/Kpi'
 import { addDays, daysBetween, fmtAED, fmtAEDShort, fmtDate, today, fmtAxis } from '../lib/util'
-import { dealValue, invoiceBalance, whInScope } from '../lib/engine'
+import { dealValue, docValue, invoiceBalance, whInScope } from '../lib/engine'
 import { inventory, monthly, pipeline, receivables, salesBetween, change } from '../lib/metrics'
 import { payablesFromBills, cashPosition, journalFor, monthName } from '../lib/accounting'
 import { docAlerts, onLeave, monthOf, fixedPay, decideLeave } from '../lib/hr'
@@ -166,7 +166,7 @@ export function SalesDash() {
         </div>
       </div>
       <div className="card">
-        <div className="card-head"><h3>{tr('Quote to cash')}</h3><span className="card-actions"><span className="muted small">Click a step to open it</span><PeriodSelect value={fnDays} onChange={setFnDays} options={DAY_OPTIONS} testid="period-funnel" /></span></div>
+        <div className="card-head"><h3>{tr('Sales funnel')}</h3><span className="card-actions"><span className="muted small">{tr('Enquiry to cash · click a stage to open it')}</span><PeriodSelect value={fnDays} onChange={setFnDays} options={DAY_OPTIONS} testid="period-funnel" /></span></div>
         <SalesFunnel from={addDays(t, -(fnDays - 1))} to={t} branch={prefs.branch} />
       </div>
       <div className="card attention">
@@ -192,45 +192,48 @@ export function SalesDash() {
   )
 }
 
-/** Quotation-to-cash funnel. Deals show how many quotes were won; orders placed in the period are followed to delivery, invoice and payment. */
+/** Enquiry-to-cash funnel. Follows the enquiries received in the period through quotation, order, invoice and payment,
+ *  so every stage is a subset of the one above and the funnel narrows. */
 export function SalesFunnel({ from, to, branch, testid = 'funnel' }: { from: string; to: string; branch: string; testid?: string }) {
   const { idx, navigate } = useApp()
   const goReport = useGoReport()
   const steps = useMemo(() => {
-    const quoted = idx.data.deals.filter(d => ['Proposal', 'Negotiation', 'Won', 'Lost'].includes(d.stage) || d.history.some(h => h.stage === 'Proposal'))
-    const won = quoted.filter(d => d.stage === 'Won')
     const whs = new Set(whInScope(idx, branch, 'all').map(w => w.id))
-    const sos = idx.data.salesOrders.filter(so => so.date >= from && so.date <= to && whs.has(so.wh))
-    const val = (so: typeof sos[number]) => so.lines.reduce((a, l) => a + l.qty * l.price, 0) * 1.05
-    const del = sos.filter(so => so.delivery)
-    const invs = del.map(so => idx.data.invoices.find(i => i.id === so.invoiceId)).filter(Boolean) as typeof idx.data.invoices
+    const enq = idx.data.enquiries.filter(e => e.date >= from && e.date <= to && whs.has(e.wh))
+    const quotes = enq.map(e => idx.data.quotations.find(q => q.id === e.quoteId)).filter(Boolean) as typeof idx.data.quotations
+    const sos = quotes.map(q => idx.data.salesOrders.find(so => so.id === q.soId)).filter(Boolean) as typeof idx.data.salesOrders
+    const invs = sos.map(so => idx.data.invoices.find(i => i.id === so.invoiceId)).filter(Boolean) as typeof idx.data.invoices
     const paid = invs.filter(i => invoiceBalance(i) <= 0)
+    const gross = (ls: { qty: number; price: number }[]) => docValue(ls) * 1.05
     return [
-      { id: 'quoted', label: 'Quoted', n: quoted.length, v: quoted.reduce((a, d) => a + dealValue(d), 0), go: () => navigate({ module: 'crm', page: 'pipeline' }) },
-      { id: 'won', label: 'Won', n: won.length, v: won.reduce((a, d) => a + dealValue(d), 0), go: () => navigate({ module: 'crm', page: 'pipeline' }) },
-      { id: 'ordered', label: 'Ordered', n: sos.length, v: sos.reduce((a, so) => a + val(so), 0), go: () => navigate({ module: 'sales', page: 'orders' }) },
-      { id: 'delivered', label: 'Delivered', n: del.length, v: del.reduce((a, so) => a + val(so), 0), go: () => goReport('sales-margin', { from, to }) },
+      { id: 'enquiries', label: 'Enquiries', n: enq.length, v: enq.reduce((a, e) => a + gross(e.lines), 0), note: 'received in period', go: () => navigate({ module: 'sales', page: 'enquiries' }) },
+      { id: 'quoted', label: 'Quoted', n: quotes.length, v: quotes.reduce((a, q) => a + gross(q.lines), 0), go: () => navigate({ module: 'sales', page: 'quotations' }) },
+      { id: 'ordered', label: 'Ordered', n: sos.length, v: sos.reduce((a, so) => a + gross(so.lines), 0), go: () => navigate({ module: 'sales', page: 'orders' }) },
       { id: 'invoiced', label: 'Invoiced', n: invs.length, v: invs.reduce((a, i) => a + i.total, 0), go: () => navigate({ module: 'sales', page: 'invoices' }) },
       { id: 'paid', label: 'Paid', n: paid.length, v: paid.reduce((a, i) => a + i.total, 0), go: () => goReport('receivables-aging') },
     ]
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, from, to, branch])
-  const max = Math.max(1, ...steps.map(s => s.v))
+  // a classic funnel: every band narrows by the same step, whatever the counts
+  const width = (i: number) => 100 - i * 15
+  const overall = steps[0].n ? steps[2].n / steps[0].n : 0
   return (
     <div className="funnel" data-testid={testid}>
-      {steps.map((s, i) => {
-        const prev = steps[i - 1]
-        const conv = i === 0 ? null : i === 2 ? null : prev.n ? s.n / prev.n : 0
-        return (
-          <button key={s.id} className="fn-step" onClick={s.go} data-testid={`${testid}-${s.id}`}>
-            <span className="fn-label">{s.label}</span>
-            <b className="fn-n">{s.n}</b>
-            <span className="fn-v">{fmtAEDShort(s.v)}</span>
-            <span className="fn-bar"><span style={{ height: `${Math.max(6, (s.v / max) * 100)}%`, opacity: 1 - i * 0.1 }} /></span>
-            <span className="fn-conv">{conv === null ? (i === 2 ? 'orders in period' : 'deals at proposal+') : `${Math.round(conv * 100)}% of ${prev.label.toLowerCase()}`}</span>
-          </button>
-        )
-      })}
+      <div className="fn-shape">
+        {steps.map((s, i) => {
+          const w = width(i), next = width(i + 1)
+          const inset = Math.max(0, ((w - next) / 2 / w) * 100)
+          const prev = steps[i - 1]
+          return (
+            <button key={s.id} className="fn-row" onClick={s.go} data-testid={`${testid}-${s.id}`} aria-label={`${tr(s.label)}: ${s.n}, ${fmtAEDShort(s.v)}`}>
+              <span className="fn-band-wrap"><span className="fn-band" style={{ width: `${w}%`, clipPath: `polygon(0 0, 100% 0, ${100 - inset}% 100%, ${inset}% 100%)`, ['--i' as string]: i }}>
+                <b>{tr(s.label)}</b><span>{s.n}</span></span></span>
+              <span className="fn-stats"><b>{fmtAEDShort(s.v)}</b><small>{i === 0 ? tr(s.note ?? '') : `${prev.n ? Math.round((s.n / prev.n) * 100) : 0}% ${tr('of')} ${tr(prev.label).toLowerCase()}`}</small></span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="fn-foot muted small">{tr('Enquiry to order conversion')} <b>{Math.round(overall * 100)}%</b> · {tr('counter sales without an enquiry are not included')}</p>
     </div>
   )
 }

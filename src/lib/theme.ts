@@ -1,11 +1,11 @@
 /** Brand themes. Colours are applied as CSS variables; charts read `chart` (kept in sync by applyTheme). */
 export interface Theme { id: string; name: string; navy: string; navy2: string; navy3: string; navyText: string; accent: string; dark: string; muted: string }
 export const THEMES: Theme[] = [
-  { id: 'qanat', name: 'Navy & Teal', navy: '#0f1b2d', navy2: '#16263d', navy3: '#22375a', navyText: '#c7d2e0', accent: '#0f766e', dark: '#1e3a5f', muted: '#8aa1bd' },
-  { id: 'gold', name: 'Midnight & Gold', navy: '#15181f', navy2: '#1e232d', navy3: '#2e3543', navyText: '#d0d4dc', accent: '#9a6a12', dark: '#2e3543', muted: '#a3abb8' },
-  { id: 'blue', name: 'Graphite & Blue', navy: '#1a1e24', navy2: '#242a32', navy3: '#353d48', navyText: '#c9ced6', accent: '#1d5fd1', dark: '#353d48', muted: '#94a3b8' },
-  { id: 'forest', name: 'Forest & Sand', navy: '#11261d', navy2: '#183328', navy3: '#26493a', navyText: '#c5d6cc', accent: '#2f7d32', dark: '#26493a', muted: '#9bb3a6' },
-  { id: 'plum', name: 'Plum & Rose', navy: '#23142a', navy2: '#2e1b37', navy3: '#45284f', navyText: '#dacbdf', accent: '#b0215f', dark: '#45284f', muted: '#b39abb' },
+  { id: 'qanat', name: 'Navy & Blue', navy: '#101f3d', navy2: '#172c50', navy3: '#263f69', navyText: '#d3def0', accent: '#245cc7', dark: '#24427a', muted: '#869cc0' },
+  { id: 'gold', name: 'Midnight & Brass', navy: '#1c1d24', navy2: '#25262e', navy3: '#393743', navyText: '#ddd7cb', accent: '#866021', dark: '#353542', muted: '#a79b85' },
+  { id: 'blue', name: 'Slate & Cobalt', navy: '#172039', navy2: '#222e48', navy3: '#293f68', navyText: '#d2dcec', accent: '#315ac4', dark: '#30436b', muted: '#889cbc' },
+  { id: 'forest', name: 'Forest & Sage', navy: '#142820', navy2: '#1c372d', navy3: '#2b493c', navyText: '#cdded3', accent: '#377357', dark: '#274c3e', muted: '#87a697' },
+  { id: 'plum', name: 'Aubergine & Rose', navy: '#291e31', navy2: '#362640', navy3: '#4c3657', navyText: '#e0d2e6', accent: '#994162', dark: '#513854', muted: '#a68da5' },
 ]
 const hex = (h: string) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255] }
 const toHex = (c: number[]) => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')

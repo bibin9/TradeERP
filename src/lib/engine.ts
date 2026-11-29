@@ -1,6 +1,6 @@
 import type {
   Data, DocLine, Item, Movement, MovementKind, DocType, Transfer, PurchaseOrder, SalesOrder,
-  Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage,
+  Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage, Enquiry, EnquirySource, Quotation,
 } from './types'
 import { addDays, round2, today, uid } from './util'
 
@@ -363,6 +363,58 @@ export function convertDeal(d: Data, id: string): SalesOrder {
   const so = createSO(d, { customerId: deal.customerId, wh: deal.wh, lines: deal.lines })
   deal.soId = so.id
   const c = d.customers.find(x => x.id === deal.customerId)
+  if (c) c.stage = 'Customer'
+  return so
+}
+
+/* ---------------- enquiry → quotation → sales order ---------------- */
+export const docValue = (lines: { qty: number; price: number }[]) => round2(lines.reduce((s, l) => s + l.qty * l.price, 0))
+export function createEnquiry(d: Data, p: { customerId: string; source: EnquirySource; subject: string; owner: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string }): Enquiry {
+  dRef = d
+  if (!d.customers.find(c => c.id === p.customerId)) fail('Choose a customer or lead.')
+  if (!p.subject.trim()) fail('Say briefly what the customer is asking for.')
+  whName(d, p.wh)
+  const lines = cleanLines(p.lines)
+  const e: Enquiry = { id: uid('enq'), no: nextNo(d, 'ENQ'), date: p.date ?? today(), customerId: p.customerId, source: p.source, subject: p.subject.trim(), owner: p.owner || 'Unassigned', wh: p.wh,
+    lines: lines.map(l => ({ ...l, price: round2(l.price || item(d, l.sku).price) })), status: 'Open' }
+  d.enquiries.push(e)
+  return e
+}
+export function quoteEnquiry(d: Data, id: string, p: { lines?: { sku: string; qty: number; price: number }[]; validDays?: number; date?: string } = {}): Quotation {
+  dRef = d
+  const e = d.enquiries.find(x => x.id === id) ?? fail('Enquiry not found.')
+  if (e.quoteId) fail(`${e.no} already has a quotation. A duplicate quotation was blocked.`)
+  if (e.status === 'Lost') fail(`${e.no} is closed as lost.`)
+  const lines = cleanLines(p.lines ?? e.lines)
+  for (const l of lines) if (!(l.price > 0)) fail(`Enter a price for ${l.sku}.`)
+  const date = p.date ?? today()
+  const q: Quotation = { id: uid('qt'), no: nextNo(d, 'QT'), date, validUntil: addDays(date, p.validDays ?? 14), customerId: e.customerId, wh: e.wh, owner: e.owner, enquiryId: e.id,
+    lines: lines.map(l => ({ ...l, price: round2(l.price) })), status: 'Sent' }
+  d.quotations.push(q)
+  e.quoteId = q.id; e.status = 'Quoted'
+  return q
+}
+export function loseEnquiry(d: Data, id: string, reason: string) {
+  const e = d.enquiries.find(x => x.id === id) ?? fail('Enquiry not found.')
+  if (e.quoteId) fail(`${e.no} has been quoted. Decline the quotation instead.`)
+  e.status = 'Lost'; e.lostReason = reason || 'No reason given'
+}
+export const quoteExpired = (q: Quotation, on = today()) => q.status === 'Sent' && q.validUntil < on
+export function declineQuote(d: Data, id: string, date = today()) {
+  const q = d.quotations.find(x => x.id === id) ?? fail('Quotation not found.')
+  if (q.status !== 'Sent') fail(`${q.no} is already ${q.status.toLowerCase()}.`)
+  q.status = 'Declined'; q.decidedOn = date
+}
+export function acceptQuote(d: Data, id: string, date = today()): SalesOrder {
+  dRef = d
+  const q = d.quotations.find(x => x.id === id) ?? fail('Quotation not found.')
+  if (q.soId) fail(`${q.no} has already been converted. A duplicate sales order was blocked.`)
+  if (q.status !== 'Sent') fail(`${q.no} is ${q.status.toLowerCase()} and cannot be converted.`)
+  if (q.validUntil < date) fail(`${q.no} expired on ${q.validUntil}. Issue a new quotation.`)
+  const so = createSO(d, { customerId: q.customerId, wh: q.wh, lines: q.lines, date })
+  so.quoteId = q.id
+  q.status = 'Accepted'; q.decidedOn = date; q.soId = so.id
+  const c = d.customers.find(x => x.id === q.customerId)
   if (c) c.stage = 'Customer'
   return so
 }

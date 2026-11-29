@@ -26,13 +26,11 @@ jobs:
       - run: npm ci
       - run: npm run test:unit
       - run: npm run build
-      # Main page: the Reports redesign (prebuilt single file in demo/).
-      # The build from this source stays available at /classic/.
+      # Main page: the build from this source. The original Codex file stays at /codex/ for comparison.
       - run: |
-          mkdir -p _site
-          cp demo/index.html _site/index.html
-          cp public/favicon.svg _site/favicon.svg
-          mv dist _site/classic
+          mv dist _site
+          mkdir -p _site/codex
+          cp demo/index.html _site/codex/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

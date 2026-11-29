@@ -24,7 +24,7 @@ function useDocNav(label: string, docs: { id: string; no: string }[], id: string
   const go = (j: number) => () => openDrawer({ kind, id: sorted[j].id } as DrawerSpec, true)
   return { label, pos: i + 1, total: sorted.length, prev: i > 0 ? go(i - 1) : undefined, next: i >= 0 && i < sorted.length - 1 ? go(i + 1) : undefined }
 }
-function PartyBlock({ title, id, type }: { title: string; id: string; type: 'customers' | 'suppliers' }) {
+export function PartyBlock({ title, id, type }: { title: string; id: string; type: 'customers' | 'suppliers' }) {
   const { idx, openDrawer } = useApp()
   const p = (type === 'customers' ? idx.customers : idx.suppliers).get(id)
   if (!p) return null
@@ -400,6 +400,7 @@ export function SOView({ id }: { id: string }) {
         </AsideBlock>
         <AsideBlock title="Amounts">
           <AsideRow label="Total incl. VAT">{fmtAED(net * (1 + VAT_RATE))}</AsideRow>
+          {so.quoteId && <AsideRow label="From quotation"><button className="link" onClick={() => openDrawer({ kind: 'quote', id: so.quoteId! })}>{idx.data.quotations.find(q => q.id === so.quoteId)?.no}</button></AsideRow>}
           {inv && <AsideRow label="Invoice"><button className="link" onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>{inv.no}</button></AsideRow>}
           {inv && <AsideRow label="Balance due">{fmtAED(bal)}</AsideRow>}
         </AsideBlock>
