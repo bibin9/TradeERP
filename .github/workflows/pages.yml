@@ -26,9 +26,16 @@ jobs:
       - run: npm ci
       - run: npm run test:unit
       - run: npm run build
+      # Main page: the Reports redesign (prebuilt single file in demo/).
+      # The build from this source stays available at /classic/.
+      - run: |
+          mkdir -p _site
+          cp demo/index.html _site/index.html
+          cp public/favicon.svg _site/favicon.svg
+          mv dist _site/classic
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest

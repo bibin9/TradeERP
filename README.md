@@ -9,6 +9,14 @@ browser, so no external services are needed.
 Stack: React 19, TypeScript, Vite, Recharts. Transactions, saved views and preferences
 persist in `localStorage`.
 
+## Live demo
+
+- **https://bibin9.github.io/TradeERP/** shows the Reports redesign (`demo/index.html`, a prebuilt
+  single file).
+- **https://bibin9.github.io/TradeERP/classic/** shows the build from the source in this repository.
+
+Every push to `main` republishes both.
+
 ## Launch
 
 ```bash
