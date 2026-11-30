@@ -7,6 +7,8 @@ import { updateCompany } from '../lib/engine'
 import { COUNTRY_PACKS, countryOf, setCountry, type CountryId } from '../lib/country'
 import { EDITIONS, INDUSTRIES, editionOf, industriesOf, industryDefaults, toggleIndustry, type IndustryId } from '../lib/industry'
 import { OPEN_KEY } from './DemoGuide'
+import { EditionCompare } from './EditionCompare'
+import { useState } from 'react'
 import { PlayCircle } from 'lucide-react'
 
 const IND_AR: Record<IndustryId, string> = { trading: 'تجارة وتوزيع', retail: 'تجزئة', services: 'خدمات', manufacturing: 'تصنيع', contracting: 'مقاولات' }
@@ -21,6 +23,7 @@ export function Login() {
   const ar = prefs.lang === 'ar'
   const inds = industriesOf(data.company), ed = editionOf(data.company)
   const users = data.users.filter(u => u.active)
+  const [cmp, setCmp] = useState(false)
   const owner = users.find(u => u.roleId === 'owner') ?? users[0]
   /** One click into the UAE trading scenario as the Owner, with the three-step client demo open. Industry, edition and role can be changed afterwards. */
   const startDemo = () => {
@@ -67,7 +70,8 @@ export function Login() {
                 <button key={e.id} role="radio" aria-checked={ed === e.id} className={`seg-btn${ed === e.id ? ' on' : ''}`} data-testid={`login-edition-${e.id}`}
                   onClick={() => act(d => updateCompany(d, { edition: e.id }))}><b>{e.name}</b><span>{e.who}</span></button>))}
             </div>
-            <p className="small muted login-edblurb">{EDITIONS.find(e => e.id === ed)!.blurb}</p>
+            <p className="small muted login-edblurb">{EDITIONS.find(e => e.id === ed)!.blurb} <button className="link" onClick={() => setCmp(true)} data-testid="login-compare">{ar ? 'قارن الباقات' : 'Compare editions'}</button></p>
+            {cmp && <EditionCompare onClose={() => setCmp(false)} current={ed} company={data.company.name} />}
             <div className="login-step"><span className="login-num">3</span><b>{ar ? 'الدولة' : 'Country'}</b></div>
             <select className="login-country" value={countryOf(data.company).id} onChange={e => act(d => setCountry(d, e.target.value as CountryId))} aria-label="Country" data-testid="login-country">
               {COUNTRY_PACKS.map(c => <option key={c.id} value={c.id}>{c.flag} {c.name} · {c.currency}{c.depth === 'full' ? ' (full pack)' : ''}</option>)}

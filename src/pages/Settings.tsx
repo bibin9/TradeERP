@@ -1,3 +1,4 @@
+import { EditionCompare } from '../components/EditionCompare'
 import { THEMES, isHex, resolveTheme } from '../lib/theme'
 import { useState } from 'react'
 import { cx } from '../lib/util'
@@ -186,6 +187,7 @@ function IndustryFeatures() {
   const owner = role.id === 'owner'
   const hm = c.hiddenModules ?? [], hp = c.hiddenPages ?? []
   const edHides = EDITION_HIDES[editionOf(c)]
+  const [cmp, setCmp] = useState(false)
   const toggleModule = (id: ModuleId, on: boolean) => act(d => updateCompany(d, { hiddenModules: on ? hm.filter(x => x !== id) : [...hm, id] }), `${moduleById(id).label} switched ${on ? 'on' : 'off'} for the company.`)
   const togglePage = (k: string, label: string, on: boolean) => act(d => updateCompany(d, { hiddenPages: on ? hp.filter(x => x !== k) : [...hp, k] }), `${label} switched ${on ? 'on' : 'off'} for the company.`)
   return (
@@ -200,7 +202,8 @@ function IndustryFeatures() {
           </button>) })}
       </div>
       <div className="editions">
-        <b className="small">Edition</b>
+        <b className="small">Edition</b> <button className="link small" onClick={() => setCmp(true)} data-testid="settings-compare">Compare editions</button>
+        {cmp && <EditionCompare onClose={() => setCmp(false)} current={editionOf(c)} company={c.name} />}
         <div className="edition-row">
           {EDITIONS.map(e => { const on = editionOf(c) === e.id; return (
             <button key={e.id} className={cx('industry-card', on && 'on')} aria-pressed={on} disabled={!owner} data-testid={`edition-${e.id}`}

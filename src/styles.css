@@ -1342,3 +1342,27 @@ h4.mt { margin-top: 14px; }
 .sb-signout { margin-bottom: 6px; }
 .demo-intro { margin: 0 0 6px; }
 .demo-head .link { margin-inline-end: 8px; }
+.ed-modal { width: min(940px, 96vw); margin: 4vh auto 0; max-height: 92vh; display: flex; flex-direction: column; }
+.ed-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ed-top h2 { margin: 0; margin-inline-end: auto; font-size: 20px; }
+.ed-diff { display: flex; gap: 6px; align-items: center; }
+.ed-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.ed-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.ed-card.on { border-color: var(--teal-2); background: var(--teal-soft); }
+.ed-card p { margin: 4px 0 0; }
+.ed-cur { margin-inline-start: 6px; background: var(--teal-2); color: #fff; border-radius: 999px; padding: 0 7px; }
+.ed-scroll { overflow-y: auto; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.ed-table { width: 100%; }
+.ed-table thead th { position: sticky; top: 0; z-index: 1; background: var(--card); }
+.ed-table .ed-col { text-align: center; width: 15%; }
+.ed-table .ed-col.on { background: color-mix(in srgb, var(--teal-soft) 60%, transparent); }
+.ed-table td.yes { color: var(--teal-2); }
+.ed-table td.ed-col:not(.yes) { color: var(--muted); }
+.ed-group th { background: var(--surface-2); text-align: start; font-size: 12.5px; padding-top: 8px; }
+.ed-differs td:first-child { font-weight: 600; }
+.ed-ind { margin-inline-start: 6px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-weight: 400; }
+@media (max-width: 640px) { .ed-cards { grid-template-columns: 1fr; } .ed-top { flex-wrap: wrap; } }
+.ed-table { table-layout: fixed; }
+.ed-table th:first-child, .ed-table td:first-child { width: auto; position: static; white-space: normal; }
+.ed-table .ed-col { width: 120px; white-space: normal; }
+@media (max-width: 640px) { .ed-table .ed-col { width: 64px; } }
