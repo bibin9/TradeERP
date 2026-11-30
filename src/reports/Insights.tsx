@@ -24,7 +24,9 @@ const pctAbs = (v: number) => `${Math.abs(v * 100).toFixed(0)}%`
 interface Note { id: string; text: React.ReactNode; go: () => void }
 
 export function Insights() {
-  const { idx, prefs, setPrefs, navigate, openDrawer, can } = useApp()
+  const { idx, prefs, setPrefs, navigate, openDrawer, can, allPagesOf, shown } = useApp()
+  const has = (mod: Parameters<typeof allPagesOf>[0], pg: string) => shown(mod) && allPagesOf(mod).some(x => x.id === pg)
+  const stock = has('reports', 'low-stock'), hasPipe = has('crm', 'pipeline'), funnel = has('sales', 'enquiries')
   const canFin = can('finance', 'view'), canHR = can('hr', 'view')
   const goReport = useGoReport()
   const [period, setPeriod] = useState('30')
@@ -69,17 +71,17 @@ export function Insights() {
   const best = [...m.branches].filter(b => b.sales > 0).sort((a, b) => b.sales - a.sales)[0]
   if (best && m.branches.length > 1) highlights.push({ id: 'branch', go: () => { setPrefs(p => ({ ...p, branch: best.id, warehouse: 'all' })); goReport('sales-margin', salesRange) },
     text: <><b>{best.name}</b> is the top branch with {fmtAEDShort(best.sales)} in sales ({pctAbs(best.sales / (m.cur.revenue || 1))} of the total).</> })
-  if (m.pipe.openCount) highlights.push({ id: 'pipe', go: () => navigate({ module: 'crm', page: 'pipeline' }),
+  if (hasPipe && m.pipe.openCount) highlights.push({ id: 'pipe', go: () => navigate({ module: 'crm', page: 'pipeline' }),
     text: <>The pipeline holds <b>{fmtAEDShort(m.pipe.open)}</b> in {m.pipe.openCount} open deals, about {fmtAEDShort(m.pipe.weighted)} weighted by stage.{m.pipe.won ? ` ${fmtAEDShort(m.pipe.won)} was won in this period.` : ''}</> })
   if (m.worstCust) risks.push({ id: 'ar', go: () => goReport('receivables-aging', { customer: m.worstCust[0] }),
     text: <><b>{fmtAED(m.ar.over60)}</b> of receivables is over 60 days past due. The largest is {idx.customers.get(m.worstCust[0])?.name} at {fmtAEDShort(m.worstCust[1])}.</> })
-  if (m.low.length) { const l = m.low[0]; risks.push({ id: 'low', go: () => goReport('low-stock'),
+  if (stock && m.low.length) { const l = m.low[0]; risks.push({ id: 'low', go: () => goReport('low-stock'),
     text: <><b>{m.inv.lowSkus} SKU{m.inv.lowSkus === 1 ? '' : 's'}</b> below reorder level. Most urgent: {l.sku} at {idx.whs.get(l.wh)?.name} with {l.available} available against a reorder level of {l.reorder}.</> }) }
-  if (m.pipe.lateCount) risks.push({ id: 'late', go: () => navigate({ module: 'crm', page: 'pipeline' }),
+  if (hasPipe && m.pipe.lateCount) risks.push({ id: 'late', go: () => navigate({ module: 'crm', page: 'pipeline' }),
     text: <><b>{m.pipe.lateCount} deal{m.pipe.lateCount === 1 ? ' is' : 's are'}</b> past their expected close date and need a follow-up.</> })
   if (m.po.length) { const n = new Set(m.po.map(r => r.po)).size; risks.push({ id: 'po', go: () => goReport('procurement-status'),
     text: <><b>{n} purchase order{n === 1 ? ' is' : 's are'}</b> overdue from suppliers, which can delay replenishment.</> }) }
-  if (m.aged > 0 && m.inv.value) risks.push({ id: 'aged', go: () => goReport('stock-aging'),
+  if (stock && m.aged > 0 && m.inv.value) risks.push({ id: 'aged', go: () => goReport('stock-aging'),
     text: <><b>{fmtAEDShort(m.aged)}</b> of stock ({pctAbs(m.aged / m.inv.value)} of inventory value) has been on hand for over 90 days.</> })
   if (m.ap.dueSoon || m.ap.overdue) risks.push({ id: 'ap', go: () => navigate({ module: 'finance', page: 'bills' }),
     text: <><b>{fmtAEDShort(m.ap.dueSoon)}</b> in supplier bills falls due in the next 14 days{m.ap.overdue ? <>, and <b>{fmtAEDShort(m.ap.overdue)}</b> is already overdue</> : ''}.</> })
@@ -97,13 +99,13 @@ export function Insights() {
       <PageHeader title="Company Insights" subtitle={<><ScopeBadge /> <span className="muted">{P.label} compared with the {days} days before</span></>}
         actions={<div className="seg" role="tablist" aria-label="Period">{PERIODS.map(p => <button key={p.id} role="tab" aria-selected={p.id === period} className={cx('seg-btn', p.id === period && 'on')} onClick={() => setPeriod(p.id)} data-testid={`period-${p.id}`}>{tr(p.label)}</button>)}</div>} />
       <AiHighlights />
-      <div className="kpis kpis-6">
+      <div className={cx('kpis', stock ? 'kpis-6' : 'kpis-4')}>
         <Kpi testid="ins-sales" label="Sales" value={fmtAEDShort(m.cur.revenue)} sub={`${m.cur.orders} deliveries`} icon={<Banknote size={18} />} spark={m.months.map(x => x.revenue)} delta={<Delta value={dS} />} onClick={() => goReport('sales-margin', salesRange)} />
         <Kpi testid="ins-margin" label="Gross margin" value={pct(m.cur.pct)} sub={`${fmtAEDShort(m.cur.margin)} gross profit`} tone="green" icon={<Percent size={18} />} spark={m.months.map(x => x.margin)} delta={<Delta value={dM} points />} onClick={() => goReport('sales-margin', salesRange)} />
         <Kpi testid="ins-ar" label="Receivables" value={fmtAEDShort(m.ar.total)} sub={`${fmtAEDShort(m.ar.overdue)} overdue`} tone={m.ar.over60 ? 'red' : 'amber'} icon={<Wallet size={18} />} onClick={() => goReport('receivables-aging')} />
         <Kpi testid="ins-ap" label="Payables" value={fmtAEDShort(m.ap.total)} sub={`${fmtAEDShort(m.ap.dueSoon)} due in 14 days`} tone="navy" icon={<ReceiptText size={18} />} onClick={() => navigate({ module: 'finance', page: 'bills' })} />
-        <Kpi testid="ins-inv" label="Inventory value" value={fmtAEDShort(m.inv.value)} sub={`${fmtAEDShort(m.inv.transitValue)} in transit`} tone="blue" icon={<Boxes size={18} />} delta={<Delta value={change(m.inv.value, m.invPrev.value)} good={false} label="vs period start" />} onClick={() => goReport('stock-valuation')} />
-        <Kpi testid="kpi-low" label="Low-stock SKUs" value={String(m.inv.lowSkus)} sub={`${m.inv.low} location${m.inv.low === 1 ? '' : 's'} below reorder`} tone={m.inv.low ? 'red' : 'green'} icon={<AlertTriangle size={18} />} onClick={() => goReport('low-stock')} />
+        {stock && <><Kpi testid="ins-inv" label="Inventory value" value={fmtAEDShort(m.inv.value)} sub={`${fmtAEDShort(m.inv.transitValue)} in transit`} tone="blue" icon={<Boxes size={18} />} delta={<Delta value={change(m.inv.value, m.invPrev.value)} good={false} label="vs period start" />} onClick={() => goReport('stock-valuation')} />
+        <Kpi testid="kpi-low" label="Low-stock SKUs" value={String(m.inv.lowSkus)} sub={`${m.inv.low} location${m.inv.low === 1 ? '' : 's'} below reorder`} tone={m.inv.low ? 'red' : 'green'} icon={<AlertTriangle size={18} />} onClick={() => goReport('low-stock')} /></>}
       </div>
       <div className="ov-grid q-executive">
         <div className="card">
@@ -130,25 +132,25 @@ export function Insights() {
           <div className="card-head"><h3><Lightbulb size={17} aria-hidden /> {tr('Highlights')}</h3></div>
           {highlights.length ? <ul>{highlights.map(n => <li key={n.id}><button onClick={n.go}><CheckCircle2 size={16} aria-hidden /><span>{n.text}</span></button></li>)}</ul> : <p className="muted pad-s">Nothing stands out yet for this period.</p>}
         </div>
-        <div className="card ins-side">
-          <div className="card-head"><h3>{tr('Pipeline')}</h3><button className="link" onClick={() => navigate({ module: 'crm', page: 'pipeline' })}>Open board</button></div>
+        {(hasPipe || stock) && <div className="card ins-side">
+          {hasPipe && <><div className="card-head"><h3>{tr('Pipeline')}</h3><button className="link" onClick={() => navigate({ module: 'crm', page: 'pipeline' })}>Open board</button></div>
           <div className="mini-stats">
             <button onClick={() => navigate({ module: 'crm', page: 'pipeline' })}><span>Open</span><b>{fmtAEDShort(m.pipe.open)}</b><small>{m.pipe.openCount} deals</small></button>
             <button onClick={() => navigate({ module: 'crm', page: 'pipeline' })}><span>Weighted</span><b>{fmtAEDShort(m.pipe.weighted)}</b><small>by stage</small></button>
             <button onClick={() => navigate({ module: 'crm', page: 'pipeline' })}><span>Won</span><b>{fmtAEDShort(m.pipe.won)}</b><small>win rate {(m.pipe.winRate * 100).toFixed(0)}%</small></button>
-          </div>
-          <div className="card-head"><h3>{tr('Inventory health')}</h3><button className="link" onClick={() => goReport('stock-aging')}>Stock aging</button></div>
+          </div></>}
+          {stock && <><div className="card-head"><h3>{tr('Inventory health')}</h3><button className="link" onClick={() => goReport('stock-aging')}>Stock aging</button></div>
           <div className="mini-stats">
             <button onClick={() => goReport('stock-aging')}><span>Over 90 days</span><b>{fmtAEDShort(m.aged)}</b><small>{m.inv.value ? pctAbs(m.aged / m.inv.value) : '0%'} of value</small></button>
             <button onClick={() => goReport('in-transit')}><span>In transit</span><b>{fmtAEDShort(m.inv.transitValue)}</b><small>{m.inv.transitUnits} units</small></button>
             <button onClick={() => goReport('low-stock')}><span>Below reorder</span><b>{m.inv.low}</b><small>locations</small></button>
-          </div>
-        </div>
+          </div></>}
+        </div>}
       </div>
-      <div className="card">
+      {funnel && <div className="card">
         <div className="card-head"><h3>{tr('Sales funnel')}</h3><span className="muted small">{P.label} · {tr('enquiries received, followed to quotation, order, invoice and payment')}</span></div>
         <SalesFunnel from={from} to={t} branch={branch} testid="ins-funnel" />
-      </div>
+      </div>}
       <div className="card">
         <div className="card-head"><h3>{tr('Branch performance')}</h3><span className="muted small">{P.label} · click a branch to open its sales</span></div>
         <div className="dt-scroll">

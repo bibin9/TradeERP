@@ -7,7 +7,9 @@ const cell = (page: Page, id: string) => page.getByTestId(id)
 
 async function menu(page: Page, group: string, item: string) {
   await page.locator('nav.topnav .tn-btn', { hasText: group }).click()
-  await page.getByRole('menuitem', { name: item, exact: true }).click()
+  const it = page.getByRole('menuitem', { name: item, exact: true })
+  if (!(await it.isVisible())) for (const m of await page.locator('.tn-menu [data-testid^="more-"]').all()) if ((await m.getAttribute('aria-expanded')) !== 'true') await m.click()
+  await it.click()
 }
 // Most tests start signed in; the sign-in tests start at the login screen.
 test.beforeEach(async ({ page }, info) => {

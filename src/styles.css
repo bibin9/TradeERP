@@ -1322,3 +1322,7 @@ h4.mt { margin-top: 14px; }
 .ai-flash { animation: aiflash 2s ease-out; border-radius: 12px; }
 @keyframes aiflash { 0%, 40% { box-shadow: 0 0 0 4px color-mix(in srgb, #7c3aed 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .login-ai .ai-badge { margin-left: 0; }
+
+.menu-more { opacity: .8; font-size: .9em; font-style: normal; }
+.tn-page.menu-more { color: var(--muted); }
+.menu-more:hover { opacity: 1; }
