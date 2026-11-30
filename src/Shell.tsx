@@ -35,6 +35,7 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
   const app = useApp()
   const { prefs, setPrefs, route, navigate, views } = app
   const collapsed = !mobile && (prefs.sidebarCollapsed || prefs.presentation)
+  const toggleSection = (id: string) => setPrefs(p => { const c = p.sbClosed ?? []; return { ...p, sbClosed: c.includes(id) ? c.filter(x => x !== id) : [...c, id] } })
   return (
     <nav className={cx('sidebar', collapsed && 'collapsed', mobile && 'sb-mobile')} aria-label="Main menu">
       <button className="sb-logo" onClick={() => navigate({ module: 'reports' })} title="Go to Reports"><Logo small={collapsed} /></button>
@@ -42,19 +43,28 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
         {prefs.sections.map(sec => {
           const mods = sec.modules.filter(m => app.shown(m))
           if (!mods.length) return null
+          const secClosed = !collapsed && (prefs.sbClosed ?? []).includes(sec.id)
           return (
-            <div className="sb-section" key={sec.id}>
-              {!collapsed && <div className="sb-heading">{t(sec.label)}</div>}
-              {mods.map(id => {
+            <div className={cx('sb-section', secClosed && 'closed')} key={sec.id}>
+              {!collapsed && <button className="sb-heading" onClick={() => toggleSection(sec.id)} aria-expanded={!secClosed} data-testid={`sec-${sec.id}`}>
+                <span>{t(sec.label)}</span><ChevronDown size={14} className="sb-sec-chev" aria-hidden /></button>}
+              {(!secClosed || collapsed) && mods.map(id => {
                 const m = moduleById(id)
                 const active = route.module === id
+                const hasKids = app.pagesOf(id).length > 1 || (id === 'reports' && views.length > 0)
+                const open = hasKids && (prefs.sbOpen?.[id] ?? active)
                 return (
                   <div key={id} className="sb-group">
-                    <button className={cx('sb-item', active && 'active')} aria-current={active ? 'page' : undefined} title={collapsed ? t(m.label) : undefined}
-                      onClick={() => { navigate({ module: id }); if (mobile && app.pagesOf(id).length <= 1) onNavigate?.() }} data-testid={`nav-${id}`}>
+                    <button className={cx('sb-item', active && 'active')} aria-current={active ? 'page' : undefined} title={collapsed ? t(m.label) : undefined} aria-expanded={!collapsed && hasKids ? open : undefined}
+                      onClick={() => {
+                        if (collapsed && !prefs.presentation) { setPrefs(p => ({ ...p, sidebarCollapsed: false, sbOpen: { ...p.sbOpen, [id]: true } })); if (!active) navigate({ module: id }); return }
+                        if (hasKids && !collapsed) { setPrefs(p => ({ ...p, sbOpen: { ...p.sbOpen, [id]: !open } })); if (active || open) return }
+                        navigate({ module: id }); if (mobile && !hasKids) onNavigate?.()
+                      }} data-testid={`nav-${id}`}>
                       {MODULE_ICON[id]}{!collapsed && <span>{t(m.label)}</span>}
+                      {!collapsed && hasKids && <ChevronRight size={14} className={cx('sb-chevron', open && 'open')} aria-hidden />}
                     </button>
-                    {(active || mobile) && !collapsed && (
+                    {open && !collapsed && (
                       <div className="sb-sub">
                         {app.pagesOf(id).map(p => {
                           const cur = route.module === id && (route.page ?? app.defaultPage(id)) === p.id

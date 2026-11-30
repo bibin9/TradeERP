@@ -117,7 +117,7 @@ export interface BankRec { statementDate: string; statementBalance: number; clea
 export interface NavSection { id: string; label: string; modules: ModuleId[] }
 export type QuickActionId = 'transfer' | 'po' | 'so' | 'item' | 'customer' | 'supplier' | 'warehouse' | 'deal' | 'enquiry'
 export interface Prefs {
-  sections: NavSection[]; hidden: ModuleId[]; pinned: string[]; quickCreate: QuickActionId[]
+  sections: NavSection[]; sbClosed?: string[]; sbOpen?: Record<string, boolean>; hidden: ModuleId[]; pinned: string[]; quickCreate: QuickActionId[]
   defaultBranch: string; landing: ModuleId; sidebarCollapsed: boolean; presentation: boolean
   branch: string; warehouse: string; demoGuide: boolean; navLayout: 'sidebar' | 'top'; currentUser: string; v?: number; dark?: boolean
   lang?: 'en' | 'ar'; density?: 'comfortable' | 'compact'; tourDone?: boolean

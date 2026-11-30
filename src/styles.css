@@ -38,7 +38,15 @@ h3 { font-size: 1em; margin: 0; font-weight: 600; }
 .logo-org { font-size: 11.5px; color: #8fa3bd; font-weight: 400; margin-top: 2px; }
 .sb-scroll { flex: 1; overflow-y: auto; padding: 10px 10px; }
 .sb-section { margin-bottom: 10px; }
-.sb-heading { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8296b0; padding: 10px 10px 6px; font-weight: 600; }
+.sb-heading { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8296b0; padding: 10px 10px 6px; font-weight: 600;
+  width: 100%; display: flex; align-items: center; justify-content: space-between; background: none; border: 0; cursor: pointer; border-radius: 6px; text-align: start; font-family: inherit; }
+.sb-heading:hover { color: var(--navy-text); background: var(--navy-2); }
+.sb-sec-chev { transition: transform .18s; opacity: .8; }
+.sb-section.closed .sb-sec-chev { transform: rotate(-90deg); }
+.sb-section.closed { margin-bottom: 2px; }
+.sb-item .sb-chevron { margin-inline-start: auto; transition: transform .18s; }
+.sb-item .sb-chevron.open { transform: rotate(90deg); }
+[dir="rtl"] .sb-item .sb-chevron:not(.open) { transform: scaleX(-1); }
 .sb-item { width: 100%; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: var(--navy-text); padding: 9px 10px; border-radius: 8px; cursor: pointer; font-weight: 500; position: relative; text-align: start; }
 .sb-item:hover { background: var(--navy-2); color: #fff; }
 .sb-item.active { background: var(--navy-3); color: #fff; }
