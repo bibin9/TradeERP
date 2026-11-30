@@ -47,7 +47,7 @@ export const EDITIONS: EditionProfile[] = [
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
-  starter: ['manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
+  starter: ['crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
   business: ['finance:group', 'settings:api', 'settings:workflows'], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'

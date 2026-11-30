@@ -84,6 +84,8 @@ export type EnquiryStatus = 'Open' | 'Quoted' | 'Lost'
 export interface Enquiry {
   id: string; no: string; date: string; customerId: string; source: EnquirySource; subject: string; owner: string; wh: string
   lines: { sku: string; qty: number; price: number }[]; status: EnquiryStatus; quoteId?: string; lostReason?: string
+  /** The marketing campaign that brought it in. */
+  campaignId?: string
 }
 export type QuoteStatus = 'Draft' | 'Awaiting approval' | 'Sent' | 'Accepted' | 'Declined' | 'Expired'
 export interface Quotation {
@@ -174,6 +176,7 @@ export interface Data {
   settlements?: import('./eos').Settlement[]
   bankFeed?: import('./cashai').FeedLine[]
   reminders?: import('./reminders').Reminder[]
+  contacts?: import('./crm').Contact[]; campaigns?: import('./crm').Campaign[]
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
   commissionPlans?: import('./commissions').CommissionPlan[]; commissionRuns?: import('./commissions').CommissionRun[]

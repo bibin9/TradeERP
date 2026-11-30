@@ -465,7 +465,34 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ], mistakes: ['Forgetting the customer\'s TRN: business customers need it on their tax invoices.'], terms: ['Credit limit', 'Price list', 'TRN'] },
   'crm:suppliers': { purpose: 'Your supplier list with contacts and payment terms.', steps: [
     list('suppliers', 'New supplier'),
-  ] },
+  ], tips: ['Add more people at a supplier in CRM › Contacts.'] },
+  'crm:contacts': { purpose: 'The people you deal with at each customer and supplier. Each company can have several contacts; one is the main contact that documents are addressed to.', steps: [
+    { title: 'Add a contact', clicks: [
+      { do: 'Click New contact, type the name, choose the company they work for and their job title.' },
+      { do: 'Enter their email and mobile. Tick "Agreed to receive offers" only if they said yes.', see: 'Only contacts who agreed are included in campaigns.' },
+      { do: 'Tick "Main contact" if documents should be addressed to them, then click Save contact.' },
+    ] },
+    { title: 'Keep in touch', clicks: [
+      { do: 'Click Log a call after you speak to someone and type what you talked about.', see: 'Last contact shows today\'s date.' },
+      { do: 'The tile "Not contacted in 60 days" shows customer contacts nobody has spoken to lately.' },
+      { do: 'Untick Marketing if someone asks not to receive offers.' },
+    ] },
+  ], mistakes: ['Ticking "Agreed to marketing" for someone who never agreed. UAE and GCC data rules expect consent.'], terms: ['Contact', 'Marketing consent'] },
+  'crm:campaigns': { purpose: 'Marketing pushes such as an exhibition stand, an email offer or a WhatsApp broadcast, with what each cost and the enquiries, quotations and orders it brought in.', steps: [
+    { title: 'Plan a campaign', clicks: [
+      { do: 'Click New campaign. Name it, choose the channel and the dates, and enter the budget.' },
+      { do: 'Tick the customer stages and cities to reach.', see: 'Will reach shows how many contacts who agreed to marketing it will go to.' },
+      { do: 'Write the message and click Create campaign.' },
+    ] },
+    { title: 'Run it', clicks: [
+      { do: 'For an email or WhatsApp campaign, click Send while it is running.', see: 'The number of contacts reached is recorded.' },
+      { do: 'Record what you spend as the bills come in: type the amount and click Record spend.' },
+      { do: 'When someone enquires because of it, choose the campaign under From campaign on the new enquiry.' },
+    ] },
+    { title: 'See if it paid off', clicks: [
+      { do: 'Click a campaign to see reached, enquiries, quotations, orders and the value won.', see: 'Return shows how many times the spend came back in orders, and Cost per enquiry what each enquiry cost.' },
+    ] },
+  ], mistakes: ['Not tagging enquiries with the campaign: the campaign then looks like it brought in nothing.'], flows: ['campaign'], terms: ['Campaign', 'Marketing consent'] },
   // ---------- HR ----------
   'hr:home': home('people', ['payroll', 'leave', 'visas']),
   'hr:employees': { purpose: 'Everyone who works for you: designation, department, branch, salary and documents.', steps: [

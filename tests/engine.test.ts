@@ -1055,3 +1055,42 @@ test('subcontracting: send components (still our stock), receive finished goods 
   assert.throws(() => S.billSubcontract(d, o.id, 'ANP-772', 'u3'), /already billed/)
   assert.throws(() => S.cancelSubcontract(d, o.id, 'u3'), /Receive what was made/)
 })
+
+test('CRM contacts and campaigns: one main contact per company, consent decides the audience, send once while running, results traced from enquiry to order', async () => {
+  const R = await import('../src/lib/crm')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData()
+  const T = today()
+  for (const c of d.customers.filter(x => !x.internal && x.contact)) assert.equal(R.contacts(d).filter(x => x.partyId === c.id && x.primary).length, 1, `${c.name} has one main contact`)
+  const k = R.addContact(d, { name: 'Sara Ali', partyType: 'customer', partyId: 'c2', role: 'Buyer', email: 'sara@desertrose.example', phone: '+971 50 555 0101', optIn: true, primary: true }, 'u4')
+  assert.equal(d.customers.find(c => c.id === 'c2')!.contact, 'Sara Ali', 'the company shows its new main contact')
+  assert.equal(R.contacts(d).filter(x => x.partyId === 'c2' && x.primary).length, 1)
+  assert.throws(() => R.addContact(d, { name: 'Dup', partyType: 'customer', partyId: 'c2', role: '', email: 'SARA@desertrose.example', phone: '', optIn: false }, 'u4'), /already a contact/)
+  assert.throws(() => R.addContact(d, { name: 'Bad', partyType: 'customer', partyId: 'c2', role: '', email: 'not-an-email', phone: '', optIn: false }, 'u4'), /does not look right/)
+  R.logTouch(d, k.id, 'Asked about panel prices', 'u4')
+  assert.equal(k.lastContact, T)
+  // audience: only opted-in contacts at customers in the chosen stages and cities
+  const spec = { stages: ['Customer'], cities: ['Dubai'], channel: 'Email' as const }
+  const aud = R.audience(d, spec)
+  assert.ok(aud.length > 0 && aud.every(c => c.optIn && c.email && d.customers.find(p => p.id === c.partyId)!.city === 'Dubai'))
+  R.setOptIn(d, k.id, false, 'u4')
+  assert.ok(!R.audience(d, spec).some(c => c.id === k.id))
+  // a new campaign: planned campaigns cannot be sent; once running it goes once
+  assert.throws(() => R.createCampaign(d, { name: 'X', channel: 'Email', start: T, end: addDays(T, -1), budget: 0, stages: [], cities: [], message: '' }, 'u4'), /end date/)
+  const c = R.createCampaign(d, { name: 'Test offer', channel: 'Email', start: addDays(T, 2), end: addDays(T, 9), budget: 1000, stages: ['Customer'], cities: [], message: 'Hello' }, 'u4')
+  assert.equal(R.campaignStatus(c, T), 'Planned')
+  assert.throws(() => R.sendCampaign(d, c.id, 'u4', T), /while the campaign is running/)
+  const n = R.sendCampaign(d, c.id, 'u4', addDays(T, 3))
+  assert.equal(c.reached, n)
+  assert.throws(() => R.sendCampaign(d, c.id, 'u4', addDays(T, 4)), /already sent/)
+  const expo = R.campaigns(d).find(x => x.channel === 'Exhibition')!
+  assert.throws(() => R.sendCampaign(d, expo.id, 'u4'), /not sent from here/)
+  R.recordSpend(d, c.id, 250, 'u4')
+  assert.equal(c.spent, 250)
+  // results: enquiries tagged, their quotations and the orders won
+  const r = R.campaignResults(d, expo)
+  assert.ok(r.enquiries > 0)
+  assert.ok(r.quotes <= r.enquiries && r.orders <= r.quotes)
+  if (r.roi !== null) assert.equal(r.roi, Math.round(r.won / expo.spent * 100) / 100)
+  assert.equal(R.campaignResults(d, c).enquiries, 0)
+})

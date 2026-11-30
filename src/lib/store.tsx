@@ -28,7 +28,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
     { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'group', label: 'Group Companies' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'period-close', label: 'Period Close' },
     { id: 'currencies', label: 'Currencies & Rates' }, { id: 'fx-revaluation', label: 'Exchange Revaluation' }] },
-  { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }] },
+  { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'contacts', label: 'Contacts' }, { id: 'campaigns', label: 'Campaigns' }] },
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
     { id: 'home', label: 'HR Home' },
     { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },

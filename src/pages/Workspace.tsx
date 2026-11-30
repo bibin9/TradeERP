@@ -123,7 +123,7 @@ function build(m: ModuleId, idx: Index): WS {
           { label: 'Quotation win rate', value: decided.length ? `${Math.round(100 * decided.filter(q => q.status === 'Accepted').length / decided.length)}%` : '—', sub: `${decided.length} decided`, go: ['sales', 'quotations'] },
           { label: 'Suppliers', value: n(d.suppliers.length), go: ['crm', 'suppliers'] },
         ],
-        shorts: [{ page: 'pipeline', count: `${open.length} open` }, { page: 'customers' }, { page: 'suppliers' }],
+        shorts: [{ page: 'pipeline', count: `${open.length} open` }, { page: 'customers' }, { page: 'suppliers' }, { page: 'contacts', count: `${(d.contacts ?? []).length} people` }, { page: 'campaigns', count: `${(d.campaigns ?? []).filter(c => c.start <= t && c.end >= t).length} running` }],
         chart: { title: 'New enquiries by month', aed: false, data: byMonth(d.enquiries, e => e.date, () => 1) },
         create: [{ label: 'Customer', spec: { kind: 'party-new', type: 'customers' }, perm: 'crm' }, { label: 'Supplier', spec: { kind: 'party-new', type: 'suppliers' }, perm: 'crm' }, { label: 'Deal', spec: { kind: 'deal-new' }, perm: 'crm' }],
       }

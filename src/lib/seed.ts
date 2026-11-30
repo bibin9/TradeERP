@@ -24,6 +24,7 @@ import { seedQuality } from './quality'
 import { seedReminders } from './reminders'
 import { seedCommissions } from './commissions'
 import { seedSubcontracting } from './subcontract'
+import { seedCrm } from './crm'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
 import { seedBankFeed } from './cashai'
@@ -290,6 +291,7 @@ export function seedData(): Data {
   seedBankFeed(d, buildIndex(d), T)
   seedCommissions(d)
   seedSubcontracting(d, T)
+  seedCrm(d, T)
   seedReminders(d, T)
   return d
 }

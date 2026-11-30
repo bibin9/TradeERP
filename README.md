@@ -338,6 +338,14 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   components there and brings the finished goods in at material cost plus their charge (Dr Inventory, Cr Inventory
   for materials, Cr goods received not invoiced for the service); **Book their bill** bills only the work and clears
   it. Seeded: Al Noor Panel Wiring Workshop with an order for 4 wired distribution boards waiting to be sent.
+- **CRM contacts and campaigns (CRM › Contacts, every edition; CRM › Campaigns, Business and Enterprise):** ideas from
+  ERPNext's Contact and Campaign. *Contacts*: several people per customer or supplier with job title, email, mobile, a
+  main contact (which updates the company record), marketing consent, "Log a call" with the last contact date, and
+  tiles for customers with no contact and contacts not spoken to in 60 days. *Campaigns*: exhibition, email, WhatsApp,
+  social or event, with dates, budget, spend and an audience by customer stage and city (opted-in contacts only).
+  Email and WhatsApp campaigns are sent once while running (nothing leaves the browser in the demo). Enquiries carry
+  **From campaign**; each campaign shows reached, enquiries, quotations, orders, value won, return on spend and cost
+  per enquiry. Seeded: an expo stand (completed), a year-end email offer (running) and a WhatsApp broadcast (planned).
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

@@ -44,6 +44,23 @@ export const WORKFLOWS: Workflow[] = [
       ] },
     ],
     mistakes: ['Creating a new sales order instead of accepting the quotation. Always accept the quotation, so the chain stays linked.', 'Typing a payment on the wrong invoice. Check the invoice number on the customer\'s remittance.', 'Delivering more than is available. The line shows "short for delivery" in red when stock is not enough.'] },
+  { id: 'campaign', area: 'Selling', title: 'Run a campaign and see what it brought in', who: 'Sales or Marketing', minEdition: 'business',
+    intro: 'Plan an offer, an exhibition or a broadcast, tag the enquiries it brings in, and compare the orders won with what it cost.',
+    steps: [
+      { title: 'Check your contacts', screen: 'crm:contacts', clicks: [
+        { do: 'Make sure the people you want to reach are contacts and have agreed to marketing.' },
+      ] },
+      { title: 'Create and send', screen: 'crm:campaigns', clicks: [
+        { do: 'Click New campaign, choose who to reach and write the message. Click Create campaign.' },
+        { do: 'For email or WhatsApp, click Send. Record spend as bills come in.' },
+      ] },
+      { title: 'Tag the enquiries', screen: 'sales:enquiries', clicks: [
+        { do: 'When recording an enquiry it brought in, choose the campaign under From campaign.' },
+      ] },
+      { title: 'Measure', screen: 'crm:campaigns', clicks: [
+        { do: 'Open the campaign to see enquiries, quotations, orders, value won and the return on spend.' },
+      ] },
+    ] },
   { id: 'quick-sale', area: 'Selling', title: 'Quick sale: order, deliver, get paid', who: 'Sales or the counter', industries: STOCK,
     intro: 'For customers who just want to buy: no enquiry or quotation needed. Six clicks from order to payment.',
     steps: [

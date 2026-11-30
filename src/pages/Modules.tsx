@@ -22,6 +22,7 @@ import { RemindersPage } from './Reminders'
 import { CommissionsPage } from './Commissions'
 import { PickListsPage } from './Picking'
 import { SubcontractingPage } from './Subcontracting'
+import { ContactsPage, CampaignsPage } from './Crm'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -376,6 +377,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'crm/pipeline': return <Pipeline />
     case 'crm/customers': return <Parties type="customers" />
     case 'crm/suppliers': return <Parties type="suppliers" />
+    case 'crm/contacts': return <ContactsPage />
+    case 'crm/campaigns': return <CampaignsPage />
     case 'branches/locations': return <Locations />
     default: return <EmptyState title="Page not found">Pick a page from the menu.</EmptyState>
   }
