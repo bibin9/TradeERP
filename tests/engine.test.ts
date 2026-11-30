@@ -1094,3 +1094,75 @@ test('CRM contacts and campaigns: one main contact per company, consent decides 
   if (r.roi !== null) assert.equal(r.roi, Math.round(r.won / expo.spent * 100) / 100)
   assert.equal(R.campaignResults(d, c).enquiries, 0)
 })
+
+test('recruitment: applicant pipeline in order, AI match, offer within the pay range, hiring creates the employee and fills the opening', async () => {
+  const R = await import('../src/lib/talent')
+  const H = await import('../src/lib/hr')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData()
+  const T = today()
+  const sales = R.openings(d).find(o => o.title === 'Sales Executive')!
+  assert.ok(R.applicants(d).some(a => a.stage === 'Interview') && R.applicants(d).some(a => a.stage === 'Rejected'), 'seeded at several stages')
+  const a = R.addApplicant(d, { jobId: sales.id, name: 'Lina Haddad', nationality: 'Lebanon', email: 'lina@mail.example', phone: '', source: 'Referral', years: 5, skills: ['B2B sales', 'Electrical products', 'Arabic', 'CRM'], expected: 10000 }, 'u5')
+  assert.throws(() => R.addApplicant(d, { jobId: sales.id, name: 'Lina again', nationality: '', email: 'LINA@mail.example', phone: '', source: 'Referral', years: 5, skills: [], expected: 0 }, 'u5'), /already applied/)
+  // AI match: full skills, enough years, pay in range scores 100; a poor fit scores low with reasons
+  assert.equal(R.matchScore(sales, a).score, 100)
+  const weak = R.matchScore(sales, { ...a, years: 1, skills: ['Retail sales'], expected: 16000 })
+  assert.ok(weak.score < 40 && weak.reasons.some(r => /missing/.test(r)) && weak.reasons.some(r => /above the range/.test(r)))
+  // in order: no interview before shortlisting, no offer before a score, no hire before an offer
+  assert.throws(() => R.scheduleInterview(d, a.id, T, 'Layla', 'u5'), /Shortlist/)
+  R.shortlist(d, a.id, 'u5')
+  assert.throws(() => R.makeOffer(d, a.id, { basic: 6000, housing: 2500, transport: 1000, joinDate: addDays(T, 30) }, 'u5'), /Score the interview/)
+  R.scheduleInterview(d, a.id, addDays(T, 1), 'Layla Haddad', 'u5')
+  assert.throws(() => R.scoreInterview(d, a.id, 7, '', 'u5'), /1 to 5/)
+  R.scoreInterview(d, a.id, 5, 'Excellent', 'u5')
+  assert.throws(() => R.hire(d, a.id, 'u5'), /Make an offer/)
+  assert.throws(() => R.makeOffer(d, a.id, { basic: 8000, housing: 3000, transport: 1000, joinDate: addDays(T, 30) }, 'u5'), /above this job's range/)
+  R.makeOffer(d, a.id, { basic: 6000, housing: 3000, transport: 1000, joinDate: addDays(T, 20) }, 'u5')
+  const before = d.employees.length
+  const e = R.hire(d, a.id, 'u5')
+  assert.equal(d.employees.length, before + 1)
+  assert.equal(e.designation, 'Sales Executive'); assert.equal(e.department, 'Sales'); assert.equal(e.basic, 6000); assert.equal(e.joinDate, addDays(T, 20))
+  assert.ok(new Set(d.employees.map(x => x.no)).size === d.employees.length, 'employee numbers stay unique')
+  // one position: the opening is filled and the others still in progress are closed off
+  assert.equal(sales.status, 'Filled')
+  assert.ok(R.applicants(d).filter(x => x.jobId === sales.id && x.id !== a.id).every(x => x.stage === 'Rejected'))
+  assert.throws(() => R.addApplicant(d, { jobId: sales.id, name: 'Late', nationality: '', email: 'late@mail.example', phone: '', source: 'Walk-in', years: 1, skills: [], expected: 0 }, 'u5'), /filled/)
+  // payroll pays the new joiner from their joining date
+  const month = addDays(T, 20).slice(0, 7)
+  const line = H.computeLine(d, e, month)
+  assert.ok(line.basic > 0 && line.basic <= 6000)
+})
+
+test('appraisals: weights total 100, self then manager review, rating bands, pay rise applied once to basic, cycle closes only when all are done', async () => {
+  const R = await import('../src/lib/talent')
+  const d = seedData()
+  const c = R.cycles(d).find(x => x.status === 'Open')!
+  assert.throws(() => R.createCycle(d, { name: 'Another', from: '2030-01-01', to: '2030-12-31' }, 'u5'), /Close the open review cycle/)
+  const done = R.appraisals(d).filter(a => a.status === 'Completed')
+  assert.ok(done.length > 0 && done.every(a => a.rating === R.ratingFor(a.score!).rating))
+  const free = d.employees.find(e => e.status !== 'Left' && !R.appraisals(d).some(a => a.empId === e.id))!
+  assert.throws(() => R.setGoals(d, c.id, free.id, [{ title: 'A', weight: 60 }, { title: 'B', weight: 30 }], 'Layla', 'u5'), /add up to 90%/)
+  const ap = R.setGoals(d, c.id, free.id, [{ title: 'Deliver on time', weight: 60 }, { title: 'Teamwork', weight: 40 }], 'Layla Haddad', 'u5')
+  assert.throws(() => R.submitManager(d, ap.id, [4, 4], 'Good', 'u1'), /self review first/)
+  assert.throws(() => R.submitSelf(d, ap.id, [4], '', free.id), /Score every goal/)
+  R.submitSelf(d, ap.id, [4, 5], 'Good year', free.id)
+  assert.equal(R.selfScore(ap), 4.4)
+  assert.throws(() => R.setGoals(d, c.id, free.id, [{ title: 'X', weight: 100 }], 'Layla', 'u5'), /can no longer change/)
+  assert.throws(() => R.submitManager(d, ap.id, [5, 4], '', 'u1'), /comment/)
+  R.submitManager(d, ap.id, [5, 4], 'Strong delivery', 'u1')
+  assert.equal(ap.score, 4.6); assert.equal(ap.rating, 'Outstanding'); assert.equal(ap.increment, 8)
+  assert.equal(R.ratingFor(3.0).rating, 'Meets expectations'); assert.equal(R.ratingFor(1.2).rise, 0)
+  const basic = free.basic
+  R.applyIncrement(d, ap.id, 8, 'u5')
+  assert.equal(free.basic, Math.round(basic * 1.08 * 100) / 100)
+  assert.throws(() => R.applyIncrement(d, ap.id, 8, 'u5'), /already applied/)
+  assert.throws(() => R.closeCycle(d, c.id, 'u5'), /not complete yet/)
+  for (const a of R.appraisals(d).filter(x => x.cycleId === c.id && x.status !== 'Completed')) {
+    if (a.status === 'Goals set') R.submitSelf(d, a.id, a.goals.map(() => 3), '', a.empId)
+    R.submitManager(d, a.id, a.goals.map(() => 3), 'Steady', 'u1')
+  }
+  R.closeCycle(d, c.id, 'u5')
+  assert.equal(c.status, 'Closed')
+  assert.throws(() => R.setGoals(d, c.id, free.id, [{ title: 'X', weight: 100 }], 'L', 'u5'), /closed/)
+})

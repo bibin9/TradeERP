@@ -178,7 +178,7 @@ function build(m: ModuleId, idx: Index): WS {
           { label: 'Documents expiring', value: n(exp.length), sub: 'Visa, Emirates ID or passport in 30 days', tone: exp.length ? 'warn' : 'good', go: ['hr', 'documents'] },
           { label: 'Leave requests', value: n(d.leaves.filter(l => l.status === 'Requested').length), sub: 'Waiting for a decision', go: ['hr', 'leave'] },
         ],
-        shorts: [{ page: 'employees' }, { page: 'documents', count: `${exp.length} expiring`, tone: exp.length ? 'warn' : undefined }, { page: 'attendance' }, { page: 'leave' }, { page: 'payroll' }, { page: 'shifts' }, { page: 'claims', count: `${(d.claims ?? []).filter(c => c.status === 'Submitted').length} to approve` }, { page: 'gratuity' }],
+        shorts: [{ page: 'employees' }, { page: 'documents', count: `${exp.length} expiring`, tone: exp.length ? 'warn' : undefined }, { page: 'attendance' }, { page: 'leave' }, { page: 'payroll' }, { page: 'shifts' }, { page: 'claims', count: `${(d.claims ?? []).filter(c => c.status === 'Submitted').length} to approve` }, { page: 'recruitment', count: `${(d.applicants ?? []).filter(a => a.stage !== 'Hired' && a.stage !== 'Rejected').length} in progress` }, { page: 'appraisals', count: `${(d.appraisals ?? []).filter(a => a.status !== 'Completed').length} open` }, { page: 'gratuity' }],
         chart: { title: 'Net payroll by month', aed: true, data: byMonth(d.payrolls, p => p.month + '-01', p => p.lines.reduce((s, l) => s + l.net, 0)) },
         create: [{ label: 'Leave request', spec: { kind: 'leave-new' }, perm: 'hr' }],
       }

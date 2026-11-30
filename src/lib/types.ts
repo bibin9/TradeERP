@@ -179,6 +179,8 @@ export interface Data {
   contacts?: import('./crm').Contact[]; campaigns?: import('./crm').Campaign[]
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
+  jobOpenings?: import('./talent').JobOpening[]; applicants?: import('./talent').Applicant[]
+  appraisalCycles?: import('./talent').AppraisalCycle[]; appraisals?: import('./talent').Appraisal[]
   commissionPlans?: import('./commissions').CommissionPlan[]; commissionRuns?: import('./commissions').CommissionRun[]
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]

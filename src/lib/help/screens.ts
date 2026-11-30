@@ -532,6 +532,40 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click Copy this week to next week to repeat the pattern.' },
     ] },
   ] },
+  'hr:recruitment': { purpose: 'Hiring a new person: post a job opening with its pay range and skills, collect applicants, and move each one through screening, interview and offer. Hiring them adds them to Employees.', steps: [
+    { title: 'Open a job', clicks: [
+      { do: 'Click New job opening. Enter the title, department, branch, how many people, the monthly package range and the skills you need. Click Create opening.' },
+    ] },
+    { title: 'Add applicants', clicks: [
+      { do: 'Pick the job from the tabs, then click Add applicant and enter their details, experience, skills and expected pay.', see: 'They appear in the Applied column with an AI match score.' },
+      { do: 'Click a card to open it. The AI match explains the score: skills they have and lack, years of experience and expected pay.' },
+    ] },
+    { title: 'Screen and interview', clicks: [
+      { do: 'Click Shortlist for the ones worth talking to.', see: 'They move to Screening.' },
+      { do: 'Choose a date and the interviewer, then click Book interview. After the interview, choose a score from 1 to 5 and click Save score.' },
+    ] },
+    { title: 'Offer and hire', clicks: [
+      { do: 'Enter the basic salary, housing, transport and joining date, then click Make offer.', see: 'An offer above the job\'s pay range is refused.' },
+      { do: 'When they accept, click Offer accepted: hire.', see: 'They are added to Employees with the offered pay and are paid from their joining date. When every position is filled, the opening shows Filled.' },
+      { do: 'To turn someone down, type the reason and click Reject.' },
+    ] },
+  ], mistakes: ['Adding a new hire by hand in Employees as well as hiring them here: they would be on payroll twice.', 'Offering more than the range without changing the opening first: agree the budget, then update it.', 'Forgetting their visa and Emirates ID: new hires show in Visas & Documents until you record the real dates.'], flows: ['hiring'], terms: ['Job opening', 'Applicant'] },
+  'hr:appraisals': { purpose: 'The yearly performance review: agree a few weighted goals with each person, they score themselves, the manager scores them, and the result gives a rating and a suggested pay rise.', steps: [
+    { title: 'Set goals', clicks: [
+      { do: 'In Set goals, choose the employee and who reviews them.', see: 'Starter goals for their department fill in. Change the wording and weights.' },
+      { do: 'Make sure the weights add up to 100%, then click Save goals.' },
+    ] },
+    { title: 'Self review', clicks: [
+      { do: 'Click the person in Reviews in this cycle. Score each goal from 1 to 5 in the Self column, add a comment and click Save self review.' },
+    ] },
+    { title: 'Manager review', clicks: [
+      { do: 'The reviewer scores each goal in the Manager column, writes what went well and what to work on, and clicks Complete review.', see: 'The weighted score gives the rating: 4.5 and above Outstanding (8% rise), 3.5 Exceeds (5%), 2.5 Meets (3%), below that no rise.' },
+    ] },
+    { title: 'Pay rise and close', clicks: [
+      { do: 'Check the suggested pay rise, change it if needed and click Apply pay rise.', see: 'Basic salary goes up from the next payroll. Gratuity follows the new basic.' },
+      { do: 'When every review is complete, click Close cycle.' },
+    ] },
+  ], mistakes: ['Weights that do not add up to 100%: the goals cannot be saved.', 'Applying the rise after the month\'s payroll is approved: it shows from the next run.'], flows: ['appraisal'], terms: ['Appraisal', 'Goal weight', 'Pay rise'] },
   'hr:gratuity': { purpose: 'End-of-service gratuity for each employee under UAE law, and the final settlement when someone leaves.', steps: [
     { title: 'Check or settle', clicks: [{ do: 'Pick the employee and last working day to see the gratuity and final settlement.' }] },
   ], flows: ['gratuity'], terms: ['Gratuity'] },

@@ -47,7 +47,7 @@ export const EDITIONS: EditionProfile[] = [
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
-  starter: ['crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
+  starter: ['hr:recruitment', 'hr:appraisals', 'crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
   business: ['finance:group', 'settings:api', 'settings:workflows'], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'
@@ -76,6 +76,6 @@ export const ADVANCED = new Set<string>([
   'sales:portal', 'sales:price-lists', 'sales:commissions',
   'finance:trial-balance', 'finance:ledger', 'finance:journal', 'finance:accounts', 'finance:opening', 'finance:cash-flow', 'finance:cost-centres',
   'finance:budgets', 'finance:period-close', 'finance:currencies', 'finance:fx-revaluation', 'finance:assets',
-  'hr:shifts', 'settings:navigation', 'settings:custom-fields', 'settings:audit', 'settings:api', 'settings:workflows',
+  'hr:shifts', 'hr:appraisals', 'settings:navigation', 'settings:custom-fields', 'settings:audit', 'settings:api', 'settings:workflows',
 ])
 export const isAdvanced = (m: ModuleId, p: string) => ADVANCED.has(pageKey(m, p))

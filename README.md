@@ -346,6 +346,16 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   Email and WhatsApp campaigns are sent once while running (nothing leaves the browser in the demo). Enquiries carry
   **From campaign**; each campaign shows reached, enquiries, quotations, orders, value won, return on spend and cost
   per enquiry. Seeded: an expo stand (completed), a year-end email offer (running) and a WhatsApp broadcast (planned).
+- **Recruitment and appraisals (HR › Recruitment, HR › Appraisals; Business and Enterprise):** ideas from ERPNext's
+  Job Opening, Job Applicant, Job Offer and Appraisal. *Recruitment*: job openings with positions, a monthly pay range,
+  years of experience and skills; applicants on a board from Applied to Screening, Interview, Offer, Hired or Rejected,
+  each with an **AI match** score (skills, experience, expected pay) and its reasons. Steps go in order: shortlist,
+  book and score the interview, offer within the range, then **Offer accepted: hire** adds them to Employees with the
+  offered pay, paid from their joining date. When every position is filled the opening shows Filled and the others are
+  closed off. *Appraisals* (under More): a yearly cycle, weighted goals per person (weights must total 100%), a self
+  review, a manager review with comments, a rating band and a suggested pay rise (8%, 5%, 3% or none) applied once to
+  basic salary. Seeded: a Sales Executive and a Storekeeper opening with six applicants, and this year's review cycle
+  with three reviews complete, two waiting for the manager and three waiting for a self review.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

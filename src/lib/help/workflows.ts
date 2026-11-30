@@ -295,6 +295,33 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'Run that month\'s payroll as usual.', see: 'The Commission column shows each salesperson\'s amount; the journal books it to Sales Commissions.' },
       ] },
     ] },
+  { id: 'hiring', area: 'People', title: 'Hire someone new', who: 'HR, with the hiring manager', minEdition: 'business',
+    intro: 'From a job opening to a new employee on payroll, with every applicant tracked.',
+    steps: [
+      { title: 'Post the job', screen: 'hr:recruitment', clicks: [
+        { do: 'Click New job opening and enter the title, pay range and skills.' },
+      ] },
+      { title: 'Choose', screen: 'hr:recruitment', clicks: [
+        { do: 'Add applicants, shortlist the best matches, book and score interviews.' },
+        { do: 'Make an offer within the range. When they accept, click Offer accepted: hire.' },
+      ] },
+      { title: 'Get them ready', screen: 'hr:documents', clicks: [
+        { do: 'Record their visa and Emirates ID dates once issued.', see: 'They are paid from their joining date in the next payroll.' },
+      ] },
+    ] },
+  { id: 'appraisal', area: 'People', title: 'Yearly performance review and pay rise', who: 'HR, each employee and their manager', minEdition: 'business',
+    intro: 'Agree goals, review them at year end and turn the rating into a pay rise.',
+    steps: [
+      { title: 'Goals', screen: 'hr:appraisals', clicks: [
+        { do: 'Set three or four weighted goals for each person at the start of the cycle.' },
+      ] },
+      { title: 'Review', screen: 'hr:appraisals', clicks: [
+        { do: 'The employee scores themselves, then the manager scores and comments.' },
+      ] },
+      { title: 'Pay', screen: 'hr:appraisals', clicks: [
+        { do: 'Apply the suggested pay rise.', see: 'Basic salary goes up from the next payroll run.' },
+      ] },
+    ] },
   { id: 'leave', area: 'People', title: 'Leave request and approval', who: 'Any employee, then their manager',
     intro: 'Ask for leave and get it approved. Unpaid leave is deducted in payroll automatically.',
     steps: [

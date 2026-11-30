@@ -1423,3 +1423,8 @@ h4.mt { margin-top: 14px; }
 .cmp-funnel small { color: var(--muted); font-size: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 @media (max-width: 760px) { .cmp-funnel { grid-template-columns: repeat(2, 1fr); } }
+.rec-board { grid-template-columns: repeat(6, minmax(150px, 1fr)); margin-top: 8px; }
+.rec-board .col { min-height: 180px; }
+.rec-board .deal { text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.rec-board .deal.on { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-soft); }
+.text-red { color: var(--red); }

@@ -32,7 +32,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
     { id: 'home', label: 'HR Home' },
     { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },
-    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'shifts', label: 'Shift Roster' }, { id: 'gratuity', label: 'End of Service' }] },
+    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'shifts', label: 'Shift Roster' }, { id: 'recruitment', label: 'Recruitment' }, { id: 'appraisals', label: 'Appraisals' }, { id: 'gratuity', label: 'End of Service' }] },
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }, { id: 'subcontracting', label: 'Subcontracting' }] },
   { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'estimates', label: 'Estimates & BOQ' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
