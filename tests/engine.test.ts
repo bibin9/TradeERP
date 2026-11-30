@@ -251,3 +251,36 @@ test('opening balances and corporate tax: opening journal balances to equity; 9%
   assert.equal(ct.tax, Math.round(Math.max(0, ct.taxable - 375000) * 0.09 * 100) / 100)
   assert.ok(ct.tax > 0)
 })
+
+test('stock depth: material issue and receipt, count differences, landed cost raises unit cost, batches FEFO, serials, FIFO; books balance', async () => {
+  const { createStockEntry, postStockCount, countSheet, createLandedCost, receiptsForLanded, tracking } = await import('../src/lib/stock')
+  const { journalFor, trialBalance } = await import('../src/lib/accounting')
+  const { avgCostAsOf } = await import('../src/lib/engine')
+  const d = seedData(), t = today()
+  const before = balance(d, 'LED-18', MAIN)
+  createStockEntry(d, { purpose: 'Material Issue', wh: MAIN, lines: [{ sku: 'LED-18', qty: 2 }], reason: 'Site job' }, 'u3')
+  assert.equal(balance(d, 'LED-18', MAIN), before - 2)
+  assert.throws(() => createStockEntry(d, { purpose: 'Material Issue', wh: MAIN, lines: [{ sku: 'LED-18', qty: 99999 }], reason: 'x' }, 'u3'), /free/)
+  assert.throws(() => createStockEntry(d, { purpose: 'Material Receipt', wh: MAIN, lines: [{ sku: 'EXT-04', qty: 3 }], reason: 'x' }, 'u3'), /unit cost/)
+  createStockEntry(d, { purpose: 'Material Receipt', wh: MAIN, lines: [{ sku: 'EXT-04', qty: 3, cost: 20 }], reason: 'Samples' }, 'u3')
+  const sheet = countSheet(d, SHJ)
+  const e = postStockCount(d, { wh: SHJ, counts: { [sheet[0].sku]: sheet[0].book + 3, [sheet[1].sku]: Math.max(0, sheet[1].book - 1) } }, 'u3')
+  assert.equal(balance(d, sheet[0].sku, SHJ), sheet[0].book + 3)
+  assert.equal(e.lines.filter(l => l.qty).length, sheet[1].book > 0 ? 2 : 1)
+  // landed cost
+  const r = receiptsForLanded(d)[0]
+  const sku = r.r.lines[0].sku, costBefore = avgCostAsOf(buildIndex(d), sku, t)
+  createLandedCost(d, { poId: r.po.id, receiptNo: r.r.no, supplierId: 's5', supplierRef: 'GFC-T1', method: 'qty', charges: [{ label: 'Freight', amount: 500, vat: true }] }, 'u2')
+  assert.ok(avgCostAsOf(buildIndex(d), sku, t) > costBefore, 'landed cost raises the cost')
+  assert.throws(() => createLandedCost(d, { poId: r.po.id, receiptNo: r.r.no, supplierId: 's5', supplierRef: 'GFC-T2', method: 'qty', charges: [{ label: 'Freight', amount: 5, vat: true }] }, 'u2'), /already/)
+  // batches: the oldest sealant lot is close to expiry and still in stock; serials: every DB-12W on hand has one
+  const idx = buildIndex(d), tr = tracking(idx)
+  const sil = tr.lots.filter(l => l.sku === 'SIL-300').sort((a, b) => a.received.localeCompare(b.received))
+  assert.ok(sil.length >= 2 && sil[0].expiry! < sil[1].expiry!)
+  const onHand = d.warehouses.reduce((s, w) => s + balance(d, 'DB-12W', w.id), 0)
+  assert.equal(tr.units.filter(u => u.wh).length, onHand)
+  assert.ok(trialBalance(idx, journalFor(idx), t).balanced, 'books balance (average)')
+  d.company.valuation = 'fifo'
+  const f = buildIndex(d)
+  assert.ok(trialBalance(f, journalFor(f), t).balanced, 'books balance (FIFO)')
+})

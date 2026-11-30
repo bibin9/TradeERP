@@ -15,8 +15,8 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'ledger', label: 'Stock Movement Ledger' }, { id: 'in-transit', label: 'Stock in Transit' }, { id: 'low-stock', label: 'Low Stock' },
     { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
     { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },
-  { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'home', label: 'Inventory Home' }, { id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }] },
-  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'home', label: 'Procurement Home' }, { id: 'orders', label: 'Purchase Orders' }, { id: 'requests', label: 'Material Requests' }, { id: 'rfqs', label: 'Supplier Quotes' }, { id: 'receipts', label: 'Goods Receipts' }, { id: 'returns', label: 'Purchase Returns' }] },
+  { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'home', label: 'Inventory Home' }, { id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }, { id: 'entries', label: 'Stock Entries' }, { id: 'count', label: 'Stock Count' }, { id: 'batches', label: 'Batches & Expiry' }, { id: 'serials', label: 'Serial Numbers' }] },
+  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'home', label: 'Procurement Home' }, { id: 'orders', label: 'Purchase Orders' }, { id: 'requests', label: 'Material Requests' }, { id: 'rfqs', label: 'Supplier Quotes' }, { id: 'receipts', label: 'Goods Receipts' }, { id: 'returns', label: 'Purchase Returns' }, { id: 'landed-costs', label: 'Landed Costs' }] },
   { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'home', label: 'Sales Home' }, { id: 'enquiries', label: 'Enquiries' }, { id: 'quotations', label: 'Quotations' }, { id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }, { id: 'returns', label: 'Sales Returns' }, { id: 'price-lists', label: 'Price Lists' }] },
   { id: 'finance', label: 'Finance', optional: true, pages: [
     { id: 'home', label: 'Finance Home' },
@@ -76,7 +76,7 @@ export type DrawerSpec =
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
-  | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
+  | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
   | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
 
 export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; columns: string[] | null; sort: SavedView['sort']; groupBy: string; viewId: string | null }

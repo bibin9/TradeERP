@@ -7,10 +7,11 @@ import { defaultApprovalRules, seedApprovals } from './approvals'
 import { seedBuying } from './buying'
 import { seedSelling } from './selling'
 import { seedFinance } from './tax'
+import { seedStock } from './stock'
 import { addDays, mulberry32, round2, today } from './util'
 import { createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 11
+export const DATA_VERSION = 12
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -244,6 +245,7 @@ export function seedData(): Data {
   seedApprovals(d, T)
   seedBuying(d, T)
   seedSelling(d, T)
+  seedStock(d, T)
   seedFinance(d, T)
   return d
 }

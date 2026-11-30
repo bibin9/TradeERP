@@ -204,7 +204,7 @@ export function ftaAuditFile(idx: Index, from: string, to: string): { csv: strin
 export const CT_THRESHOLD = 375000, CT_RATE = 0.09, SBR_REVENUE = 3000000
 export const ctDefaults = (): CtSettings => ({ entertainment: 0, fines: 0, exemptIncome: 0, lossBroughtForward: 0, sbr: false })
 export function fiscalYear(d: Data, asOf = today()) {
-  const [mm, dd] = (d.company.fiscalYearStart || '01-01').split('-')
+  const [dd, mm] = (d.company.fiscalYearStart || '01-01').split('-')
   const y = Number(asOf.slice(0, 4)); let from = `${y}-${mm}-${dd}`
   if (from > asOf) from = `${y - 1}-${mm}-${dd}`
   const to = addDays(`${Number(from.slice(0, 4)) + 1}-${mm}-${dd}`, -1)

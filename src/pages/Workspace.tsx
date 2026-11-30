@@ -86,7 +86,7 @@ function build(m: ModuleId, idx: Index): WS {
           { label: 'In transit', value: n(transit.length), sub: 'Transfers dispatched, not yet received', go: ['reports', 'in-transit'] },
           { label: 'Draft transfers', value: n(d.transfers.filter(x => x.status === 'Draft').length), sub: 'Waiting to be dispatched', go: ['inventory', 'transfers'] },
         ],
-        shorts: [{ page: 'items', count: `${d.items.length} items` }, { page: 'stock', count: `${low.length} low`, tone: low.length ? 'warn' : undefined }, { page: 'transfers', count: `${transit.length} in transit` }],
+        shorts: [{ page: 'items', count: `${d.items.length} items` }, { page: 'stock', count: `${low.length} low`, tone: low.length ? 'warn' : undefined }, { page: 'transfers', count: `${transit.length} in transit` }, { page: 'entries' }, { page: 'count' }, { page: 'batches' }, { page: 'serials' }],
         chart: { title: 'Goods received by month', aed: true, data: months().map(mm => ({ name: mLabel(mm), value: round2(idx.sorted.filter(x => x.kind === 'RECEIPT' && x.date.startsWith(mm)).reduce((s, x) => s + x.qty * (idx.movCost.get(x.id) ?? 0), 0)) })) },
         create: [{ label: 'Item', spec: { kind: 'item-new' }, perm: 'inventory' }, { label: 'Stock transfer', spec: { kind: 'transfer-new' }, perm: 'inventory' }],
       }

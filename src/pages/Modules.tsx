@@ -10,6 +10,7 @@ import { key, invoiceBalance, avgCostAsOf, whInScope, docValue, deliveriesOf } f
 import { invoiceStatus } from '../lib/selling'
 import { quoteStatus } from '../drawers/Quotes'
 import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash } from './Finance'
+import { StockEntries, StockCountPage, BatchesPage, SerialsPage, LandedCostsPage } from './Stock'
 import { ChequesPage, StatementsPage, Vat201Page, CorporateTaxPage, OpeningBalancesPage } from './Tax'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
 import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
@@ -293,6 +294,11 @@ export function ModulePage({ route }: { route: Route }) {
     case 'inventory/items': return <Items />
     case 'inventory/stock': return <StockByLocation />
     case 'inventory/transfers': return <Transfers />
+    case 'inventory/entries': return <StockEntries />
+    case 'inventory/count': return <StockCountPage />
+    case 'inventory/batches': return <BatchesPage />
+    case 'inventory/serials': return <SerialsPage />
+    case 'procurement/landed-costs': return <LandedCostsPage />
     case 'procurement/orders': return <PurchaseOrders />
     case 'procurement/receipts': return <GoodsReceipts />
     case 'procurement/requests': return <MaterialRequests />

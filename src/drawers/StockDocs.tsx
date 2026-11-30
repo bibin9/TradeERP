@@ -1,0 +1,108 @@
+import { useMemo, useState } from 'react'
+import { useApp } from '../lib/store'
+import { Drawer, Section, KV, StatusBadge, Field, AsideBlock, AsideRow } from '../components/ui'
+import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
+import { History } from '../components/Approvals'
+import { createStockEntry, createLandedCost, receiptsForLanded, tracking, STOCK_ACC } from '../lib/stock'
+import { balance, reservedQty } from '../lib/engine'
+import { fmtAED, fmtDate, fmtQty, round2 } from '../lib/util'
+
+export function STEView({ id }: { id: string }) {
+  const { idx, openDrawer } = useApp()
+  const e = (idx.data.stockEntries ?? []).find(x => x.id === id)
+  const tr = useMemo(() => tracking(idx), [idx])
+  if (!e) return <Drawer title="Stock entry not found"><p>This stock entry no longer exists.</p></Drawer>
+  const mv = idx.sorted.filter(m => m.docId === e.id)
+  const value = round2(mv.reduce((s, m) => s + m.qty * (idx.movCost.get(m.id) ?? 0), 0))
+  const count = e.purpose === 'Stock Count'
+  const acc = idx.data.accounts.find(a => a.code === e.account)
+  return (
+    <Drawer wide title={<>{e.no} <StatusBadge status={e.purpose} /></>} subtitle={<>{idx.whs.get(e.wh)?.name} · {fmtDate(e.date)} · {e.reason}</>}
+      aside={<AsideBlock title="Value"><AsideRow label={count ? 'Net difference' : 'Stock value'}>{fmtAED(value)}</AsideRow><AsideRow label="Posted to">{acc ? `${acc.code} ${acc.name}` : e.account}</AsideRow><AsideRow label="By">{idx.data.users.find(u => u.id === e.by)?.name ?? ''}</AsideRow></AsideBlock>}>
+      <table className="dt"><thead><tr><th>Item</th>{count && <th className="num">System</th>}{count && <th className="num">Counted</th>}<th className="num">{count ? 'Difference' : 'Quantity'}</th><th className="num">Unit cost</th><th className="num">Value</th><th>Lots / serials</th></tr></thead>
+        <tbody>{e.lines.map(l => { const m = mv.find(x => x.sku === l.sku); const c = m ? idx.movCost.get(m.id) ?? 0 : 0
+          const lots = m ? tr.lotsByMovement.get(m.id)?.map(x => `${x.batch} × ${x.qty}`).join(', ') : ''; const units = m ? tr.unitsByMovement.get(m.id) : undefined
+          return <tr key={l.sku} className={count && l.qty ? 'row-warn' : undefined}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td>
+            {count && <td className="num">{fmtQty(l.book ?? 0)}</td>}{count && <td className="num">{fmtQty(l.counted ?? 0)}</td>}
+            <td className="num">{count ? (l.qty > 0 ? '+' : '') + fmtQty(l.qty) : fmtQty(l.qty)}</td><td className="num">{m ? fmtAED(c) : ''}</td><td className="num">{m ? fmtAED(Math.abs(m.qty) * c) : ''}</td>
+            <td className="small">{lots || (units?.length ? units.slice(0, 3).join(', ') + (units.length > 3 ? ` +${units.length - 3}` : '') : '')}</td></tr> })}</tbody></table>
+      <Section title="Finance posting"><Postings sourceId={e.id} /></Section>
+      <History docId={e.id} />
+    </Drawer>
+  )
+}
+
+export function STENew({ purpose }: { purpose: 'Material Issue' | 'Material Receipt' }) {
+  const { idx, act, user, openDrawer, busy } = useApp()
+  const issue = purpose === 'Material Issue'
+  const [wh, setWh] = useState(idx.data.warehouses[0]?.id ?? '')
+  const [lines, setLines] = useState<EditLine[]>([])
+  const [reason, setReason] = useState('')
+  const accounts = idx.data.accounts.filter(a => issue ? a.type === 'Expense' && !['5000', STOCK_ACC.adjust, '6900'].includes(a.code) : (a.type === 'Income' || a.type === 'Equity') && a.code !== '4000')
+  const [account, setAccount] = useState<string>(issue ? STOCK_ACC.consumed : STOCK_ACC.received)
+  const save = () => {
+    let id = ''
+    if (act(d => { id = createStockEntry(d, { purpose, wh, account, reason, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount })) }, user.id).id }, issue ? 'Goods issued. Stock is down and the cost is booked to the account you chose.' : 'Goods received into stock.')) openDrawer({ kind: 'ste', id }, true)
+  }
+  return (
+    <Drawer wide title={issue ? 'Material issue' : 'Material receipt'} subtitle={issue ? 'Take goods out of stock for use: a site job, showroom display, repairs or samples given away' : 'Bring goods into stock without a purchase order: free samples, goods found, returns from a site'}
+      footer={<Actions><Btn perm={['inventory', 'post']} variant="primary" disabled={busy} onClick={save} data-testid="ste-save">{issue ? 'Issue goods' : 'Receive goods'}</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Warehouse"><select value={wh} onChange={e => setWh(e.target.value)} data-testid="ste-wh">{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
+        <Field label={issue ? 'Cost goes to' : 'Value comes from'}><select value={account} onChange={e => setAccount(e.target.value)} data-testid="ste-account">{accounts.map(a => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
+        <Field label={issue ? 'Used for' : 'Where from'} wide><input value={reason} onChange={e => setReason(e.target.value)} placeholder={issue ? 'Site job at Al Barsha villa, showroom display…' : 'Free samples from supplier, found in count…'} data-testid="ste-reason" /></Field>
+      </div>
+      <LineEditor lines={lines} onChange={setLines} amountLabel={issue ? undefined : 'Unit cost'} defaultAmount={it => it.cost}
+        info={(sku, qty) => { const free = balance(idx.data, sku, wh) - reservedQty(idx.data, sku, wh); return issue ? <span className={qty > free ? 'bad-text' : 'muted'}>{free} free here</span> : <span className="muted">{balance(idx.data, sku, wh)} on hand</span> }} />
+    </Drawer>
+  )
+}
+
+export function LCVView({ id }: { id: string }) {
+  const { idx, openDrawer } = useApp()
+  const l = (idx.data.landedCosts ?? []).find(x => x.id === id)
+  if (!l) return <Drawer title="Landed cost not found"><p>This landed cost no longer exists.</p></Drawer>
+  const po = idx.data.pos.find(p => p.id === l.poId)
+  const total = round2(l.charges.reduce((s, c) => s + c.amount, 0))
+  return (
+    <Drawer wide title={<>{l.no} · Landed cost</>} subtitle={<>{l.receiptNo} on {po?.no} · {idx.suppliers.get(po?.supplierId ?? '')?.name}</>}
+      aside={<AsideBlock title="Charges"><AsideRow label="Total">{fmtAED(total)}</AsideRow><AsideRow label="Spread by">{l.method === 'qty' ? 'Quantity' : 'Value'}</AsideRow><AsideRow label="Billed by">{idx.suppliers.get(l.supplierId)?.name ?? ''}</AsideRow></AsideBlock>}>
+      <KV items={[['Date', fmtDate(l.date)], ['Goods receipt', l.receiptNo], ['Forwarder invoice', l.supplierRef]]} />
+      <p><button className="link" onClick={() => po && openDrawer({ kind: 'po', id: po.id })}>Open {po?.no}</button> · <button className="link" onClick={() => openDrawer({ kind: 'bill', id: l.billId })}>Open the charges bill</button></p>
+      <Section title="Charges"><table className="dt"><thead><tr><th>Charge</th><th>VAT</th><th className="num">Amount</th></tr></thead><tbody>{l.charges.map((c, i) => <tr key={i}><td>{c.label}</td><td>{c.vat ? '5%' : 'None'}</td><td className="num">{fmtAED(c.amount)}</td></tr>)}</tbody></table></Section>
+      <Section title="Added to the cost of each item"><table className="dt"><thead><tr><th>Item</th><th className="num">Qty received</th><th className="num">Purchase cost</th><th className="num">Landed cost per unit</th><th className="num">New unit cost</th></tr></thead>
+        <tbody>{l.alloc.map(a => { const m = idx.data.movements.find(x => x.id === a.movementId); return <tr key={a.movementId}><td>{a.sku} <span className="muted">{idx.items.get(a.sku)?.name}</span></td><td className="num">{fmtQty(a.qty)}</td><td className="num">{fmtAED(m?.unitCost ?? 0)}</td><td className="num">+{fmtAED(a.perUnit)}</td><td className="num"><b>{fmtAED((m?.unitCost ?? 0) + a.perUnit)}</b></td></tr> })}</tbody></table></Section>
+      <History docId={l.id} />
+    </Drawer>
+  )
+}
+
+export function LCVNew({ receiptNo }: { receiptNo?: string }) {
+  const { idx, act, user, openDrawer, busy } = useApp()
+  const open = receiptsForLanded(idx.data)
+  const [rno, setRno] = useState(receiptNo ?? open[0]?.r.no ?? '')
+  const sel = open.find(x => x.r.no === rno)
+  const [sup, setSup] = useState(idx.data.suppliers.find(s => s.id === 's5')?.id ?? idx.data.suppliers[0]?.id ?? '')
+  const [ref, setRef] = useState('')
+  const [method, setMethod] = useState<'value' | 'qty'>('value')
+  const [charges, setCharges] = useState([{ label: 'Freight', amount: 0, vat: true }, { label: 'Customs duty', amount: 0, vat: false }, { label: 'Clearing and handling', amount: 0, vat: true }])
+  const total = round2(charges.reduce((s, c) => s + (c.amount || 0), 0))
+  const save = () => { let id = ''; if (act(d => { id = createLandedCost(d, { poId: sel?.po.id ?? '', receiptNo: rno, supplierId: sup, supplierRef: ref, charges, method }, user.id).id }, 'Landed cost added. The goods now carry the freight and duty in their cost, and the charges are a supplier bill.')) openDrawer({ kind: 'lcv', id }, true) }
+  return (
+    <Drawer wide title="Add landed cost" subtitle="Freight, customs duty and clearing on a shipment become part of what the goods cost"
+      footer={<Actions><Btn perm={['procurement', 'post']} variant="primary" disabled={busy || !sel} onClick={save} data-testid="lcv-save">Add {fmtAED(total)} to the goods</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Goods receipt"><select value={rno} onChange={e => setRno(e.target.value)} data-testid="lcv-receipt">{open.map(x => <option key={x.r.no} value={x.r.no}>{x.r.no} · {x.po.no} · {idx.suppliers.get(x.po.supplierId)?.name} · {fmtDate(x.r.date)}</option>)}</select></Field>
+        <Field label="Charged by"><select value={sup} onChange={e => setSup(e.target.value)} data-testid="lcv-supplier">{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="Their invoice number"><input value={ref} onChange={e => setRef(e.target.value)} data-testid="lcv-ref" /></Field>
+        <Field label="Spread the charges by"><select value={method} onChange={e => setMethod(e.target.value as 'value' | 'qty')} data-testid="lcv-method"><option value="value">Value of each item</option><option value="qty">Quantity of each item</option></select></Field>
+      </div>
+      <Section title="Charges"><table className="dt line-table"><thead><tr><th>Charge</th><th>VAT 5%</th><th className="num">Amount (AED)</th></tr></thead><tbody>
+        {charges.map((c, i) => <tr key={i}><td><input value={c.label} onChange={e => setCharges(charges.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} /></td>
+          <td><input type="checkbox" checked={c.vat} onChange={e => setCharges(charges.map((x, j) => j === i ? { ...x, vat: e.target.checked } : x))} aria-label={`VAT on ${c.label}`} /></td>
+          <td className="num"><input type="number" className="amt" value={c.amount || ''} onChange={e => setCharges(charges.map((x, j) => j === i ? { ...x, amount: Number(e.target.value) } : x))} data-testid={`lcv-amt-${i}`} /></td></tr>)}
+      </tbody></table></Section>
+      {sel && <Section title={`Goods on ${sel.r.no}`}><table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit cost</th></tr></thead><tbody>{sel.r.lines.map(l => <tr key={l.sku}><td>{l.sku} <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(sel.po.lines.find(x => x.sku === l.sku)?.cost ?? 0)}</td></tr>)}</tbody></table></Section>}
+    </Drawer>
+  )
+}

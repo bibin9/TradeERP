@@ -1139,3 +1139,11 @@ html.dark .aging-strip div.late, [data-theme="dark"] .aging-strip div.late { bac
 select.bad { border-color: #e5a3a3; }
 @media (max-width: 900px) { .soa-layout { grid-template-columns: 1fr; } .aging-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 a.btn { text-decoration: none; }
+.form-sub { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.uom-pair { display: flex; align-items: center; gap: 6px; } .uom-pair input { width: 90px; }
+.uom-sel { height: 30px; margin-left: 4px; font-size: 12.5px; }
+.uom-eq { display: block; text-align: right; }
+.serial-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 14px; }
+.row-warn td { background: #fff8eb; }
+html.dark .row-warn td, [data-theme="dark"] .row-warn td { background: #33280f; }
+.serial-search input { min-width: 260px; }

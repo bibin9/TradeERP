@@ -306,27 +306,44 @@ export interface Index {
 export function buildIndex(data: Data): Index {
   const sorted = [...data.movements].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.seq - b.seq))
   const items = new Map(data.items.map(i => [i.sku, i]))
-  const state = new Map<string, { qty: number; avg: number }>()
+  const fifo = data.company.valuation === 'fifo'
+  const state = new Map<string, { qty: number; avg: number; layers: { qty: number; cost: number }[] }>()
   const movCost = new Map<string, number>()
   const avgTimeline = new Map<string, { date: string; avg: number }[]>()
   const bal = new Map<string, number>()
+  // landed cost: freight, duty and clearing spread over the receipt raise its unit cost
+  const landed = new Map<string, number>()
+  for (const lc of data.landedCosts ?? []) for (const a of lc.alloc) landed.set(a.movementId, (landed.get(a.movementId) ?? 0) + a.perUnit)
+  const take = (st: { layers: { qty: number; cost: number }[] }, qty: number, fallback: number) => {
+    // consume the oldest layers first; returns the average cost of what left
+    let left = qty, value = 0
+    while (left > 0 && st.layers.length) { const l = st.layers[0], q = Math.min(left, l.qty); value += q * l.cost; l.qty -= q; left -= q; if (l.qty <= 0) st.layers.shift() }
+    value += left * fallback
+    return qty > 0 ? value / qty : fallback
+  }
   for (const m of sorted) {
-    const st = state.get(m.sku) ?? { qty: 0, avg: items.get(m.sku)?.cost ?? 0 }
-    if (m.kind === 'OPENING' || m.kind === 'RECEIPT' || m.kind === 'RETURN_IN') {
-      const c = m.unitCost ?? st.avg
+    const st = state.get(m.sku) ?? { qty: 0, avg: items.get(m.sku)?.cost ?? 0, layers: [] }
+    if (m.kind === 'OPENING' || m.kind === 'RECEIPT' || m.kind === 'RETURN_IN' || m.kind === 'ADJUST_IN') {
+      const c = (m.unitCost ?? st.avg) + (landed.get(m.id) ?? 0)
       st.avg = st.qty <= 0 ? c : (st.qty * st.avg + m.qty * c) / (st.qty + m.qty)
       st.qty += m.qty
+      st.layers.push({ qty: m.qty, cost: c })
       movCost.set(m.id, c)
     } else if (m.kind === 'RETURN_OUT') {
       // goods sent back to the supplier leave at their purchase cost
       const c = m.unitCost ?? st.avg
       const left = st.qty + m.qty
+      if (fifo) take(st, -m.qty, c)
       st.avg = left > 0 ? (st.qty * st.avg + m.qty * c) / left : st.avg
       st.qty = left
       movCost.set(m.id, c)
+    } else if (m.kind === 'ISSUE' || m.kind === 'ADJUST_OUT') {
+      const c = fifo ? take(st, -m.qty, st.avg) : st.avg
+      movCost.set(m.id, c)
+      st.qty += m.qty
+      if (fifo) { const q = st.layers.reduce((s, l) => s + l.qty, 0); if (q > 0) st.avg = st.layers.reduce((s, l) => s + l.qty * l.cost, 0) / q }
     } else {
       movCost.set(m.id, st.avg)
-      if (m.kind === 'ISSUE') st.qty += m.qty
     }
     state.set(m.sku, st)
     const tl = avgTimeline.get(m.sku) ?? []

@@ -11,7 +11,8 @@ import type { DrawerSpec } from '../lib/store'
 import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
 import { ApprovalBox, History } from '../components/Approvals'
 import { audit, createPOWithApproval } from '../lib/approvals'
-import { addDays, cx, fmtAED, fmtDate, fmtQty, round2, today } from '../lib/util'
+import { addDays, cx, daysBetween, fmtAED, fmtDate, fmtQty, round2, today } from '../lib/util'
+import { tracking } from '../lib/stock'
 
 function useStock() {
   const { idx } = useApp()
@@ -77,7 +78,10 @@ export function ItemDrawer({ sku }: { sku: string }) {
     setPrefs(p => ({ ...p, branch: 'all', warehouse: 'all' }))
     navigate({ module: 'reports', page: 'ledger' })
   }
-  const kindLabel: Record<string, string> = { OPENING: 'Opening', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer out', TRANSFER_IN: 'Transfer in', RETURN_OUT: 'Purchase return' }
+  const kindLabel: Record<string, string> = { OPENING: 'Opening', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer out', TRANSFER_IN: 'Transfer in', RETURN_OUT: 'Purchase return', RETURN_IN: 'Sales return', ADJUST_IN: 'Stock entry in', ADJUST_OUT: 'Stock entry out' }
+  const tr = it.batchTracked || it.serialTracked ? tracking(idx) : null
+  const lots = tr?.lots.filter(l => l.sku === sku) ?? []
+  const units = tr?.units.filter(u => u.sku === sku && u.wh) ?? []
   const reserved = (wid: string) => idx.reserved.get(key(sku, wid)) ?? 0
   const totOn = rows.reduce((s, r) => s + r.onHand, 0), totRes = rows.reduce((s, r) => s + reserved(r.w.id), 0), totTransit = rows.reduce((s, r) => s + r.transit, 0)
   const maxOn = Math.max(1, ...rows.map(r => r.onHand))
@@ -92,7 +96,7 @@ export function ItemDrawer({ sku }: { sku: string }) {
         <div><span>List price</span><b>{fmtAED(it.price)}</b></div>
         <div><span>Margin at list</span><b className={margin < 0.15 ? 'neg' : ''}>{(margin * 100).toFixed(1)}%</b></div>
         <div><span>Reorder level</span><b>{it.reorderLevel} {it.uom}</b></div>
-        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span></div>
+        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span>{it.batchTracked && <span className="flag">Batch{it.shelfLifeDays ? `, ${it.shelfLifeDays}-day shelf life` : ''}</span>}{it.serialTracked && <span className="flag">Serial numbers</span>}{it.uoms?.map(u => <span key={u.uom} className="flag">{u.uom} = {u.factor} {it.uom}</span>)}</div>
       </div>}
       aside={<>
         <AsideBlock title="Stock position">
@@ -132,6 +136,9 @@ export function ItemDrawer({ sku }: { sku: string }) {
           })}</tbody>
         </table>
       </Section>
+      {lots.length > 0 && <Section title={`Batches in stock (${lots.length})`}><table className="dt compact-table" data-testid="item-lots"><thead><tr><th>Batch</th><th>Warehouse</th><th className="num">Qty</th><th>Expires</th></tr></thead>
+        <tbody>{lots.sort((a, b) => (a.expiry ?? '9999').localeCompare(b.expiry ?? '9999')).map(l => <tr key={l.batch + l.wh}><td>{l.batch}</td><td>{idx.whs.get(l.wh)?.name}</td><td className="num">{fmtQty(l.qty)}</td><td>{l.expiry ? <>{fmtDate(l.expiry)}{l.expiry < today() ? <span className="bad-text"> · expired</span> : daysBetween(today(), l.expiry) <= 60 ? <span className="bad-text"> · {daysBetween(today(), l.expiry)} days left</span> : null}</> : 'No expiry'}</td></tr>)}</tbody></table></Section>}
+      {units.length > 0 && <Section title={`Serial numbers in stock (${units.length})`}><p className="small serial-list" data-testid="item-serials">{units.slice(0, 24).map(u => <span key={u.serial} className="chip">{u.serial} <span className="muted">· {idx.whs.get(u.wh!)?.name}</span></span>)}{units.length > 24 ? <span className="muted"> and {units.length - 24} more</span> : null}</p></Section>}
       <Section title={tabLabel[tab]} actions={<div className="seg" role="tablist" aria-label="Item activity">{(['moves', 'sales', 'buys'] as const).map(k => <button key={k} role="tab" aria-selected={tab === k} className={cx('seg-btn', tab === k && 'on')} onClick={() => setTab(k)} data-testid={`item-tab-${k}`}>{tabLabel[k].replace('Recent ', '').replace(/^./, c => c.toUpperCase())}</button>)}</div>}>
         {tab === 'moves' && <table className="dt">
           <thead><tr><th>Date</th><th>Document</th><th>Movement</th><th>Warehouse</th><th className="num">Qty</th></tr></thead>

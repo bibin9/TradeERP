@@ -21,6 +21,9 @@ export function LineEditor({ lines, onChange, amountLabel, defaultAmount, info }
 }) {
   const { idx, toast } = useApp()
   const [code, setCode] = useState('')
+  // lines are always in the stock unit; a line can be entered in a bigger unit (BOX of 10) and is converted
+  const [unit, setUnit] = useState<Record<string, string>>({})
+  const factorOf = (sku: string) => idx.items.get(sku)?.uoms?.find(u => u.uom === unit[sku])?.factor ?? 1
   const add = (it: Item) => {
     const ex = lines.find(l => l.sku === it.sku)
     if (ex) onChange(lines.map(l => (l.sku === it.sku ? { ...l, qty: l.qty + 1 } : l)))
@@ -50,8 +53,11 @@ export function LineEditor({ lines, onChange, amountLabel, defaultAmount, info }
             return (
               <tr key={l.sku}>
                 <td><b>{l.sku}</b> <span className="muted">{it?.name}</span></td>
-                <td className="num"><span className="qty-in"><input type="number" min={1} step={1} value={l.qty || ''} aria-label={`Quantity for ${l.sku}`} data-testid={`qty-${l.sku}`}
-                  onChange={e => onChange(lines.map((x, j) => (j === i ? { ...x, qty: Math.max(0, Math.floor(Number(e.target.value))) } : x)))} /> <span className="muted">{it?.uom}</span></span></td>
+                <td className="num"><span className="qty-in"><input type="number" min={1} step={1} value={l.qty ? l.qty / factorOf(l.sku) : ''} aria-label={`Quantity for ${l.sku}`} data-testid={`qty-${l.sku}`}
+                  onChange={e => onChange(lines.map((x, j) => (j === i ? { ...x, qty: Math.max(0, Math.floor(Number(e.target.value))) * factorOf(l.sku) } : x)))} />
+                  {it?.uoms?.length ? <select className="uom-sel" value={unit[l.sku] ?? it.uom} aria-label={`Unit for ${l.sku}`} data-testid={`uom-${l.sku}`} onChange={e => { const f = it.uoms?.find(u => u.uom === e.target.value)?.factor ?? 1; setUnit({ ...unit, [l.sku]: e.target.value }); onChange(lines.map((x, j) => j === i ? { ...x, qty: Math.max(1, Math.round(x.qty / factorOf(l.sku))) * f } : x)) }}>
+                    <option value={it.uom}>{it.uom}</option>{it.uoms.map(u => <option key={u.uom} value={u.uom}>{u.uom} of {u.factor}</option>)}</select> : <span className="muted">{it?.uom}</span>}
+                  {factorOf(l.sku) > 1 && <small className="muted uom-eq" data-testid={`uom-eq-${l.sku}`}>= {l.qty} {it?.uom}</small>}</span></td>
                 {amountLabel && <td className="num"><input type="number" min={0} step={0.01} className="amt" value={l.amount ?? ''} aria-label={`${amountLabel} for ${l.sku}`}
                   onChange={e => onChange(lines.map((x, j) => (j === i ? { ...x, amount: Number(e.target.value) } : x)))} /></td>}
                 {info && <td className="small">{info(l.sku, l.qty)}</td>}

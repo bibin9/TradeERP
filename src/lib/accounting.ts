@@ -39,6 +39,7 @@ export const CHART: Account[] = [
   { code: '4000', name: 'Sales – Electrical Goods', type: 'Income', system: true },
   { code: '4100', name: 'Other Income', type: 'Income' },
   { code: '5000', name: 'Cost of Goods Sold', type: 'Expense', system: true },
+  { code: '5100', name: 'Stock Adjustments (count differences)', type: 'Expense', system: true },
   { code: '6100', name: 'Warehouse Rent', type: 'Expense' },
   { code: '6200', name: 'Freight & Logistics', type: 'Expense' },
   { code: '6300', name: 'Utilities (DEWA / SEWA / ADDC)', type: 'Expense' },
@@ -47,11 +48,12 @@ export const CHART: Account[] = [
   { code: '6500', name: 'Visa & Labour Fees', type: 'Expense' },
   { code: '6600', name: 'Bank Charges', type: 'Expense' },
   { code: '6700', name: 'Office & Admin', type: 'Expense' },
+  { code: '6750', name: 'Materials Consumed (site and showroom)', type: 'Expense' },
   { code: '6800', name: 'Entertainment', type: 'Expense' },
   { code: '6900', name: 'Corporate Tax (9%)', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste'
 export interface JournalLine { account: string; debit: number; credit: number }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean }
 
@@ -100,6 +102,13 @@ export function journalFor(idx: Index): JournalEntry[] {
     // reverse charge: we account for the supplier's VAT ourselves, due and recoverable in the same return
     if (b.rcm) { const v = rcmVat(b); lines.splice(1, 1, L(ACC.vatIn, v), L(ACC.vatOut, 0, v)) }
     out.push({ id: b.id, date: b.date, docNo: b.no, ref: b.supplierRef, memo: `Bill from ${idx.suppliers.get(b.supplierId)?.name}${b.memo ? ' · ' + b.memo : ''}${b.rcm ? ' · reverse charge' : ''}`, source: { kind: 'bill', id: b.id }, lines })
+  }
+  for (const e of d.stockEntries ?? []) {
+    // material issue: stock out at cost to the chosen account; receipt and count gains: into stock
+    const v = round2(idx.sorted.filter(m => m.docId === e.id).reduce((s, m) => s + m.qty * (idx.movCost.get(m.id) ?? 0), 0))
+    if (!v) continue
+    const memo = `${e.purpose} · ${idx.whs.get(e.wh)?.name} · ${e.reason}`
+    out.push({ id: e.id, date: e.date, docNo: e.no, ref: e.no, memo, source: { kind: 'ste', id: e.id }, lines: v > 0 ? [L(ACC.inventory, v), L(e.account, 0, v)] : [L(e.account, -v), L(ACC.inventory, 0, -v)] })
   }
   for (const c of d.pdcs ?? []) {
     const name = c.direction === 'in' ? idx.customers.get(c.partyId)?.name : idx.suppliers.get(c.partyId)?.name

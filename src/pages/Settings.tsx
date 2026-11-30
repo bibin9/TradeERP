@@ -155,10 +155,12 @@ export function CompanySettings() {
             <Field label="Phone"><input value={f.phone} onChange={s('phone')} /></Field>
             <Field label="Email"><input type="email" value={f.email} onChange={s('email')} /></Field>
             <Field label="Fiscal year starts (DD-MM)"><input value={f.fiscalYearStart} onChange={s('fiscalYearStart')} /></Field>
+            <Field label="Stock valuation" hint="Changes every cost from the first movement on; the books follow."><select value={data.company.valuation ?? 'average'} onChange={e => act(d => { d.company.valuation = e.target.value as 'average' | 'fifo' }, e.target.value === 'fifo' ? 'Stock is now valued first in, first out.' : 'Stock is now valued at moving average cost.')} data-testid="company-valuation">
+              <option value="average">Moving average</option><option value="fifo">First in, first out (FIFO)</option></select></Field>
             <Field label="Address" wide><input value={f.address} onChange={s('address')} /></Field>
             <Field label="Document footer" wide><input value={f.docFooter} onChange={s('docFooter')} /></Field>
           </div>
-          <p className="muted small">Currency is AED and VAT is shown at {Math.round(data.company.vatRate * 100)}% for illustration. Tax configuration is outside the prototype's scope.</p>
+          <p className="muted small">Currency is AED and VAT is shown at {Math.round(data.company.vatRate * 100)}% for illustration. VAT returns, corporate tax and post-dated cheques are under Finance.</p>
         </Section>
         <ThemePicker />
         <IndustryFeatures />

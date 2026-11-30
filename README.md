@@ -197,6 +197,17 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   balances and every open customer invoice and supplier bill (or paste them from a spreadsheet) on the go-live date;
   any difference goes to Opening Balance Equity. **Prints:** tax invoices and credit notes carry Arabic labels and a
   QR code with seller, TRN, date, total and VAT.
+- **Stock depth:** **stock entries** (Inventory › Stock Entries): material issue for goods used on a job or put on
+  display (cost goes to the account you choose) and material receipt for goods that arrive without an order.
+  **Stock count:** pick a warehouse, enter or scan what is on the shelves (blind count optional), and every difference
+  posts in one go to Stock Adjustments. **Batches & expiry:** batch-tracked items (cables, and a sealant with a
+  12-month shelf life) get a lot on every receipt; deliveries and transfers take the lot that expires first and skip
+  expired lots, and the screen warns about lots expiring within 60 days. **Serial numbers:** every distribution board
+  has its own serial; look one up to see where it is, which customer it went to and whether it is under warranty.
+  **Landed costs** (Procurement › Landed Costs): freight, customs duty and clearing on an import receipt are spread by
+  value or quantity into the cost of the goods, and booked as a bill from the forwarder. **Units:** order LED panels
+  by the BOX of 10 or sockets by the BOX of 20; lines convert to pieces. **Valuation:** moving average or FIFO, set in
+  Company Profile; the books follow.
 - **Set up on the sign-in screen:** before signing in, tick what the company does (Trading, Retail, Services,
   Manufacturing, Contracting) and pick an edition. **Starter** (1 to 5 users) has no approval steps and leaves out
   supplier quote comparison, the pipeline, payroll, attendance, gratuity and the audit log; **Business** has everything;
@@ -212,7 +223,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   HR) with a search. 66 of 74 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). The rest
   show the roadmap phase. Saved reports appear at the top.
-- **Demo checklist with scripts:** seven short scripts (Stock, Sell, Buy, Money, UAE tax, People, Reports & setup), 43 steps
+- **Demo checklist with scripts:** seven short scripts (Stock, Sell, Buy, Money, UAE tax, People, Reports & setup), 46 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

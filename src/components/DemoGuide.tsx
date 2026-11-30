@@ -16,7 +16,7 @@ const snap = (d: Data): Base => ({
   pos: d.pos.length, poReceipts: d.pos.reduce((s, p) => s + p.receipts.length, 0), bills: d.bills.length, returns: d.purchaseReturns.length,
   leavesDecided: d.leaves.filter(l => l.status !== 'Requested').length, payrolls: d.payrolls.length, payrollsPaid: d.payrolls.filter(p => p.status === 'Paid').length,
   reports: (d.customReports ?? []).length, journals: d.journals.length,
-  pdcs: (d.pdcs ?? []).length, pdcMoves: (d.pdcs ?? []).reduce((s, c) => s + c.history.length, 0), salesReturns: (d.salesReturns ?? []).length, openings: (d.openingBatches ?? []).length,
+  pdcs: (d.pdcs ?? []).length, pdcMoves: (d.pdcs ?? []).reduce((s, c) => s + c.history.length, 0), salesReturns: (d.salesReturns ?? []).length, openings: (d.openingBatches ?? []).length, counts: (d.stockEntries ?? []).filter(e => e.purpose === 'Stock Count').length, landed: (d.landedCosts ?? []).length,
 })
 const KEY = 'qanat.demo.base'
 interface Step { label: string; done: boolean; go?: Route }
@@ -44,6 +44,9 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'Start a transfer of 20 from Dubai Main to Sharjah', done: !!trf, go: R('reports', 'low-stock') },
       { label: 'Dispatch: Dubai 64, Sharjah 6, 20 in transit', done: !!trf && trf.status !== 'Draft', go: R('inventory', 'transfers') },
       { label: 'Receive 20: Sharjah 26, LED-12 leaves low stock', done: trf?.status === 'Received', go: R('inventory', 'transfers') },
+      { label: 'Count the shelves at a warehouse; differences post in one go', done: grew('counts'), go: R('inventory', 'count') },
+      { label: 'Batches & Expiry: the sealant lot that expires first sells first', done: seen('inventory', 'batches'), go: R('inventory', 'batches') },
+      { label: 'Add freight and duty to an import as landed cost', done: grew('landed') || seen('procurement', 'landed-costs'), go: R('procurement', 'landed-costs') },
       { label: 'Save “Sharjah Operations”, export, pin Reports', done: views.some(v => v.name.toLowerCase() === 'sharjah operations') && prefs.pinned.includes('reports'), go: R('reports', 'low-stock') },
     ] },
     { id: 'sell', title: 'Sell', minutes: 4, steps: [

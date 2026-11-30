@@ -9,6 +9,9 @@ export type Uom = 'PCS' | 'ROLL' | 'LEN' | 'BOX'
 export interface Item {
   sku: string; name: string; barcode: string; uom: Uom
   category: string; group: string; cost: number; price: number; reorderLevel: number
+  /** Lot tracking with shelf life (days, 0 = no expiry), unit serial numbers, and buying/selling units other than the stock unit. */
+  batchTracked?: boolean; shelfLifeDays?: number; serialTracked?: boolean; serialPrefix?: string
+  uoms?: { uom: string; factor: number }[]
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean }
@@ -23,8 +26,8 @@ export interface Party {
   vatTreatment?: 'standard' | 'zero' | 'overseas'; country?: string
 }
 
-export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN'
-export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN'
+export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
+export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN' | 'STE'
 export interface Movement {
   id: string; seq: number; date: string; sku: string; wh: string; qty: number
   kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
@@ -113,6 +116,18 @@ export interface PurchaseReturn {
 }
 
 export interface OpeningDoc { id: string; no: string; date: string }
+/** Stock entry: goods taken out for use (material issue), brought in without a purchase (material receipt), or a physical count. */
+export type StockPurpose = 'Material Issue' | 'Material Receipt' | 'Stock Count'
+export interface StockEntry {
+  id: string; no: string; date: string; purpose: StockPurpose; wh: string; account: string; reason: string; by: string
+  lines: { sku: string; qty: number; cost?: number; book?: number; counted?: number }[]
+}
+/** Landed cost: freight, duty and clearing added to the cost of the goods on one receipt. */
+export interface LandedCost {
+  id: string; no: string; date: string; poId: string; receiptNo: string; supplierId: string; billId: string; supplierRef: string
+  charges: { label: string; amount: number; vat: boolean }[]; method: 'value' | 'qty'
+  alloc: { movementId: string; sku: string; qty: number; perUnit: number }[]; by: string
+}
 
 export interface Data {
   version: number; seededOn: string; company: CompanyProfile
@@ -129,6 +144,7 @@ export interface Data {
   customReports?: BuilderSpec[]
   salesReturns?: SalesReturn[]; priceLists?: PriceList[]
   pdcs?: PDC[]; vatReturns?: VatReturn[]; ct?: CtSettings; openingBatches?: OpeningBatch[]
+  stockEntries?: StockEntry[]; landedCosts?: LandedCost[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
 export interface Cond { field: string; op: Op; value: string }
@@ -227,6 +243,8 @@ export interface CompanyProfile {
   approvals?: ApprovalRules
   /** Industries ticked (ERPNext-style domains) and the modules / screens (`module:page`) switched off for the whole company. */
   industries?: ('trading' | 'retail' | 'services' | 'manufacturing' | 'contracting')[]; hiddenModules?: ModuleId[]; hiddenPages?: string[]; edition?: 'starter' | 'business' | 'enterprise'
+  /** Stock valuation: moving average (default) or first in, first out. */
+  valuation?: 'average' | 'fifo'
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }

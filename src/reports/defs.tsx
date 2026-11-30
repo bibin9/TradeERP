@@ -16,7 +16,7 @@ export interface ReportDef {
 }
 
 const itemOk = (it: Item | undefined, f: Filters) => !!it && (f.category === 'all' || it.category === f.category) && (f.group === 'all' || it.group === f.group) && (f.sku === 'all' || it.sku === f.sku)
-const KIND_LABEL: Record<string, string> = { OPENING: 'Opening stock', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer dispatch', TRANSFER_IN: 'Transfer receipt', RETURN_OUT: 'Purchase return', RETURN_IN: 'Sales return' }
+const KIND_LABEL: Record<string, string> = { OPENING: 'Opening stock', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer dispatch', TRANSFER_IN: 'Transfer receipt', RETURN_OUT: 'Purchase return', RETURN_IN: 'Sales return', ADJUST_IN: 'Stock entry in', ADJUST_OUT: 'Stock entry out' }
 const sumBy = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0)
 function chartFrom(rows: Row[], k: string, v: (r: Row) => number, top = 10) {
   const m = new Map<string, number>()
@@ -24,14 +24,14 @@ function chartFrom(rows: Row[], k: string, v: (r: Row) => number, top = 10) {
   return [...m].map(([name, value]) => ({ name, value: round2(value) })).sort((a, b) => b.value - a.value).slice(0, top)
 }
 const docOpen = (docType: string, docId: string): DrawerSpec | null =>
-  docType === 'TRF' ? { kind: 'transfer', id: docId } : docType === 'SRN' ? { kind: 'srn', id: docId } : docType === 'PO' ? { kind: 'po', id: docId } : docType === 'SO' ? { kind: 'so', id: docId } : docType === 'OPEN' ? { kind: 'opening', id: docId } : null
+  docType === 'TRF' ? { kind: 'transfer', id: docId } : docType === 'SRN' ? { kind: 'srn', id: docId } : docType === 'PO' ? { kind: 'po', id: docId } : docType === 'SO' ? { kind: 'so', id: docId } : docType === 'OPEN' ? { kind: 'opening', id: docId } : docType === 'STE' ? { kind: 'ste', id: docId } : null
 const skuCol = (open: BuildCtx['open']): Col => ({ key: 'sku', label: 'SKU', locked: true, render: r => <button className="link" onClick={e => { e.stopPropagation(); open({ kind: 'item', sku: r.sku }) }}>{r.sku}</button> })
 
 /* ---------- Stock on Hand & Valuation ---------- */
 const valuation: ReportDef = {
   id: 'stock-valuation', title: 'Stock on Hand & Valuation', short: 'Stock Valuation',
   description: 'Quantity and value on hand at each location on the as-of date.',
-  method: 'Valuation: moving weighted average cost per SKU (company-wide), recalculated on each purchase receipt. Transfers move stock at the current average cost.',
+  method: 'Valuation: moving weighted average cost per SKU (company-wide), or first in, first out when set in Company Profile. Landed costs (freight, duty, clearing) are added to the receipt they belong to. Transfers move stock at the current cost.',
   filters: ['asOf', 'branch', 'warehouse', 'category', 'group', 'sku'],
   build: ({ idx, f, open }) => {
     const st = stockAsOf(idx, f.asOf)
@@ -78,8 +78,8 @@ const ledger: ReportDef = {
       if (!s) { s = { sku: m.sku, name: it!.name, wh: m.wh, warehouse: idx.whs.get(m.wh)!.name, uom: it!.uom, opening: 0, receipts: 0, issues: 0, tin: 0, tout: 0, closing: 0 }; sums.set(k, s) }
       s.closing = bal
       if (m.date < f.from) { s.opening = bal; continue }
-      if (m.kind === 'RECEIPT' || m.kind === 'OPENING' || m.kind === 'RETURN_OUT') s.receipts += m.qty
-      else if (m.kind === 'ISSUE') s.issues += -m.qty
+      if (m.kind === 'RECEIPT' || m.kind === 'OPENING' || m.kind === 'RETURN_OUT' || m.kind === 'RETURN_IN' || m.kind === 'ADJUST_IN') s.receipts += m.qty
+      else if (m.kind === 'ISSUE' || m.kind === 'ADJUST_OUT') s.issues += -m.qty
       else if (m.kind === 'TRANSFER_IN') s.tin += m.qty
       else s.tout += -m.qty
       const cost = idx.movCost.get(m.id) ?? 0

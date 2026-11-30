@@ -29,6 +29,15 @@ export function ItemForm({ sku }: { sku?: string }) {
         <Field label="List price (AED)"><input type="number" min={0} step={0.01} value={f.price} onChange={s('price')} /></Field>
         <Field label="Reorder level"><input type="number" min={0} step={1} value={f.reorderLevel} onChange={s('reorderLevel')} /></Field>
       </div>
+      <h3 className="form-sub">Tracking and units</h3>
+      <div className="form-grid">
+        <label className="check-row"><input type="checkbox" checked={!!f.batchTracked} onChange={e => setF(x => ({ ...x, batchTracked: e.target.checked }))} data-testid="item-batch" /> Track by batch (lot)</label>
+        <Field label="Shelf life (days)" hint="0 or blank: lots do not expire"><input type="number" min={0} value={f.shelfLifeDays ?? ''} disabled={!f.batchTracked} onChange={e => setF(x => ({ ...x, shelfLifeDays: Number(e.target.value) || 0 }))} data-testid="item-shelf" /></Field>
+        <label className="check-row"><input type="checkbox" checked={!!f.serialTracked} onChange={e => setF(x => ({ ...x, serialTracked: e.target.checked }))} data-testid="item-serial" /> Track each unit by serial number</label>
+        <Field label="Serial prefix"><input value={f.serialPrefix ?? ''} disabled={!f.serialTracked} placeholder={f.sku.replace(/[^A-Z0-9]/gi, '')} onChange={e => setF(x => ({ ...x, serialPrefix: e.target.value.toUpperCase() }))} /></Field>
+        <Field label="Also bought and sold in" hint="For example BOX of 10. Quantities are kept in the stock unit."><span className="uom-pair"><input value={f.uoms?.[0]?.uom ?? ''} placeholder="BOX" onChange={e => setF(x => ({ ...x, uoms: e.target.value ? [{ uom: e.target.value.toUpperCase(), factor: x.uoms?.[0]?.factor ?? 10 }] : [] }))} data-testid="item-alt-uom" />
+          <span className="muted">of</span><input type="number" min={2} value={f.uoms?.[0]?.factor ?? ''} disabled={!f.uoms?.[0]} onChange={e => setF(x => ({ ...x, uoms: x.uoms?.[0] ? [{ uom: x.uoms[0].uom, factor: Math.max(2, Math.floor(Number(e.target.value))) }] : [] }))} data-testid="item-alt-factor" /><span className="muted">{f.uom}</span></span></Field>
+      </div>
     </Drawer>
   )
 }

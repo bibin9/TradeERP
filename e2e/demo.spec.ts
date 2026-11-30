@@ -1151,3 +1151,59 @@ test('UAE finance: post-dated cheque, statement of account, VAT 201 with reverse
   await expect(frame.locator('.qr svg')).toHaveCount(1)
   await expect(frame.locator('h1')).toContainText('فاتورة ضريبية')
 })
+
+test('stock depth: count with differences, material issue, batches and expiry, serial lookup, landed cost, box units', async ({ page }, info) => {
+  // count at Sharjah: one item short
+  await page.goto('/#/inventory/count')
+  await page.getByTestId('count-wh').selectOption({ label: 'Sharjah Branch Warehouse' })
+  await page.getByTestId('count-fill').click()
+  const first = page.locator('input[data-testid^="count-"][type="number"]').first()
+  const v = Number(await first.inputValue())
+  await first.fill(String(Math.max(0, v - 2)))
+  await expect(page.getByTestId('count-summary')).toContainText('1 differences')
+  await shot(page, `105-stock-count-${info.project.name}`)
+  await page.getByTestId('count-post').click()
+  await expect(page.getByRole('dialog').first()).toContainText('Stock Count')
+  await page.keyboard.press('Escape')
+
+  // material issue to a site job
+  await page.goto('/#/inventory/entries')
+  await page.getByTestId('ste-new-issue').click()
+  await page.getByTestId('scan-input').fill('LED-18'); await page.getByTestId('scan-input').press('Enter')
+  await page.getByTestId('ste-reason').fill('Site job, Al Barsha villa')
+  await page.getByTestId('ste-save').click()
+  await expect(page.getByRole('dialog').first()).toContainText('Material Issue')
+  await expect(page.getByRole('dialog').first()).toContainText('Materials Consumed')
+  await page.keyboard.press('Escape')
+
+  // batches: the sealant lot that expires first
+  await page.goto('/#/inventory/batches')
+  await expect(page.getByTestId('lot-soon')).toContainText('1')
+  await expect(page.getByRole('cell', { name: 'Expiring soon' }).first()).toBeVisible()
+  await shot(page, `106-batches-${info.project.name}`)
+
+  // serial lookup: who bought this distribution board, is it under warranty
+  await page.goto('/#/inventory/serials')
+  await page.getByTestId('serial-q').fill('DB12-2608-00001')
+  await expect(page.getByTestId('serial-found')).toContainText('Sold to')
+  await shot(page, `107-serial-${info.project.name}`)
+
+  // landed cost on an import receipt
+  await page.goto('/#/procurement/landed-costs')
+  await page.getByTestId('lcv-new').click()
+  await page.getByTestId('lcv-ref').fill('GFC-9001')
+  await page.getByTestId('lcv-amt-0').fill('1200')
+  await page.getByTestId('lcv-amt-1').fill('800')
+  await page.getByTestId('lcv-save').click()
+  await expect(page.getByRole('dialog').first()).toContainText('Added to the cost of each item')
+  await shot(page, `108-landed-cost-${info.project.name}`)
+  await page.keyboard.press('Escape')
+
+  // order in boxes: 3 BOX of 10 = 30 PCS
+  await page.goto('/#/procurement/orders')
+  await page.getByRole('button', { name: /New purchase order|New PO/ }).first().click()
+  await page.getByTestId('scan-input').fill('LED-12'); await page.getByTestId('scan-input').press('Enter')
+  await page.getByTestId('uom-LED-12').selectOption('BOX')
+  await page.getByTestId('qty-LED-12').fill('3')
+  await expect(page.getByTestId('uom-eq-LED-12')).toHaveText('= 30 PCS')
+})
