@@ -8,15 +8,16 @@ import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { fmtAED, fmtDate } from '../lib/util'
 
-export function ItemForm({ sku }: { sku?: string }) {
-  const { idx, act, openDrawer } = useApp()
+export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
+  const { idx, act, openDrawer, closeDrawer, setPicked } = useApp()
   const existing = sku ? idx.items.get(sku) : undefined
   const [f, setF] = useState<Item>(existing ?? { sku: '', name: '', barcode: '', uom: 'PCS', category: 'Lighting', group: 'Indoor Lighting', cost: 0, price: 0, reorderLevel: 10 })
   const s = (k: keyof Item) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: ['cost', 'price', 'reorderLevel'].includes(k) ? Number(e.target.value) : e.target.value }))
   const cats = [...new Set(idx.data.items.map(i => i.category))], groups = [...new Set(idx.data.items.map(i => i.group))]
   const save = () => {
     const ok = existing ? act(d => updateItem(d, existing.sku, f), 'Item updated.') : act(d => addItem(d, f), `Item ${f.sku.toUpperCase()} created.`)
-    if (ok) openDrawer({ kind: 'item', sku: existing?.sku ?? f.sku.trim().toUpperCase() }, true)
+    if (ok && pick) { setPicked(pick, f.sku.trim().toUpperCase()); closeDrawer() }
+    else if (ok) openDrawer({ kind: 'item', sku: existing?.sku ?? f.sku.trim().toUpperCase() }, true)
   }
   return (
     <Drawer title={existing ? `Edit ${existing.sku}` : 'New item'} footer={<Actions><Btn perm={['inventory', 'create']} variant="primary" onClick={save}>{existing ? 'Save changes' : 'Create item'}</Btn></Actions>}>
@@ -45,8 +46,8 @@ export function ItemForm({ sku }: { sku?: string }) {
 }
 
 const STAGES: LeadStage[] = ['Lead', 'Qualified', 'Customer', 'Inactive']
-export function PartyForm({ type, id }: { type: 'customers' | 'suppliers'; id?: string }) {
-  const { idx, act, openDrawer } = useApp()
+export function PartyForm({ type, id, pick }: { type: 'customers' | 'suppliers'; id?: string; pick?: string }) {
+  const { idx, act, openDrawer, closeDrawer, setPicked } = useApp()
   const existing = id ? idx.data[type].find(p => p.id === id) : undefined
   const [f, setF] = useState<Omit<Party, 'id' | 'code'>>(existing ?? { name: '', contact: '', phone: '', email: '', city: 'Dubai', trn: '', creditDays: 30, stage: type === 'customers' ? 'Lead' : undefined })
   const s = (k: keyof Party) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: k === 'creditDays' || k === 'creditLimit' ? Number(e.target.value) : k === 'priceListId' ? (e.target.value || undefined) : e.target.value }))
@@ -54,7 +55,8 @@ export function PartyForm({ type, id }: { type: 'customers' | 'suppliers'; id?: 
   const save = () => {
     let newId = id ?? ''
     const ok = existing ? act(d => updateParty(d, type, existing.id, f), 'Saved.') : act(d => { newId = addParty(d, type, f).id }, `New ${label} created.`)
-    if (ok) openDrawer({ kind: 'party', type, id: newId }, true)
+    if (ok && pick) { setPicked(pick, newId); closeDrawer() }
+    else if (ok) openDrawer({ kind: 'party', type, id: newId }, true)
   }
   return (
     <Drawer title={existing ? `Edit ${existing.name}` : `New ${label}`} footer={<Actions><Btn variant="primary" onClick={save}>{existing ? 'Save changes' : `Create ${label}`}</Btn></Actions>}>
@@ -103,11 +105,11 @@ export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: s
   )
 }
 
-export function WarehouseForm() {
-  const { idx, act, closeDrawer, prefs } = useApp()
+export function WarehouseForm({ pick }: { pick?: string }) {
+  const { idx, act, closeDrawer, prefs, setPicked } = useApp()
   const [f, setF] = useState({ code: '', name: '', branchId: prefs.branch !== 'all' ? prefs.branch : idx.data.branches[0].id })
   return (
-    <Drawer title="New warehouse" footer={<Actions><Btn variant="primary" onClick={() => { if (act(d => addWarehouse(d, f), `Warehouse ${f.name} created.`)) closeDrawer() }}>Create warehouse</Btn></Actions>}>
+    <Drawer title="New warehouse" footer={<Actions><Btn variant="primary" onClick={() => { let id = ''; if (act(d => { id = addWarehouse(d, f).id }, `Warehouse ${f.name} created.`)) { if (pick) setPicked(pick, id); closeDrawer() } }}>Create warehouse</Btn></Actions>}>
       <div className="form-grid">
         <Field label="Branch"><select value={f.branchId} onChange={e => setF({ ...f, branchId: e.target.value })}>{idx.data.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
         <Field label="Warehouse code"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="e.g. SHJ-IND" /></Field>
@@ -129,11 +131,11 @@ export function BranchForm() {
     </Drawer>
   )
 }
-export function AccountForm() {
-  const { act, closeDrawer } = useApp()
-  const [f, setF] = useState<{ code: string; name: string; type: AccountType }>({ code: '', name: '', type: 'Expense' })
+export function AccountForm({ pick, type }: { pick?: string; type?: AccountType }) {
+  const { act, closeDrawer, setPicked } = useApp()
+  const [f, setF] = useState<{ code: string; name: string; type: AccountType }>({ code: '', name: '', type: type ?? 'Expense' })
   return (
-    <Drawer title="New ledger account" footer={<Actions><Btn variant="primary" onClick={() => { if (act(d => addAccount(d, f), 'Account created.')) closeDrawer() }}>Create account</Btn></Actions>}>
+    <Drawer title="New ledger account" footer={<Actions><Btn variant="primary" onClick={() => { if (act(d => addAccount(d, f), 'Account created.')) { if (pick) setPicked(pick, f.code.trim()); closeDrawer() } }}>Create account</Btn></Actions>}>
       <div className="form-grid">
         <Field label="Ledger code"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="e.g. 6300" /></Field>
         <Field label="Account name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>

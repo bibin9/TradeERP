@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MasterSelect } from '../components/MasterSelect'
 import { Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { Drawer, Section, StatusBadge, Field, DocStepper, AsideBlock, AsideRow } from '../components/ui'
@@ -43,7 +44,7 @@ export function BOMNew() {
     <Drawer wide title="New bill of materials" subtitle="What goes into an item you make, and the work it takes."
       footer={<Actions><Btn perm={['manufacturing', 'create']} variant="primary" disabled={busy} onClick={save} data-testid="bom-save">Save BOM</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Item made"><select value={sku} onChange={e => setSku(e.target.value)} data-testid="bom-sku">{items.map(i => <option key={i.sku} value={i.sku}>{i.sku} · {i.name}</option>)}</select></Field>
+        <Field label="Item made"><MasterSelect kind="item" value={sku} onChange={v => setSku(v)} testid="bom-sku">{items.map(i => <option key={i.sku} value={i.sku}>{i.sku} · {i.name}</option>)}</MasterSelect></Field>
         <Field label="Quantity this makes"><input type="number" min={1} value={qty} onChange={e => setQty(e.target.value)} /></Field>
       </div>
       <Section title="Components">
@@ -121,7 +122,7 @@ export function WONew({ bomId }: { bomId?: string }) {
       <div className="form-grid">
         <Field label="Bill of materials"><select value={f.bomId} onChange={e => setF({ ...f, bomId: e.target.value })} data-testid="wo-bom">{boms.map(b => <option key={b.id} value={b.id}>{b.no} · {b.sku} · {idx.items.get(b.sku)?.name}</option>)}</select></Field>
         <Field label="Quantity to make"><input type="number" min={1} value={f.qty} onChange={e => setF({ ...f, qty: e.target.value })} data-testid="wo-new-qty" /></Field>
-        <Field label="Materials from and goods to"><select value={f.wh} onChange={e => setF({ ...f, wh: e.target.value })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
+        <Field label="Materials from and goods to"><MasterSelect kind="warehouse" value={f.wh} onChange={v => setF({ ...f, wh: v })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</MasterSelect></Field>
         <Field label="Planned date"><input type="date" value={f.planned} onChange={e => setF({ ...f, planned: e.target.value })} /></Field>
       </div>
     </Drawer>

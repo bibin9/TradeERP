@@ -1,6 +1,6 @@
 export type ModuleId =
   | 'reports' | 'inventory' | 'procurement' | 'sales'
-  | 'finance' | 'crm' | 'hr' | 'projects' | 'manufacturing' | 'branches' | 'settings'
+  | 'finance' | 'crm' | 'hr' | 'projects' | 'manufacturing' | 'masters' | 'branches' | 'settings'
 
 export interface Branch { id: string; code: string; name: string; city: string }
 export interface Warehouse { id: string; code: string; name: string; branchId: string
@@ -366,5 +366,5 @@ export interface AuditEntry { id: string; at: string; userId: string; roleId: st
 
 export const ACTIONS = ['view', 'create', 'post', 'export'] as const
 export type PermAction = typeof ACTIONS[number]
-export interface Role { id: string; name: string; description: string; locked?: boolean; perms: Record<ModuleId, PermAction[]> }
+export interface Role { id: string; name: string; description: string; locked?: boolean; perms: Partial<Record<ModuleId, PermAction[]>> }
 export interface AppUser { id: string; name: string; email: string; roleId: string; branches: 'all' | string[]; active: boolean }

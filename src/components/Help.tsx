@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChevronRight, CircleHelp, Printer, Search, X } from 'lucide-react'
 import { useApp, moduleById, MODULES } from '../lib/store'
+import { screenGroups } from '../lib/masters'
 import type { ModuleId } from '../lib/types'
 import { editionOf, industriesOf, type EditionId } from '../lib/industry'
 import { GETTING_STARTED, GLOSSARY, type Para } from '../lib/help/basics'
@@ -94,7 +95,7 @@ export function HelpPage() {
   const guides = GETTING_STARTED.filter(g => hit(g.title + ' ' + g.intro + ' ' + paraText(g.body)))
   const flows = scope.flows.filter(w => hit(flowText(w)))
   const areas = [...new Set(flows.map(w => w.area))]
-  const mods = MODULES.map(m => ({ m, keys: m.pages.map(p => `${m.id}:${p.id}`).filter(k => SCREEN_HELP[k] && scope.screenOn(k) && hit(screenText(k, SCREEN_HELP[k]))) })).filter(x => x.keys.length)
+  const mods = screenGroups(MODULES).map(g => ({ m: { id: g.id, label: g.label }, keys: g.keys.filter(k => SCREEN_HELP[k] && scope.screenOn(k) && hit(screenText(k, SCREEN_HELP[k]))) })).filter(x => x.keys.length)
   const terms = GLOSSARY.filter(g => hit(g.term + ' ' + g.meaning))
   useEffect(() => {
     let f = ''; try { f = sessionStorage.getItem(FOCUS) ?? ''; sessionStorage.removeItem(FOCUS) } catch { /* ignore */ }

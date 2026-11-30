@@ -7,6 +7,7 @@ import { buildIndex, PostingError, type Index } from './engine'
 import { DATA_VERSION, seedData } from './seed'
 import { applyCountry } from './country'
 import { addDays, today, uid } from './util'
+import { MASTERS } from './masters'
 import { can as canFn, allowedBranches, currentUser as curUser, roleOf } from './access'
 import type { AppUser, PermAction, Role } from './types'
 
@@ -35,6 +36,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'shifts', label: 'Shift Roster' }, { id: 'recruitment', label: 'Recruitment' }, { id: 'appraisals', label: 'Appraisals' }, { id: 'gratuity', label: 'End of Service' }] },
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }, { id: 'subcontracting', label: 'Subcontracting' }] },
   { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'estimates', label: 'Estimates & BOQ' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
+  { id: 'masters', label: 'Masters', optional: false, pages: [{ id: 'home', label: 'All Masters' }, ...MASTERS.map(m => ({ id: m.id, label: m.label }))] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
   { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
@@ -60,6 +62,7 @@ export function defaultPrefs(): Prefs {
       { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales', 'projects', 'manufacturing'] },
       { id: 'money', label: 'Finance & Relationships', modules: ['finance', 'crm'] },
       { id: 'people', label: 'People', modules: ['hr'] },
+      { id: 'masters', label: 'Masters', modules: ['masters'] },
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
     hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'enquiry', 'so', 'item'],
@@ -72,20 +75,21 @@ export function defaultFilters(): Omit<Filters, 'branch' | 'warehouse'> {
 }
 
 export interface Route { module: ModuleId; page?: string }
-export type DrawerSpec =
-  | { kind: 'item'; sku: string } | { kind: 'item-new' } | { kind: 'item-edit'; sku: string }
+/** keep: the drawer underneath stays mounted (hidden) while this one is open, so a half-filled document keeps its entries. */
+export type DrawerSpec = { keep?: boolean } & (
+  | { kind: 'item'; sku: string } | { kind: 'item-new'; pick?: string } | { kind: 'item-edit'; sku: string }
   | { kind: 'transfer'; id: string } | { kind: 'transfer-new'; preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }
   | { kind: 'po'; id: string } | { kind: 'po-new'; preset?: { sku?: string; wh?: string; qty?: number } }
   | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string } }
   | { kind: 'invoice'; id: string } | { kind: 'srn'; id: string } | { kind: 'srn-new'; invoiceId: string } | { kind: 'refund'; invoiceId: string } | { kind: 'mr'; id: string } | { kind: 'mr-new' } | { kind: 'rfq'; id: string } | { kind: 'rfq-new' } | { kind: 'prn'; id: string } | { kind: 'prn-new'; poId: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote-new' } | { kind: 'quote'; id: string }
-  | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
-  | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
+  | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers'; pick?: string } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
+  | { kind: 'warehouse-new'; pick?: string } | { kind: 'branch-new' } | { kind: 'account-new'; pick?: string; type?: import('./types').AccountType } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
   | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
   | { kind: 'wo'; id: string } | { kind: 'wo-new'; bomId?: string } | { kind: 'bom'; id: string } | { kind: 'bom-new' }
   | { kind: 'project'; id: string } | { kind: 'project-new' } | { kind: 'time-new'; projectId?: string } | { kind: 'service'; id: string } | { kind: 'service-new' }
   | { kind: 'asset'; id: string } | { kind: 'asset-new' } | { kind: 'claim'; id: string } | { kind: 'claim-new' }
-  | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
+  | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string })
 
 export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; columns: string[] | null; sort: SavedView['sort']; groupBy: string; viewId: string | null }
 export interface Toast { id: string; kind: 'ok' | 'err' | 'info'; text: string }
@@ -101,6 +105,8 @@ function save(store: Storage, k: string, v: unknown) { try { store.setItem(k, JS
 interface Ctx {
   data: Data; idx: Index; prefs: Prefs; views: SavedView[]
   route: Route; navigate: (r: Route) => void
+  /** A record made from "+ New …" in a document's list, by the token that list asked with: the list then selects it. */
+  picked: Record<string, string>; setPicked: (token: string, id: string) => void
   drawers: DrawerSpec[]; openDrawer: (d: DrawerSpec, replace?: boolean) => void; closeDrawer: () => void; closeAllDrawers: () => void
   act: (fn: (d: Data) => unknown, ok?: string | (() => string)) => boolean
   setPrefs: (fn: (p: Prefs) => Prefs) => void
@@ -139,6 +145,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!p.sections.some(x => x.modules.includes('manufacturing'))) { const ops = p.sections.find(x => x.modules.includes('inventory')) ?? p.sections[0]; ops.modules = [...ops.modules, 'manufacturing'] }
     if (!p.sections.some(x => x.modules.includes('projects'))) { const ppl = p.sections.find(x => x.modules.includes('hr')) ?? p.sections[p.sections.length - 1]; ppl.modules = [...ppl.modules, 'projects'] }
     if (!p.sections.some(x => x.modules.includes('hr'))) { const at = Math.max(0, p.sections.findIndex(x => x.id === 'setup')); p.sections = [...p.sections.slice(0, at), { id: 'people', label: 'People', modules: ['hr'] }, ...p.sections.slice(at)] }
+    // Masters arrived later: one menu for all master data, just before Setup
+    if (!p.sections.some(x => x.modules.includes('masters'))) { const at = p.sections.findIndex(x => x.id === 'setup'); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'masters', label: 'Masters', modules: ['masters'] }, ...p.sections.slice(i)] }
     p.v = 3
     // A new browser session starts on the user's default branch; reloads keep the active one.
     try {
@@ -150,6 +158,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [reportState, setRS] = useState<Record<string, ReportState>>(() => load(LS.reports, () => ({}), () => true, sessionStorage))
   const [route, setRoute] = useState<Route>(() => parseHash(prefs.landing))
   const [drawers, setDrawers] = useState<DrawerSpec[]>([])
+  const [picked, setPickedState] = useState<Record<string, string>>({})
+  const setPicked = useCallback((token: string, id: string) => setPickedState(p => ({ ...p, [token]: id })), [])
   const [toasts, setToasts] = useState<Toast[]>([])
   const [busy, setBusy] = useState(false)
   const [signedIn, setSignedIn] = useState(() => { try { return !!sessionStorage.getItem('qanat.auth') } catch { return true } })
@@ -228,12 +238,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useMemo(() => applyTheme(resolveTheme(data.company.theme, data.company.brandColor), !!prefs.dark), [data.company.theme, data.company.brandColor, prefs.dark])
   const user = curUser(data, prefs.currentUser)
   const role = roleOf(data, user)
-  const can = useCallback((m: ModuleId, a: PermAction) => canFn(data, prefs.currentUser, m, a), [data, prefs.currentUser])
+  const can = useCallback((m: ModuleId, a: PermAction) => (m === 'masters' ? MASTERS.some(x => canFn(data, prefs.currentUser, x.module, a)) : canFn(data, prefs.currentUser, m, a)), [data, prefs.currentUser])
   const branchesAllowed = allowedBranches(data, prefs.currentUser)
   const co = data.company
-  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && !companyHidesModule(co, m) && can(m, 'view'), [prefs.hidden, can, co])
-  const available = useCallback((m: ModuleId) => !companyHidesModule(co, m) && can(m, 'view'), [can, co])
-  const allPagesOf = useCallback((m: ModuleId) => moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view'))), [can, co])
+  // Masters: a master screen shows when its own module and screen are open to this user and company
+  const masterList = useCallback(() => MASTERS.filter(x => !companyHidesModule(co, x.module) && can(x.module, 'view') && !companyHidesPage(co, x.module, x.page)), [can, co])
+  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && (m === 'masters' ? masterList().some(x => !prefs.hidden.includes(x.module)) : !companyHidesModule(co, m) && can(m, 'view')), [prefs.hidden, can, co, masterList])
+  const available = useCallback((m: ModuleId) => (m === 'masters' ? masterList().length > 0 : !companyHidesModule(co, m) && can(m, 'view')), [can, co, masterList])
+  const allPagesOf = useCallback((m: ModuleId) => (m === 'masters' ? [moduleById(m).pages[0], ...masterList().map(x => ({ id: x.id, label: x.label }))]
+    : moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view')))), [can, co, masterList])
   const pagesOf = useCallback((m: ModuleId) => allPagesOf(m).filter(p => !(prefs.hiddenPages ?? []).includes(`${m}:${p.id}`)), [allPagesOf, prefs.hiddenPages])
   const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') && pagesOf('reports').some(p => p.id === 'insights') ? 'insights' : 'overview') : (pagesOf(m)[0] ?? moduleById(m).pages[0]).id), [role.id, can, pagesOf])
   // keep the active branch inside the signed-in user's scope
@@ -253,7 +266,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     data, idx, prefs, views, route, navigate, drawers,
     openDrawer, closeDrawer, closeAllDrawers,
-    act, setPrefs, setViews, reportState, setReportState, toasts, toast, resetDemo, demoProgress, markDemo, busy, can, user, role, branchesAllowed, shown, pagesOf, defaultPage, available, allPagesOf,
+    picked, setPicked, act, setPrefs, setViews, reportState, setReportState, toasts, toast, resetDemo, demoProgress, markDemo, busy, can, user, role, branchesAllowed, shown, pagesOf, defaultPage, available, allPagesOf,
     signedIn, signIn, signOut, tour, setTour,
   }
   return <C.Provider value={value}>{children}</C.Provider>

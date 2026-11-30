@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
 import { BarChart3, X, ChevronLeft, ChevronRight, CheckCircle2, AlertTriangle, Info, MapPin } from 'lucide-react'
 import { useApp, useScope } from '../lib/store'
 import { cx } from '../lib/util'
@@ -55,14 +55,18 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: string
 }
 
 export interface DocNav { pos: number; total: number; label: string; prev?: () => void; next?: () => void }
+/** False for a drawer kept open underneath another one (for example a document under a "+ New customer" form): it keeps what was typed. */
+export const DrawerTop = createContext(true)
 export function Drawer({ title, subtitle, children, footer, wide, nav, aside, head }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; nav?: DocNav; aside?: ReactNode; head?: ReactNode }) {
   const { drawers, closeDrawer, closeAllDrawers } = useApp()
+  const top = useContext(DrawerTop)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { ref.current?.focus() }, [title])
+  useEffect(() => { if (top) ref.current?.focus() }, [title, top])
   useEffect(() => {
+    if (!top) return
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-wrap')) closeDrawer() }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
-  }, [closeDrawer])
+  }, [closeDrawer, top])
   return (
     <div className="drawer-wrap" role="presentation">
       <div className="drawer-backdrop" onClick={closeAllDrawers} />

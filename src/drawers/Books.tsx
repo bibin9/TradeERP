@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MasterSelect } from '../components/MasterSelect'
 import { Plus, Trash2 } from 'lucide-react'
 import { costCentres, HO } from '../lib/control'
 import { ForeignPanel } from './Fx'
@@ -73,8 +74,8 @@ export function BillNew({ poId }: { poId?: string }) {
           <div className="field-wide muted small">Matches {open.length} unbilled goods receipt{open.length === 1 ? '' : 's'}: net {fmtAED(poNet)}, VAT {fmtAED(round2(poNet * VAT_RATE))}, total <b>{fmtAED(round2(poNet * (1 + VAT_RATE)))}</b>{returnedOff > 0 && <> less returns of {fmtAED(returnedOff)} net</>}.</div>
           <Field label="Total on supplier's invoice" hint="Three-way match: a difference holds the bill for Finance"><input type="number" min={0} step="0.01" value={supTotal} onChange={e => setSupTotal(e.target.value)} placeholder={String(round2((poNet - returnedOff) * (1 + VAT_RATE)))} data-testid="bill-supplier-total" /></Field>
         </> : <>
-          <Field label="Supplier"><select value={sup} onChange={e => setSup(e.target.value)}>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-          <Field label="Expense account"><select value={account} onChange={e => setAccount(e.target.value)}>{idx.data.accounts.filter(a => a.type === 'Expense' && !a.system || ['1500', '1510'].includes(a.code)).map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></Field>
+          <Field label="Supplier"><MasterSelect kind="supplier" value={sup} onChange={v => setSup(v)}>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</MasterSelect></Field>
+          <Field label="Expense account"><MasterSelect kind="account" accountType="Expense" value={account} onChange={v => setAccount(v)}>{idx.data.accounts.filter(a => a.type === 'Expense' && !a.system || ['1500', '1510'].includes(a.code)).map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</MasterSelect></Field>
           <Field label="Amount before VAT"><input type="number" min={0} step="0.01" value={net} onChange={e => setNet(e.target.value)} /></Field>
           <Field label="Description"><input value={memo} onChange={e => setMemo(e.target.value)} placeholder="e.g. DEWA October" /></Field>
         </>}

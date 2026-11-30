@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MasterSelect } from '../components/MasterSelect'
 import { CustomFieldsSection, WorkflowBar } from '../components/Customize'
 import { ForeignPanel } from './Fx'
 import { fmtFx } from '../lib/currency'
@@ -52,10 +53,10 @@ const WhSelect = ({ value, onChange, label, exclude, testid }: { value: string; 
   const { idx } = useApp()
   return (
     <Field label={label}>
-      <select value={value} onChange={e => onChange(e.target.value)} data-testid={testid}>
+      <MasterSelect kind="warehouse" value={value} onChange={onChange} testid={testid}>
         <option value="">Choose warehouse…</option>
         {idx.data.branches.map(b => <optgroup key={b.id} label={b.name}>{idx.data.warehouses.filter(w => w.branchId === b.id && w.id !== exclude).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</optgroup>)}
-      </select>
+      </MasterSelect>
     </Field>
   )
 }
@@ -301,7 +302,7 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
   return (
     <Drawer wide title="New purchase order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['procurement', 'create']} variant="primary" onClick={save}>Issue purchase order</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Supplier"><select value={supplierId} onChange={e => setSup(e.target.value)}><option value="">Choose supplier…</option>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="Supplier"><MasterSelect kind="supplier" value={supplierId} onChange={v => setSup(v)}><option value="">Choose supplier…</option>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</MasterSelect></Field>
         <WhSelect label="Deliver to" value={wh} onChange={setWh} />
         <Field label="Expected delivery"><input type="date" value={expected} min={today()} onChange={e => setExp(e.target.value)} /></Field>
       </div>
@@ -393,7 +394,7 @@ export function SONew() {
   return (
     <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="so-save">Confirm sales order</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Customer"><select value={customerId} onChange={e => setCust(e.target.value)} data-testid="so-customer"><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</select></Field>
+        <Field label="Customer"><MasterSelect kind="customer" value={customerId} onChange={v => setCust(v)} testid="so-customer"><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</MasterSelect></Field>
         <WhSelect label="Ship from" value={wh} onChange={setWh} testid="so-wh" />
       </div>
       <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, customerId, i.sku)} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />

@@ -1,0 +1,29 @@
+import type { Data, ModuleId } from './types'
+
+/** Master data: the lists every transaction picks from. Each one still lives in its own module (same address, same
+ *  permissions, same industry and edition switches) but the menu shows them together under Masters. */
+export interface MasterDef { id: string; label: string; module: ModuleId; page: string; blurb: string; count: (d: Data) => number }
+export const MASTERS: MasterDef[] = [
+  { id: 'items', label: 'Items', module: 'inventory', page: 'items', blurb: 'Products and services you buy, stock and sell, with their units, cost and price.', count: d => d.items.length },
+  { id: 'variants', label: 'Item Variants', module: 'inventory', page: 'variants', blurb: 'One product in many sizes or colours, each a stock item of its own.', count: d => d.items.filter(i => i.variantOf).length },
+  { id: 'price-lists', label: 'Price Lists', module: 'sales', page: 'price-lists', blurb: 'Selling prices for trade, wholesale or project customers.', count: d => (d.priceLists ?? []).length },
+  { id: 'customers', label: 'Customers', module: 'crm', page: 'customers', blurb: 'Who you sell to: contact details, TRN, credit days and limit.', count: d => d.customers.filter(c => !c.internal).length },
+  { id: 'suppliers', label: 'Suppliers', module: 'crm', page: 'suppliers', blurb: 'Who you buy from, including subcontractors and overseas suppliers.', count: d => d.suppliers.filter(s => !s.internal).length },
+  { id: 'contacts', label: 'Contacts', module: 'crm', page: 'contacts', blurb: 'The people at your customers and suppliers.', count: d => (d.contacts ?? []).length },
+  { id: 'employees', label: 'Employees', module: 'hr', page: 'employees', blurb: 'Your staff: pay, visa, bank and joining details.', count: d => d.employees.filter(e => e.status !== 'Left').length },
+  { id: 'accounts', label: 'Chart of Accounts', module: 'finance', page: 'accounts', blurb: 'The ledger accounts every posting goes to.', count: d => d.accounts.length },
+  { id: 'payment-terms', label: 'Payment Terms', module: 'finance', page: 'payment-terms', blurb: 'Instalment templates for invoices and bills.', count: d => (d.paymentTerms ?? []).length },
+  { id: 'currencies', label: 'Currencies & Rates', module: 'finance', page: 'currencies', blurb: 'Foreign currencies and their exchange rates.', count: d => new Set((d.fxRates ?? []).map(r => r.currency)).size },
+  { id: 'boms', label: 'Bills of Materials', module: 'manufacturing', page: 'boms', blurb: 'What goes into each item you make.', count: d => (d.boms ?? []).length },
+  { id: 'locations', label: 'Branches & Warehouses', module: 'branches', page: 'locations', blurb: 'Where you trade from and hold stock.', count: d => d.warehouses.length },
+]
+export const masterById = (id: string) => MASTERS.find(m => m.id === id)
+export const masterOf = (m: ModuleId, p: string | undefined) => (p ? MASTERS.find(x => x.module === m && x.page === p) : undefined)
+export const isMasterPage = (m: ModuleId, p: string) => m !== 'masters' && !!masterOf(m, p)
+
+/** Screens grouped the way the menu shows them: masters under Masters, everything else in its own module. */
+export function screenGroups(mods: { id: ModuleId; label: string; pages: { id: string; label: string }[] }[]) {
+  return mods.map(m => ({ id: m.id, label: m.label, keys: m.id === 'masters'
+    ? m.pages.map(p => (p.id === 'home' ? 'masters:home' : (x => (x ? `${x.module}:${x.page}` : ''))(masterById(p.id)))).filter(Boolean)
+    : m.pages.filter(p => !isMasterPage(m.id, p.id)).map(p => `${m.id}:${p.id}`) }))
+}

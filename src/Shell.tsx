@@ -1,11 +1,13 @@
 import { AiBadge, AI_PAGES } from './components/AiBadge'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen } from 'lucide-react'
+import { Database, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage, isAdvanced } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
 import type { ModuleId } from './lib/types'
 import { cx } from './lib/util'
+import { masterById, masterOf, isMasterPage } from './lib/masters'
+import type { Route } from './lib/store'
 import { findItem } from './drawers/common'
 import { t } from './lib/i18n'
 import { LogoMark } from './components/Art'
@@ -15,7 +17,17 @@ export { DemoGuide }
 
 export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
   reports: <BarChart3 size={19} />, inventory: <Boxes size={19} />, procurement: <ShoppingCart size={19} />, sales: <BadgeDollarSign size={19} />,
-  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, manufacturing: <Factory size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
+  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, manufacturing: <Factory size={19} />, masters: <Database size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
+}
+/** Menus list master screens once, under Masters; each one still opens at its own module's address. */
+const menuPages = <P extends { id: string }>(id: ModuleId, list: P[]) => (id === 'masters' ? list : list.filter(p => !isMasterPage(id, p.id)))
+const pageRoute = (id: ModuleId, pid: string): Route => { const x = id === 'masters' && pid !== 'home' ? masterById(pid) : undefined; return x ? { module: x.module, page: x.page } : { module: id, page: pid } }
+/** The menu entry under module `id` that the current screen belongs to, or null. */
+function curIn(route: Route, defaultPage: (m: ModuleId) => string, id: ModuleId): string | null {
+  const rp = route.page ?? defaultPage(route.module)
+  const x = masterOf(route.module, rp)
+  if (id === 'masters') return route.module === 'masters' ? 'home' : x?.id ?? null
+  return route.module === id && !x ? rp : null
 }
 export function Logo({ small }: { small?: boolean }) {
   const { data } = useApp()
@@ -49,7 +61,7 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
       <div className="sb-scroll">
         {editing && <div className="menu-edit-note">Tap the eye to hide what you don't use. Only your menu changes.</div>}
         {prefs.sections.map(sec => {
-          const mods = editing ? me.mods(sec.modules) : sec.modules.filter(m => app.shown(m))
+          const mods = (editing ? me.mods(sec.modules) : sec.modules.filter(m => app.shown(m))).filter(m => menuPages(m, editing ? me.pages(m) : app.pagesOf(m)).length > 0)
           if (!mods.length) return null
           const secClosed = !collapsed && !editing && (prefs.sbClosed ?? []).includes(sec.id)
           return (
@@ -58,8 +70,9 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
                 <span>{t(sec.label)}</span><ChevronDown size={14} className="sb-sec-chev" aria-hidden /></button>}
               {(!secClosed || collapsed) && mods.map(id => {
                 const m = moduleById(id)
-                const active = route.module === id
-                const kids = editing ? me.pages(id) : app.pagesOf(id)
+                const here = curIn(route, app.defaultPage, id)
+                const active = here !== null
+                const kids = menuPages(id, editing ? me.pages(id) : app.pagesOf(id))
                 const hasKids = kids.length > 1 || (id === 'reports' && views.length > 0)
                 const modOff = editing && me.modHidden(id)
                 const open = hasKids && !modOff && (editing || (prefs.sbOpen?.[id] ?? active))
@@ -77,11 +90,11 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
                     </button>
                     {open && !collapsed && (
                       <div className="sb-sub">
-                        {(() => { const f = editing ? null : fold(id, kids, route.module === id ? (route.page ?? app.defaultPage(id)) : null, false); const list = f ? [...f.main, ...(f.shown ? f.more : [])] : kids; return <>{list.map(p => {
-                          const cur = route.module === id && (route.page ?? app.defaultPage(id)) === p.id
+                        {(() => { const f = editing ? null : fold(id, kids, here, false); const list = f ? [...f.main, ...(f.shown ? f.more : [])] : kids; return <>{list.map(p => {
+                          const cur = here === p.id
                           const off = editing && me.pageHidden(id, p.id)
                           return <div key={p.id} className={cx('sb-subrow', off && 'menu-off')}>
-                            <button className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate({ module: id, page: p.id }); onNavigate?.() }}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
+                            <button className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate(pageRoute(id, p.id)); onNavigate?.() }}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
                             {editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}
                           </div>
                         })}{f && f.more.length > 0 && <button className="sb-subitem menu-more" onClick={f.toggle} aria-expanded={f.shown} data-testid={`more-${id}`}>{f.shown ? t('Fewer') : `${t('More')} (${f.more.length})`}</button>}</> })()}
@@ -360,11 +373,11 @@ export function TopNav() {
       <button className="tn-logo" onClick={() => go({ module: 'reports' })} title="Go to Reports"><Logo /></button>
       <div className="tn-items">
         {prefs.sections.map(sec => {
-          const mods = me.mods(sec.modules)
+          const mods = me.mods(sec.modules).filter(m => menuPages(m, me.pages(m)).length > 0)
           if (!mods.length) return null
           const single = mods.length === 1 ? moduleById(mods[0]) : null
           const label = t(single ? single.label : sec.label)
-          const active = mods.includes(route.module)
+          const active = mods.some(id => curIn(route, app.defaultPage, id) !== null)
           const isOpen = open === sec.id
           return (
             <div key={sec.id} className="tn-group">
@@ -378,10 +391,10 @@ export function TopNav() {
                     const modOff = me.editing && me.modHidden(id)
                     return (
                       <div key={id} className={cx('tn-col', modOff && 'menu-off')}>
-                        <div className="tn-row"><button role="menuitem" className={cx('tn-mod', route.module === id && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
+                        <div className="tn-row"><button role="menuitem" className={cx('tn-mod', curIn(route, app.defaultPage, id) !== null && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
                           {me.editing && m.optional && <Eye_ hidden={modOff} label={m.label} onClick={() => me.toggleMod(id)} testid={`eye-${id}`} />}</div>
-                        {!modOff && (() => { const all = me.pages(id); const f = me.editing ? null : fold(id, all, route.module === id ? (route.page ?? app.defaultPage(id)) : null, true); return <>{(f ? [...f.main, ...(f.shown ? f.more : [])] : all).map(p => { const off = me.editing && me.pageHidden(id, p.id); return <div key={p.id} className={cx('tn-row', off && 'menu-off')}>
-                          <button role="menuitem" className={cx('tn-page', route.module === id && (route.page ?? app.defaultPage(id)) === p.id && 'active')} onClick={() => go({ module: id, page: p.id })}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
+                        {!modOff && (() => { const all = menuPages(id, me.pages(id)); const here = curIn(route, app.defaultPage, id); const f = me.editing ? null : fold(id, all, here, true); return <>{(f ? [...f.main, ...(f.shown ? f.more : [])] : all).map(p => { const off = me.editing && me.pageHidden(id, p.id); return <div key={p.id} className={cx('tn-row', off && 'menu-off')}>
+                          <button role="menuitem" className={cx('tn-page', here === p.id && 'active')} onClick={() => go(pageRoute(id, p.id))}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
                           {me.editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}</div> })}
                           {f && f.more.length > 0 && <div className="tn-row"><button className="tn-page menu-more" onClick={f.toggle} aria-expanded={f.shown} data-testid={`more-${id}`}>{f.shown ? t('Fewer') : `${t('More')} (${f.more.length})`}</button></div>}</> })()}
                         {id === 'reports' && views.length > 0 && <>
@@ -413,6 +426,15 @@ export function Breadcrumbs() {
   const m = moduleById(route.module)
   const pid = route.page ?? defaultPage(route.module)
   const page = pagesOf(route.module).find(p => p.id === pid) ?? m.pages.find(p => p.id === pid)
+  const mx = masterOf(route.module, pid)
+  if (mx) return (
+    <nav className="crumbs" aria-label="Breadcrumb" data-testid="breadcrumbs">
+      <button onClick={() => navigate({ module: 'reports' })} aria-label="Home"><Home size={14} /></button>
+      <ChevronRight size={13} aria-hidden /><button onClick={() => navigate({ module: 'masters' })}>{t('Masters')}</button>
+      <ChevronRight size={13} aria-hidden /><span aria-current="page"><b>{t(mx.label)}</b></span>
+      <span className="crumbs-help"><HelpButton /></span>
+    </nav>
+  )
   return (
     <nav className="crumbs" aria-label="Breadcrumb" data-testid="breadcrumbs">
       <button onClick={() => navigate({ module: 'reports' })} aria-label="Home"><Home size={14} /></button>

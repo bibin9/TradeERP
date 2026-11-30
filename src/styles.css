@@ -1428,3 +1428,16 @@ h4.mt { margin-top: 14px; }
 .rec-board .deal { text-align: start; font: inherit; color: inherit; cursor: pointer; }
 .rec-board .deal.on { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-soft); }
 .text-red { color: var(--red); }
+
+/* Masters home */
+.ms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.ms-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.ms-card p { margin: 0; }
+.ms-open { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text); font-size: 15px; text-align: start; }
+.ms-open b { flex: 1; }
+.ms-open:hover b { color: var(--teal); }
+.ms-card .link { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+/* Pick or add a master from a document */
+.ms-pick { display: flex; align-items: center; gap: 6px; width: 100%; }
+.ms-pick select { flex: 1; min-width: 0; }
+.ms-pick .link { white-space: nowrap; }

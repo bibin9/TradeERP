@@ -5,7 +5,8 @@ import { SCREEN_HELP } from '../src/lib/help/screens'
 import { WORKFLOWS } from '../src/lib/help/workflows'
 import { GLOSSARY } from '../src/lib/help/basics'
 
-const keys = MODULES.flatMap(m => m.pages.map(p => `${m.id}:${p.id}`))
+// master screens are listed again under Masters, but their help stays with their own module
+const keys = MODULES.flatMap(m => m.pages.filter(p => m.id !== 'masters' || p.id === 'home').map(p => `${m.id}:${p.id}`))
 test('every screen has help', () => {
   const missing = keys.filter(k => !SCREEN_HELP[k])
   assert.deepEqual(missing, [])

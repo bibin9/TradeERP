@@ -546,6 +546,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Check-ins made on a project site are listed under Site hours. Click Add to timesheet.', see: 'The hours go on the project as billable time.' },
     ] },
   ], mistakes: ['Updating attendance after the month\'s payroll is approved: it is locked by then. Update it before Finance approves the run.', 'Checking someone in on a day of approved leave: it is refused, because they are on leave.'], flows: ['checkin'], terms: ['Check-in', 'Late arrival', 'Overtime'] },
+  'masters:home': { purpose: 'Master data is the set of lists every document picks from: items, customers, suppliers, employees, accounts, warehouses and the rest. Masters puts them all in one menu, so you set them up in one place. Each list only shows when your industry, edition and role use it.', steps: [
+    { title: 'Set up a list', clicks: [
+      { do: 'Click a card, such as Customers, to open the full list.', see: 'The list opens with its own search, filters and export.' },
+      { do: 'Or click New on the card to add one record straight away.' },
+    ] },
+    { title: 'Add a missing record while you work', clicks: [
+      { do: 'In a document such as a sales order, open the Customer list and pick + New customer… at the bottom.', see: 'A short form opens on top of the document.' },
+      { do: 'Fill it in and click Create.', see: 'You are back on the document with the new customer already chosen. Nothing you typed on the document is lost.' },
+      { do: 'Click Open next to a chosen customer, supplier or item to see its full record without leaving the document.' },
+    ] },
+  ], mistakes: ['Creating a second record for someone who already exists, for example with a different spelling. Search the list first; duplicates split their history and balances.'], terms: ['Master data'] },
   'hr:attendance': { purpose: 'A monthly summary per employee. Unpaid absences and overtime flow into payroll.', steps: [
     { title: 'Correct a number', clicks: [{ do: 'Double-click a number, type the right value and press Enter.' }] },
   ], flows: ['payroll'] },

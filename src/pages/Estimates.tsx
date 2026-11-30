@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { MasterSelect } from '../components/MasterSelect'
 import { Plus, Calculator, Send, CheckCircle2, Copy, Trophy, XCircle, Printer, Trash2, Package } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { TRADES, UNITS, CREW_RATES, estimateTotals, takeOff, bestOption, createEstimate, addLine, removeLine, setTerms, addBid, chooseSub, submitEstimate, approveEstimate, markSent, reviseEstimate, winEstimate, loseEstimate, type Estimate, type Trade } from '../lib/estimate'
@@ -49,7 +50,7 @@ export function EstimatesPage() {
       </div>
       {nw && <Section title="New estimate">
         <div className="form-grid" id="est-form" data-testid="est-form">
-          <Field label="Customer"><select value={nw.customerId} onChange={x => setNw({ ...nw, customerId: x.target.value })} data-testid="estf-customer"><option value="">Choose…</option>{d.customers.filter(c => !c.internal).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="Customer"><MasterSelect kind="customer" value={nw.customerId} onChange={v => setNw({ ...nw, customerId: v })} testid="estf-customer"><option value="">Choose…</option>{d.customers.filter(c => !c.internal).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</MasterSelect></Field>
           <Field label="Job"><input value={nw.title} onChange={x => setNw({ ...nw, title: x.target.value })} placeholder="e.g. Warehouse lighting upgrade" data-testid="estf-title" /></Field>
           <Field label="Trade"><select value={nw.trade} onChange={x => setNw({ ...nw, trade: x.target.value as Trade })} data-testid="estf-trade">{TRADES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
           <Field label="Site"><input value={nw.site} onChange={x => setNw({ ...nw, site: x.target.value })} /></Field>
@@ -136,7 +137,7 @@ function EstimateDetail({ e, onSelect }: { e: Estimate; onSelect: (id: string) =
             </table>
           </div>
           {bid && <div className="inline-form est-bidform" data-testid="est-bid-form">
-            <select value={bid.supplierId} onChange={x => setBid({ ...bid, supplierId: x.target.value })} aria-label="Subcontractor" data-testid="estb-supplier"><option value="">Subcontractor…</option>{d.suppliers.filter(s => !s.internal).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            <MasterSelect kind="supplier" value={bid.supplierId} onChange={v => setBid({ ...bid, supplierId: v })} aria-label="Subcontractor" testid="estb-supplier"><option value="">Subcontractor…</option>{d.suppliers.filter(s => !s.internal).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</MasterSelect>
             <input type="number" value={bid.rate} onChange={x => setBid({ ...bid, rate: x.target.value })} placeholder="Rate per unit" aria-label="Rate" data-testid="estb-rate" />
             <Btn variant="primary" onClick={() => { if (act(dd => addBid(dd, e.id, bid.lineId, { supplierId: bid.supplierId, rate: Number(bid.rate) }), 'Bid recorded.')) setBid(null) }} data-testid="estb-save">Add bid</Btn><Btn onClick={() => setBid(null)}>Cancel</Btn>
           </div>}
@@ -145,7 +146,7 @@ function EstimateDetail({ e, onSelect }: { e: Estimate; onSelect: (id: string) =
             <input value={ln.description} onChange={x => setLn({ ...ln, description: x.target.value })} placeholder="BOQ item description" aria-label="Description" data-testid="estl-desc" />
             <select value={ln.unit} onChange={x => setLn({ ...ln, unit: x.target.value })} aria-label="Unit">{UNITS.map(u => <option key={u}>{u}</option>)}</select>
             <input type="number" value={ln.qty} onChange={x => setLn({ ...ln, qty: x.target.value })} placeholder="Qty" aria-label="Quantity" data-testid="estl-qty" />
-            <select value={ln.sku} onChange={x => setLn({ ...ln, sku: x.target.value, matRate: '' })} aria-label="Stock item" data-testid="estl-sku"><option value="">Material not stocked</option>{d.items.map(i => <option key={i.sku} value={i.sku}>{i.sku}</option>)}</select>
+            <MasterSelect kind="item" value={ln.sku} onChange={v => setLn({ ...ln, sku: v, matRate: '' })} aria-label="Stock item" testid="estl-sku"><option value="">Material not stocked</option>{d.items.map(i => <option key={i.sku} value={i.sku}>{i.sku}</option>)}</MasterSelect>
             <input type="number" value={ln.matRate} onChange={x => setLn({ ...ln, matRate: x.target.value })} placeholder={item ? `Cost ${item.cost}` : 'Material / unit'} aria-label="Material cost per unit" data-testid="estl-mat" />
             <input type="number" value={ln.wastage} onChange={x => setLn({ ...ln, wastage: x.target.value })} placeholder="Waste %" aria-label="Wastage percent" />
             <input type="number" value={ln.labourHrs} onChange={x => setLn({ ...ln, labourHrs: x.target.value })} placeholder="Hrs / unit" aria-label="Labour hours per unit" data-testid="estl-hrs" />

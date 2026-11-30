@@ -4,7 +4,8 @@ import { ProjectView, ProjectNew, TimeNew, ServiceView, ServiceNew } from './Pro
 import { AssetView, AssetNew, ClaimView, ClaimNew } from './Control'
 import { PDCView, PDCNew } from './Cheques'
 import { STEView, STENew, LCVView, LCVNew } from './StockDocs'
-import { useApp } from '../lib/store'
+import { useApp, type DrawerSpec } from '../lib/store'
+import { DrawerTop } from '../components/ui'
 import { ItemDrawer, TransferNew, TransferView, PONew, POView, SONew, SOView, InvoiceView, OpeningView } from './Docs'
 import { DealView, DealNew } from './Deals'
 import { EnquiryView, EnquiryNew, QuoteNew, QuoteView } from './Quotes'
@@ -13,14 +14,24 @@ import { BillView, BillNew, SupplierPay, PaymentView, JournalView, JournalNew } 
 import { EmployeeView, LeaveNew, PayrollView, Payslip } from './People'
 import { ItemForm, PartyForm, PartyView, WarehouseForm, BranchForm, AccountForm } from './Masters'
 
+/** The open drawers, newest on top. Those underneath stay mounted but hidden, so a half-filled document keeps its
+ *  entries while a "+ New …" form or a linked record is open on top of it. */
 export function Drawers() {
   const { drawers } = useApp()
-  const d = drawers[drawers.length - 1]
-  if (!d) return null
-  const k = JSON.stringify(d) + drawers.length
+  if (!drawers.length) return null
+  // the top drawer, plus each one underneath a drawer opened with keep
+  let from = drawers.length - 1
+  while (from > 0 && drawers[from].keep) from--
+  return <>{drawers.map((d, i) => {
+    if (i < from) return null
+    const top = i === drawers.length - 1
+    return <DrawerTop.Provider key={i + ':' + JSON.stringify(d)} value={top}><div style={{ display: top ? 'contents' : 'none' }}>{one(d, 'd' + i)}</div></DrawerTop.Provider>
+  })}</>
+}
+function one(d: DrawerSpec, k: string) {
   switch (d.kind) {
     case 'item': return <ItemDrawer key={k} sku={d.sku} />
-    case 'item-new': return <ItemForm key={k} />
+    case 'item-new': return <ItemForm key={k} pick={d.pick} />
     case 'item-edit': return <ItemForm key={k} sku={d.sku} />
     case 'transfer': return <TransferView key={k} id={d.id} />
     case 'transfer-new': return <TransferNew key={k} preset={d.preset} />
@@ -64,11 +75,11 @@ export function Drawers() {
     case 'invoice': return <InvoiceView key={k} id={d.id} />
     case 'opening': return <OpeningView key={k} id={d.id} />
     case 'party': return <PartyView key={k} type={d.type} id={d.id} />
-    case 'party-new': return <PartyForm key={k} type={d.type} />
+    case 'party-new': return <PartyForm key={k} type={d.type} pick={d.pick} />
     case 'party-edit': return <PartyForm key={k} type={d.type} id={d.id} />
-    case 'warehouse-new': return <WarehouseForm key={k} />
+    case 'warehouse-new': return <WarehouseForm key={k} pick={d.pick} />
     case 'branch-new': return <BranchForm key={k} />
-    case 'account-new': return <AccountForm key={k} />
+    case 'account-new': return <AccountForm key={k} pick={d.pick} type={d.type} />
     case 'bill': return <BillView key={k} id={d.id} />
     case 'bill-new': return <BillNew key={k} poId={d.poId} />
     case 'supplier-pay': return <SupplierPay key={k} supplierId={d.supplierId} billId={d.billId} />

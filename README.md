@@ -372,6 +372,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   month's present, absent, leave and late days into Attendance, which payroll uses, and a site day can be added to the
   project timesheet in one click. Seeded: four warehouse and logistics staff this month, one on mobile at a project
   site, with today's check-ins still open.
+- **Masters (Masters menu; every edition):** all master data in one menu: items, item variants, price lists,
+  customers, suppliers, contacts, employees, chart of accounts, payment terms, currencies, bills of materials, and
+  branches and warehouses. Each list still follows its industry, edition and role switches, keeps its usual address and
+  is no longer repeated in its module's menu. *All Masters* shows every list with its record count and a New button.
+  In documents, the customer, supplier, item, warehouse and account lists end with **+ New …**: a short form opens on
+  top of the document, and once saved the new record is selected, with nothing typed on the document lost. **Open**
+  next to a chosen customer, supplier or item shows its full record, and Back returns to the document.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

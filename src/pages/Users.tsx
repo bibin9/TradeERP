@@ -51,7 +51,7 @@ export function UsersRoles() {
         </div>
         <table className="dt perm-matrix" data-testid="perm-matrix">
           <thead><tr><th>Module</th>{ACTIONS.map(a => <th key={a} className="num">{({ view: 'View', create: 'Create', post: 'Post / approve', export: 'Export / print' })[a]}</th>)}</tr></thead>
-          <tbody>{MODULES.map(m => <tr key={m.id}><td>{m.label}</td>{ACTIONS.map(a => (
+          <tbody>{MODULES.filter(m => m.id !== 'masters').map(m => <tr key={m.id}><td>{m.label}</td>{ACTIONS.map(a => (
             <td key={a} className="num"><input type="checkbox" aria-label={`${role.name} ${a} ${m.label}`} disabled={!editable || role.locked} checked={role.perms[m.id]?.includes(a) ?? false} onChange={() => togglePerm(role, m.id, a)} /></td>))}</tr>)}</tbody>
         </table>
         <p className="demo-note">Access control here runs in the browser for demonstration. A production version enforces the same rules on the server and records an audit trail.</p>

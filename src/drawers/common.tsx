@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MasterSelect } from '../components/MasterSelect'
 import { ScanLine, Trash2, Plus } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { journalFor } from '../lib/accounting'
@@ -40,9 +41,9 @@ export function LineEditor({ lines, onChange, amountLabel, defaultAmount, info }
         <label className="scan"><ScanLine size={16} aria-hidden />
           <input value={code} onChange={e => setCode(e.target.value)} placeholder="Scan or type barcode / SKU, then Enter" aria-label="Scan or type barcode or SKU"
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); scan() } }} data-testid="scan-input" /></label>
-        <select value="" aria-label="Add item" onChange={e => { const it = idx.items.get(e.target.value); if (it) add(it) }}>
+        <MasterSelect kind="item" value="" aria-label="Add item" onChange={v => { const it = idx.items.get(v); if (it) add(it) }} testid="line-add-item">
           <option value="">Add item…</option>{idx.data.items.map(i => <option key={i.sku} value={i.sku}>{i.sku} · {i.name}</option>)}
-        </select>
+        </MasterSelect>
       </div>
       <table className="dt line-table">
         <thead><tr><th>Item</th><th className="num">Quantity</th>{amountLabel && <th className="num">{amountLabel} (AED)</th>}{info && <th>Availability</th>}<th aria-label="Remove" /></tr></thead>

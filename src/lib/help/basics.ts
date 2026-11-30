@@ -140,6 +140,7 @@ export const GLOSSARY: Term[] = [
   { term: 'Payment terms', meaning: 'When an invoice or bill must be paid: in one amount after so many days, or in instalments.' },
   { term: 'Instalment', meaning: 'One part of an invoice or bill with its own due date, for example 40% on invoice and the rest at 60 days.' },
   { term: 'Retention', meaning: 'The last part of a contract payment, often 5 to 10%, held back until the work is proven, sometimes for months.' },
+  { term: 'Master data', meaning: 'The lists documents pick from and that change rarely: items, customers, suppliers, employees, accounts, warehouses. Documents such as orders and invoices refer to them instead of retyping the details.' },
   { term: 'Check-in', meaning: 'Clocking in when arriving at work and out when leaving. The times give late arrivals, hours and overtime.' },
   { term: 'Overtime', meaning: 'Hours worked beyond the shift. Paid at 1.25 times the normal hourly rate in payroll.' },
   { term: 'Late arrival', meaning: 'Checking in more than 10 minutes after the shift starts.' },

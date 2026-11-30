@@ -18,6 +18,8 @@ import { ApiPage } from './pages/Api'
 import { CountryPage } from './pages/Country'
 import { AssistPage } from './pages/Assist'
 import { ModulePage } from './pages/Modules'
+import { MastersHome } from './pages/Masters'
+import { masterById } from './lib/masters'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
 import { UsersRoles } from './pages/Users'
 import { cx } from './lib/util'
@@ -28,13 +30,15 @@ function Gate() {
   return signedIn ? <Main /> : <><Login /><Toasts /></>
 }
 function Main() {
-  const { route, prefs, shown, role, defaultPage, can, data } = useApp()
+  const { route, prefs, shown, role, defaultPage, can, data, navigate } = useApp()
   const mobile = useMedia('(max-width: 760px)')
   const [menu, setMenu] = useState(false)
   useScanner()
   const { markDemo } = useApp()
   const vk = `v:${route.module}:${route.page ?? defaultPage(route.module)}`
   useEffect(() => { markDemo(vk) }, [vk, markDemo])
+  // an old or typed address such as #/masters/items opens the screen at its own module's address
+  useEffect(() => { const x = route.module === 'masters' && route.page && route.page !== 'home' ? masterById(route.page) : undefined; if (x) navigate({ module: x.module, page: x.page }) }, [route, navigate])
   let page: React.ReactNode
   if (route.page && editionHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Not in this edition">This screen is part of the Business edition. You are on {editionName(data.company)}. An Owner can change the edition in Settings › Company Profile › Industry and features.</EmptyState>
   else if (route.page && companyHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Switched off for this company">This screen is not used for {industryLabel(data.company)}. An Owner can switch it back on in Settings › Company Profile › Industry and features.</EmptyState>
@@ -44,6 +48,7 @@ function Main() {
     page = rp === 'insights' ? (can('finance', 'view') ? <Insights /> : <EmptyState art="lock" title="No access">Company Insights includes receivables, payables and margin, so it needs view access to Finance. Your role ({role.name}) has its own dashboard under Reports.</EmptyState>)
       : rp === 'approvals' ? <ApprovalsPage /> : rp === 'assist' ? <AssistPage /> : rp === 'help' ? <HelpPage /> : rp === 'library' ? <ReportLibrary /> : rp === 'builder' ? <ReportBuilder /> : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
   }
+  else if (route.module === 'masters') page = <MastersHome />
   else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : route.page === 'custom-fields' ? <CustomFieldsPage /> : route.page === 'workflows' ? <WorkflowsPage /> : route.page === 'api' ? <ApiPage /> : route.page === 'country' ? <CountryPage /> : <CompanySettings />
   else if (WORKSPACE_MODULES.includes(route.module) && (route.page ?? defaultPage(route.module)) === 'home') page = <Workspace module={route.module} />
   else page = <ModulePage key={route.module + route.page} route={route} />
