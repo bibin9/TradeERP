@@ -15,6 +15,8 @@ export interface Item {
   /** Item variants: a template (not stocked or sold itself) lists its attributes; each variant names its template and values. */
   hasVariants?: boolean; attributes?: { name: string; values: { value: string; code: string; priceDelta?: number }[] }[]
   variantOf?: string; attrs?: Record<string, string>
+  /** Shelf location for picking, such as A-02-1 (aisle, rack, level). Worked out from the category when blank. */
+  bin?: string
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean }
@@ -170,6 +172,7 @@ export interface Data {
   settlements?: import('./eos').Settlement[]
   bankFeed?: import('./cashai').FeedLine[]
   reminders?: import('./reminders').Reminder[]
+  pickLists?: import('./picking').PickList[]
   commissionPlans?: import('./commissions').CommissionPlan[]; commissionRuns?: import('./commissions').CommissionRun[]
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]

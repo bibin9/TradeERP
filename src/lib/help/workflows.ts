@@ -173,6 +173,21 @@ export const WORKFLOWS: Workflow[] = [
       ] },
     ],
     mistakes: ['Counting while goods are being received or delivered. Count when the warehouse is quiet.'] },
+  { id: 'pick-pack', area: 'Stock', title: 'Pick and deliver several orders in one go', who: 'Warehouse', industries: ['trading', 'retail', 'manufacturing'], minEdition: 'business',
+    intro: 'Instead of walking the warehouse once per order, put the day\'s orders on one pick list, collect everything in shelf order, then deliver them together.',
+    steps: [
+      { title: 'Create the pick list', screen: 'inventory:pick-lists', clicks: [
+        { do: 'Choose the warehouse, tick the orders going out and click Create pick list.' },
+        { do: 'Click Print pick sheet.' },
+      ] },
+      { title: 'Pick', screen: 'inventory:pick-lists', clicks: [
+        { do: 'Walk the shelves in the order printed, taking the batch shown. Write what you took in the Picked column.' },
+        { do: 'Type the picked quantities in and click Confirm picked.' },
+      ] },
+      { title: 'Deliver', screen: 'inventory:pick-lists', clicks: [
+        { do: 'Click Deliver and invoice.', see: 'Every order is delivered and invoiced; the invoices are listed under the pick list.' },
+      ] },
+    ] },
   { id: 'quality', area: 'Stock', title: 'Inspect goods and handle a failed check', who: 'Quality or Warehouse', industries: ['trading', 'manufacturing', 'contracting'], minEdition: 'business',
     intro: 'Check a sample of received goods. Rejected units open a non-conformance report (NCR), where you decide to return or scrap them.',
     steps: [

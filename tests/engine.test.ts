@@ -972,3 +972,42 @@ test('sales commissions: earned on money collected (VAT out) with a higher rate 
   // a month whose payroll is approved pays its commission with the next one
   assert.notEqual(C.payMonthFor(d, run.payMonth), run.payMonth)
 })
+
+test('pick lists: merged by item in shelf order, short stock taken off the latest order, deliver invoices each order, no double picking', async () => {
+  const PK = await import('../src/lib/picking')
+  const d = seedData()
+  const ready = PK.readyToPick(d, MAIN)
+  assert.ok(ready.length >= 2, 'seed has orders to pick in Dubai Main')
+  // two more orders for the same item so lines merge
+  const a = createSO(d, { customerId: 'c2', wh: MAIN, lines: [{ sku: 'LED-12', qty: 30, price: 40 }], date: today() })
+  const b = createSO(d, { customerId: 'c9', wh: MAIN, lines: [{ sku: 'LED-12', qty: 20, price: 40 }, { sku: 'SWT-1G', qty: 5, price: 12 }], date: today() })
+  const ids = [...ready.map(s => s.id), a.id, b.id]
+  const pl = PK.createPickList(d, { wh: MAIN, soIds: ids }, 'u3')
+  const led = pl.lines.find(l => l.sku === 'LED-12')!
+  assert.equal(led.qty, 50, 'LED-12 from two orders merged')
+  assert.deepEqual(pl.lines.map(l => l.bin), [...pl.lines.map(l => l.bin)].sort(), 'shelf order')
+  assert.ok(pl.lines.filter(l => d.items.find(i => i.sku === l.sku)?.batchTracked).every(l => l.batch), 'batch suggested for batch items')
+  assert.throws(() => PK.createPickList(d, { wh: MAIN, soIds: [a.id] }, 'u3'), /already on an open pick list/)
+  assert.throws(() => PK.deliverPickList(d, pl.id, 'u3'), /Confirm what was picked/)
+  // only 45 LED-12 found: the latest order (b) is short by 5
+  PK.confirmPicked(d, pl.id, { 'LED-12': 45 }, 'u3')
+  assert.equal(led.orders.find(o => o.soId === a.id)!.qty, 30)
+  assert.equal(led.orders.find(o => o.soId === b.id)!.qty, 15)
+  const before = balance(d, 'LED-12', MAIN), invs = d.invoices.length
+  const out = PK.deliverPickList(d, pl.id, 'u3')
+  assert.equal(out.length, ids.length)
+  assert.equal(d.invoices.length, invs + ids.length)
+  assert.equal(balance(d, 'LED-12', MAIN), before - 45)
+  assert.equal(d.salesOrders.find(s => s.id === b.id)!.status, 'Partly delivered')
+  assert.equal(d.salesOrders.find(s => s.id === a.id)!.status, 'Delivered')
+  assert.throws(() => PK.deliverPickList(d, pl.id, 'u3'), /already delivered/)
+  // the rest of b can go on a new pick list
+  assert.ok(PK.readyToPick(d, MAIN).some(s => s.id === b.id))
+  // an order with nothing in stock is short, not picked
+  const big = createSO(d, { customerId: 'c2', wh: 'WH-SHJ', lines: [{ sku: 'LED-12', qty: 500, price: 40 }] })
+  const p2 = PK.createPickList(d, { wh: 'WH-SHJ', soIds: [big.id] }, 'u3')
+  assert.equal(p2.lines[0].qty + p2.lines[0].short, 500)
+  assert.ok(p2.lines[0].short > 0)
+  PK.cancelPickList(d, p2.id, 'u3')
+  assert.ok(PK.readyToPick(d, 'WH-SHJ').some(s => s.id === big.id))
+})

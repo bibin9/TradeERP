@@ -133,6 +133,21 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ] },
     { title: 'Receive stock', clicks: [{ do: 'Open a transfer that is In Transit, check what arrived, type any shortfall and click Receive quantities.', see: 'Status becomes Received, or Partially Received if something is missing.' }] },
   ], mistakes: ['Receiving before the goods are physically there.', 'Dispatching from the wrong warehouse: check From before you click Dispatch now.'], flows: ['transfer'], terms: ['Stock transfer', 'In transit'] },
+  'inventory:pick-lists': { purpose: 'Collect the goods for several customer orders in one walk round the warehouse. The list merges the same item from different orders, puts the lines in shelf order and suggests which batch to take. Delivering it delivers and invoices every order.', steps: [
+    { title: 'Make a pick list', clicks: [
+      { do: 'Choose the warehouse at the top right.', see: 'Orders ready to pick lists every confirmed order there with goods still to deliver.' },
+      { do: 'Tick the orders going out together, for example everything for today\'s van, and click Create pick list.', see: 'A pick list such as PL-0001 opens, one line per item, in shelf order (A-01-1, A-01-2 …).' },
+      { do: 'Click Print pick sheet and give it to the storekeeper.' },
+    ] },
+    { title: 'Record what was picked', clicks: [
+      { do: 'Type the quantity actually picked next to each line. Leave it as it is if everything was found.' },
+      { do: 'Click Confirm picked.', see: 'If something was short, it comes off the most recent order first, so older orders go out complete.' },
+    ] },
+    { title: 'Send it', clicks: [
+      { do: 'Click Deliver and invoice when the goods leave.', see: 'Each order gets its own delivery note and tax invoice, and the stock goes down.' },
+    ] },
+  ], mistakes: ['Picking from a different batch than the one suggested: the oldest stock then expires on the shelf.', 'Confirming the full quantity when an item was short: the delivery note will not match what the customer gets.'],
+  flows: ['pick-pack'], terms: ['Pick list', 'Shelf location', 'FEFO'], tips: ['An order on credit hold cannot be picked until Finance releases it.'] },
   'inventory:entries': { purpose: 'Stock that moves for reasons other than buying, selling or transfers: items used on a job or for display (material issue), items found or donated (material receipt), and stock count differences.', steps: [
     { title: 'Record a movement', clicks: [
       { do: 'Click Material issue to take stock out, or Material receipt to bring stock in.' },

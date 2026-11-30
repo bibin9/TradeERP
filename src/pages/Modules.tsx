@@ -20,6 +20,7 @@ import { EstimatesPage } from './Estimates'
 import { QualityPage, ScorecardsPage } from './Quality'
 import { RemindersPage } from './Reminders'
 import { CommissionsPage } from './Commissions'
+import { PickListsPage } from './Picking'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -306,6 +307,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'inventory/items': return <Items />
     case 'inventory/stock': return <StockByLocation />
     case 'inventory/transfers': return <Transfers />
+    case 'inventory/pick-lists': return <PickListsPage />
     case 'inventory/entries': return <StockEntries />
     case 'inventory/count': return <StockCountPage />
     case 'inventory/batches': return <BatchesPage />
