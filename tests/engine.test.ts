@@ -849,6 +849,17 @@ test('AI actions, drawing take-off, bank matching and cash forecast', async () =
   assert.equal(inv.paid, inv.total)
   idx = buildIndex(d)
   assert.equal(C.suggestMatches(idx).length, m.length - 2)
+  // statement import: header detection, debit/credit columns, duplicates skipped
+  const csv = 'Date,Description,Debit,Credit\n29/11/2026,"POS SETTLEMENT, CARD",,151.62\n29-Nov-2026,BANK CHARGES,10.50,\n,blank,,'
+  const r1 = C.importStatement(d, '1110', csv, 'u4')
+  assert.equal(r1.added, 2); assert.equal(r1.skipped, 1)
+  assert.equal(C.importStatement(d, '1110', csv, 'u4').added, 0)
+  assert.equal(d.bankFeed!.filter(f => f.narrative === 'BANK CHARGES')[0].amount, -10.5)
+  idx = buildIndex(d)
+  const n0 = C.suggestMatches(idx).length
+  const ok = C.acceptSure(d, idx, '1110', 'u4')
+  idx = buildIndex(d)
+  assert.equal(C.suggestMatches(idx).length, n0 - ok)
   // forecast
   const f = C.cashForecast(idx)
   assert.equal(f.weeks.length, 13)

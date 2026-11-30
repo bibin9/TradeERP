@@ -3,7 +3,8 @@ import { FileScan, Upload, CheckCircle2, AlertTriangle, Ruler, Landmark, LineCha
 import { useApp } from '../lib/store'
 import { classify, readBill, readDelivery, readEid, samples, postBillDraft, postDeliveryDraft, addEmployeeFromEid, type BillDraft, type DeliveryDraft, type EidDraft } from '../lib/docread'
 import { parseDxf, takeoff, addTakeoffToEstimate, sampleDxf, RULES, type DxfModel } from '../lib/takeoff'
-import { suggestMatches, acceptMatch, cashForecast } from '../lib/cashai'
+import { suggestMatches, acceptMatch, acceptSure, importStatement, cashForecast } from '../lib/cashai'
+import { buildIndex, PostingError } from '../lib/engine'
 import { industriesOf, INDUSTRIES } from '../lib/industry'
 import { DataTable } from '../components/DataTable'
 import { Btn, Section, Field, Badge } from '../components/ui'
@@ -137,21 +138,40 @@ export function DrawingTakeoff({ estimateId }: { estimateId: string }) {
   )
 }
 
-/* ---------------- bank matching ---------------- */
-export function BankMatch() {
-  const { idx, act, user, busy, markDemo } = useApp()
-  const list = useMemo(() => suggestMatches(idx), [idx])
-  const done = (idx.data.bankFeed ?? []).filter(f => f.matched)
+/* ---------------- bank matching (shown on Finance › Bank & Cash) ---------------- */
+export function BankMatch({ account = '1110' }: { account?: string }) {
+  const { idx, act, user, busy, markDemo, can } = useApp()
+  const list = useMemo(() => suggestMatches(idx, account), [idx, account])
+  const done = (idx.data.bankFeed ?? []).filter(f => f.matched && (f.account ?? '1110') === account)
+  const sure = list.filter(x => x.best?.kind === 'ledger' && x.best.score >= 0.9).length
+  const editable = can('finance', 'post')
+  const onFile = async (f?: File) => { if (!f) return; const text = await f.text(); act(dd => { const r = importStatement(dd, account, text, user.id); if (!r.added) throw new PostingError(`Nothing new: ${r.skipped} lines were blank or already imported.`) }, 'Statement imported. Suggestions are ready.') }
   return (
-    <Section title={<span id="ai-bank"><Landmark size={16} aria-hidden /> Bank matching <AiBadge /></span>}>
-      <p className="small muted">Today's bank feed against the books: same amount, close dates and words in the narrative. Lines with nothing in the books get a suggestion to record. Accepting ticks the entry as cleared for the reconciliation.</p>
+    <Section className="bank-ai" title={<span id="ai-bank"><Landmark size={16} aria-hidden /> Statement lines and suggested matches <AiBadge /></span>}
+      actions={editable && <>
+        <label className="btn btn-sm"><Upload size={14} aria-hidden /> Import statement (CSV)<input type="file" accept=".csv,.txt" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="bank-import" /></label>
+        {sure > 0 && <Btn size="sm" variant="primary" disabled={busy} onClick={() => { if (act(dd => acceptSure(dd, buildIndex(dd), account, user.id), `${sure} sure matches accepted and ticked.`)) markDemo('ai:bank') }} data-testid="bm-accept-sure">Accept {sure} sure matches</Btn>}
+      </>}>
+      <p className="small muted">Each line from the bank is paired with a book entry by amount, date and the words in the narrative. A line with nothing in the books gets a proposed entry: record the customer's transfer against the invoice it quotes, or book the bank charge. Accepting ticks the entry as cleared in the reconciliation above.</p>
       <div data-testid="bank-match"><DataTable compact cols={[
         { key: 'narrative', label: 'Bank narrative' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'amount', label: 'Amount', type: 'aed' },
-        { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; match by hand on Bank & Cash</span> },
+        { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; tick the book entry below by hand</span> },
         { key: 'score', label: 'Confidence', render: r => r.kind ? `${Math.round(Number(r.score) * 100)}%` : '' },
-        { key: 'go', label: '', noSort: true, render: r => r.kind ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; if (act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), 'Matched and ticked as cleared.')) markDemo('ai:bank') }} data-testid={`bm-accept-${r.i}`}>Accept</button> : null },
-      ]} rows={list.map((x, i) => ({ _id: x.line.id, i, date: x.line.date, narrative: x.line.narrative, amount: x.line.amount, kind: x.best?.kind ?? '', doc: x.best?.docNo ?? '', why: x.best?.why ?? '', score: x.best?.score ?? 0 }))} empty="Every line in the feed is matched." /></div>
-      {done.length > 0 && <p className="small muted"><CheckCircle2 size={13} aria-hidden /> {done.length} matched today: {done.map(f => f.matched!.docNo).join(', ')}</p>}
+        { key: 'go', label: '', noSort: true, render: r => r.kind && editable ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; if (act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), x.best!.kind === 'ledger' ? 'Matched and ticked as cleared.' : x.best!.kind === 'receipt' ? 'Receipt recorded and ticked as cleared.' : 'Bank charge booked and ticked as cleared.')) markDemo('ai:bank') }} data-testid={`bm-accept-${r.i}`}>{r.kind === 'ledger' ? 'Accept' : 'Record and match'}</button> : null },
+      ]} rows={list.map((x, i) => ({ _id: x.line.id, i, date: x.line.date, narrative: x.line.narrative, amount: x.line.amount, kind: x.best?.kind ?? '', doc: x.best?.docNo ?? '', why: x.best?.why ?? '', score: x.best?.score ?? 0 }))} empty={(idx.data.bankFeed ?? []).some(f => (f.account ?? '1110') === account) ? 'Every statement line is matched.' : 'No statement lines yet for this account. Import the bank statement as CSV.'} /></div>
+      {done.length > 0 && <p className="small muted"><CheckCircle2 size={13} aria-hidden /> {done.length} matched: {done.map(f => f.matched!.docNo).join(', ')}</p>}
+    </Section>
+  )
+}
+
+/** Short pointer on Qanat Assist: the matching itself lives on the bank screen. */
+export function BankMatchLink() {
+  const { idx, navigate } = useApp()
+  const n = useMemo(() => suggestMatches(idx).filter(x => x.best).length, [idx])
+  return (
+    <Section title={<span id="ai-bank"><Landmark size={16} aria-hidden /> Bank matching <AiBadge /></span>}>
+      <p className="small">{n ? `${n} bank statement line${n > 1 ? 's have' : ' has'} a suggested match or entry waiting.` : 'Every statement line is matched.'} Matching sits with the reconciliation on Finance › Bank &amp; Cash.</p>
+      <Btn onClick={() => { focusNext('ai-bank'); navigate({ module: 'finance', page: 'bank' }) }} data-testid="assist-bank-link">Open bank reconciliation</Btn>
     </Section>
   )
 }
@@ -199,16 +219,16 @@ export function AiHighlights() {
     { id: 'ai-doc', title: 'Read a document', sub: 'Supplier bill, delivery note or Emirates ID into a draft', page: 'assist', show: true },
     { id: 'ai-ask', title: 'Tell it what to do', sub: '"Create a quote for Corniche with last month\'s prices"', page: 'assist', show: true },
     { id: 'ai-takeoff', title: 'Drawing take-off', sub: 'MEP plan to BOQ: points counted, cable measured', page: 'estimates', show: has('contracting') },
-    { id: 'ai-bank', title: 'Bank matching', sub: 'Each bank line matched or a fix suggested', page: 'assist', show: true },
+    { id: 'ai-bank', title: 'Bank matching', sub: 'Each bank line matched or a fix suggested', page: 'bank', show: true },
     { id: 'ai-cash', title: 'Cash in 13 weeks', sub: 'Receivables, cheques, bills, salaries, VAT', page: 'assist', show: true },
     { id: 'ai-forecast', title: 'Demand forecast', sub: 'What to reorder before it runs out', page: 'assist', show: has('trading', 'retail', 'manufacturing', 'contracting') },
     { id: 'ai-projects', title: 'Project cost at completion', sub: 'Earned value flags jobs going over', page: 'assist', show: has('services', 'contracting') },
     { id: 'ai-checks', title: 'Checks on the books', sub: 'Duplicate bills and unusual entries', page: 'assist', show: true },
-  ].filter(x => x.show && (x.page !== 'estimates' || can('projects', 'view')))
+  ].filter(x => x.show && (x.page !== 'estimates' || can('projects', 'view')) && (x.page !== 'bank' || can('finance', 'view')))
   return (
     <section className="ai-highlights" data-testid="ai-highlights" aria-label="AI highlights">
       <div className="aih-head"><AiBadge label="AI highlights" /><span className="small muted">Built in and chosen for {inds.length ? INDUSTRIES.filter(i => inds.includes(i.id)).map(i => i.name.toLowerCase()).join(' and ') : 'your business'}. Click one to see it.</span></div>
-      <div className="aih-list">{all.map(x => <button key={x.id} className="aih-item" onClick={() => { focusNext(x.id); navigate(x.page === 'estimates' ? { module: 'projects', page: 'estimates' } : { module: 'reports', page: 'assist' }) }} data-testid={`aih-${x.id}`}>
+      <div className="aih-list">{all.map(x => <button key={x.id} className="aih-item" onClick={() => { focusNext(x.id); navigate(x.page === 'estimates' ? { module: 'projects', page: 'estimates' } : x.page === 'bank' ? { module: 'finance', page: 'bank' } : { module: 'reports', page: 'assist' }) }} data-testid={`aih-${x.id}`}>
         <b>{x.title}</b><span className="small muted">{x.sub}</span></button>)}</div>
     </section>
   )

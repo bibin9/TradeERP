@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { BankMatch } from './AiTools'
+import { takeFocus } from '../components/AiBadge'
 import { Plus, Printer, Download, CheckCircle2, AlertTriangle, Landmark, Wallet, Scale } from 'lucide-react'
 import { useApp, type DrawerSpec } from '../lib/store'
 import { journalFor, trialBalance, profitAndLoss, balanceSheet, ledgerFor, billBalance, bankLines, payablesFromBills, toggleCleared, setStatement, type JournalEntry } from '../lib/accounting'
@@ -267,6 +269,7 @@ export function BankCash() {
   const open = lines.filter(l => !cleared.has(l.key))
   const shown = (show === 'all' ? lines : open).slice().reverse()
   const editable = can('finance', 'post')
+  useEffect(() => { takeFocus() }, [])
   return (
     <div>
       <PageHeader title="Bank & Cash" subtitle={<span className="muted">Book balances and a simple statement reconciliation: tick the items that appear on the bank statement.</span>} />
@@ -285,6 +288,7 @@ export function BankCash() {
           <div className={cx('rec-diff', diff === 0 ? 'ok' : 'bad')} data-testid="rec-diff"><small>Difference</small><b>{diff === 0 ? <><CheckCircle2 size={16} /> Reconciled</> : fmtAED(diff)}</b></div>
         </div>
       </Section>
+      <BankMatch account={account} />
       <div className="toolbar slim"><div className="seg" role="tablist"><button className={show === 'unreconciled' ? 'on' : ''} onClick={() => setShow('unreconciled')} role="tab" aria-selected={show === 'unreconciled'}>Not yet cleared ({open.length})</button><button className={show === 'all' ? 'on' : ''} onClick={() => setShow('all')} role="tab" aria-selected={show === 'all'}>All ({lines.length})</button></div><DensityToggle /></div>
       <div className="card table-card"><DataTable rows={shown.map(l => ({ _id: l.key, ...l, money_in: l.debit || null, money_out: l.credit || null }))}
         empty={<EmptyState title="Everything is cleared">Every book entry matches the statement.</EmptyState>}

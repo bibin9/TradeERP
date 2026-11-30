@@ -6,7 +6,7 @@ import { runAction, ask, anomalies, companyAssistants, demandForecast, paymentRi
 import { DataTable } from '../components/DataTable'
 import { Btn, PageHeader, Section, Badge } from '../components/ui'
 import type { ModuleId } from '../lib/types'
-import { DocReader, BankMatch, CashForecast } from './AiTools'
+import { DocReader, BankMatchLink, CashForecast } from './AiTools'
 
 const SAMPLES = ['Create a quote for Corniche with last month\'s prices', 'Reorder low stock', 'Who owes us the most?', 'What will run out of stock?', 'Sales last month', 'Which project is over budget?', 'Visas expiring']
 
@@ -37,7 +37,7 @@ export function AssistPage() {
       </Section></div>
       <DocReader />
       <CashForecast />
-      <BankMatch />
+      <BankMatchLink />
       <div className="assist-grid">
         {show.forecast && <Section className="ai-anchor" title={<span id="ai-forecast"><TrendingUp size={16} aria-hidden /> Demand forecast and reorder <AiBadge /></span>}>
           <p className="small muted">Last 12 weeks of sales, weighted for the trend, against stock on hand plus the reorder level.</p>

@@ -84,7 +84,8 @@ Look for the purple **AI** badge: it marks every screen, section and button that
    account is guessed → *Book the bill*. Try *Emirates ID* → the ID check digit is verified → *Add the employee*.
 3. **Tell it what to do:** "Create a quote for Corniche with last month's prices" → *Create the draft quotation*.
    "Reorder low stock from Brightway" → draft purchase orders.
-4. **Bank matching:** accept a suggested match; the customer transfer quoting an invoice records the receipt.
+4. **Bank matching (Finance › Bank & Cash):** *Accept sure matches*, then *Record and match* the customer transfer
+   and the bank charge; the reconciliation difference reaches zero.
 5. **Cash flow, next 13 weeks:** click the lowest week to see what drives it.
 6. **Drawing take-off (contracting):** Estimates → new estimate → *Use the sample villa drawing* → *Add 7 lines to
    the BOQ*.
@@ -274,9 +275,12 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   *Commands that act:* "create a quote for Corniche with last month's prices" builds a draft quotation from what that
   customer bought last month at the prices paid; "reorder low stock (from Brightway)" raises purchase orders per
   supplier from the demand forecast at the last prices paid. Both create drafts for review.
-  *Bank matching:* today's bank feed against the books by amount, date and narrative words, with a confidence; lines
-  missing from the books get a suggestion (record the customer transfer against the invoice it quotes, or book the
-  bank charge to 6600). Accepting ticks the entry as cleared for the reconciliation.
+  *Bank matching (Finance › Bank & Cash, with the reconciliation):* import the bank statement as CSV (date,
+  description, amount or debit/credit; duplicates skipped). Each statement line is paired with a book entry by amount,
+  date and narrative words, with a confidence; lines missing from the books get a proposed entry (record the customer
+  transfer against the invoice it quotes, or book the bank charge to 6600). Accept one at a time or all sure matches
+  (90% and up) in one click; each acceptance ticks the entry as cleared, so the difference falls to zero as the
+  statement is matched. Qanat Assist links to it.
   *Cash flow, 13 weeks:* opening bank and cash, customer invoices moved by how late each customer pays, cheques in hand
   and issued on their dates, supplier bills when due, salaries on the 28th and the VAT return; lowest point flagged,
   each week opens to its items.

@@ -709,6 +709,9 @@ test('accounts: books balance, supplier payment lowers payables, bank reconcilia
   await page.goto('/#/finance/bank'); await page.reload()
   await page.getByTestId('bank-1110').click()
   await expect(page.getByTestId('rec-diff')).not.toContainText('Reconciled')
+  // two statement lines are not in the books yet: record them from the suggestions, then tick the rest
+  for (let i = 0; i < 2; i++) await page.getByTestId('bank-match').getByRole('button', { name: 'Record and match' }).first().click()
+  await expect(page.getByTestId('bank-match').getByRole('button', { name: 'Record and match' })).toHaveCount(0)
   for (let i = 0; i < 40; i++) {
     if ((await page.getByTestId('rec-diff').innerText()).includes('Reconciled')) break
     await page.locator('input[data-testid^="clr-"]:not(:checked)').last().click()
@@ -1680,14 +1683,24 @@ test('AI tools: read a freight bill and an Emirates ID, quote by command, bank m
   await shot(page, `151-ai-command-${info.project.name}`)
   await page.getByTestId('assist-act').click()
   await expect(page.getByTestId('assist-answer')).toContainText(/Done: QT-\d+/)
-  // bank and cash
+  // cash forecast here; bank matching sits with the reconciliation
   await expect(page.getByTestId('cf-chart')).toBeVisible()
+  await page.getByTestId('cf-chart').scrollIntoViewIfNeeded()
+  await shot(page, `152-ai-cash-forecast-${info.project.name}`)
+  await page.getByTestId('assist-bank-link').click()
+  await expect(page).toHaveURL(/finance\/bank/)
   const bm = page.getByTestId('bank-match')
   const rows = await bm.getByRole('row').count()
-  await bm.getByRole('row', { name: /SERVICE CHARGE/ }).getByRole('button', { name: 'Accept' }).click()
+  await bm.getByRole('row', { name: /SERVICE CHARGE/ }).getByRole('button', { name: 'Record and match' }).click()
   await expect(bm.getByRole('row')).toHaveCount(rows - 1)
-  await page.getByTestId('cf-chart').scrollIntoViewIfNeeded()
-  await shot(page, `152-ai-cash-bank-${info.project.name}`)
+  const diffBefore = await page.getByTestId('rec-diff').innerText()
+  await page.getByTestId('bm-accept-sure').click()
+  await expect(page.getByTestId('rec-diff')).not.toHaveText(diffBefore)
+  await page.getByTestId('bank-match').scrollIntoViewIfNeeded()
+  await shot(page, `157-bank-rec-ai-${info.project.name}`)
+  // the rest one by one: when every statement line is matched, the account reconciles
+  for (let i = 0; i < 30 && await bm.getByRole('button', { name: /Accept|Record and match/ }).count(); i++) await bm.getByRole('button', { name: /Accept|Record and match/ }).first().click()
+  await expect(page.getByTestId('rec-diff')).toContainText('Reconciled')
   // drawing take-off on a draft estimate
   await page.goto('/#/projects/estimates')
   await page.getByTestId('est-new').click()
@@ -1710,7 +1723,7 @@ test('AI highlights: badge in the menu, highlights strip on home jumps to each f
   await expect(strip).toContainText('Drawing take-off')
   await shot(page, `154-ai-highlights-home-${info.project.name}`)
   await page.getByTestId('aih-ai-bank').click()
-  await expect(page).toHaveURL(/reports\/assist/)
+  await expect(page).toHaveURL(/finance\/bank/)
   await expect(page.locator('#ai-bank')).toBeInViewport()
   await page.getByTestId('topnav-insights').click()
   await expect(page.locator('.tn-menu').getByRole('menuitem', { name: /Qanat Assist/ }).locator('.ai-badge')).toBeVisible()

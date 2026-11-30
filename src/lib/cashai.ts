@@ -12,19 +12,19 @@ import { audit } from './approvals'
 import { addDays, daysBetween, round2, today, uid } from './util'
 
 const fail = (m: string): never => { throw new PostingError(m) }
-export interface FeedLine { id: string; date: string; narrative: string; amount: number; matched?: { kind: 'ledger' | 'receipt' | 'charge'; key: string; docNo: string } }
+export interface FeedLine { id: string; account?: string; date: string; narrative: string; amount: number; matched?: { kind: 'ledger' | 'receipt' | 'charge'; key: string; docNo: string } }
 export interface Suggestion { kind: 'ledger' | 'receipt' | 'charge'; score: number; why: string; key?: string; docNo: string; invoiceId?: string }
 
 const toks = (s: string) => new Set(s.toUpperCase().replace(/[^A-Z0-9-]/g, ' ').split(/\s+/).filter(w => w.length >= 3))
 
-export function suggestMatches(idx: Index, account = ACC.bank): { line: FeedLine; best?: Suggestion; others: Suggestion[] }[] {
+export function suggestMatches(idx: Index, account: string = ACC.bank): { line: FeedLine; best?: Suggestion; others: Suggestion[] }[] {
   const d = idx.data
   const rec = d.bankRecs[account]
   const cleared = new Set(rec?.cleared ?? [])
   const taken = new Set((d.bankFeed ?? []).map(f => f.matched?.key).filter(Boolean) as string[])
   const book = bankLines(journalFor(idx), account).filter(l => !cleared.has(l.key) && !taken.has(l.key))
   const out: { line: FeedLine; best?: Suggestion; others: Suggestion[] }[] = []
-  for (const f of (d.bankFeed ?? []).filter(x => !x.matched)) {
+  for (const f of (d.bankFeed ?? []).filter(x => !x.matched && (x.account ?? ACC.bank) === account)) {
     const ft = toks(f.narrative)
     const cands: Suggestion[] = book.filter(l => Math.abs((l.debit - l.credit) - f.amount) < 0.01 && Math.abs(daysBetween(l.date, f.date)) <= 7).map(l => {
       const lt = toks(`${l.docNo} ${l.ref} ${l.memo}`)
@@ -50,8 +50,9 @@ export function suggestMatches(idx: Index, account = ACC.bank): { line: FeedLine
 }
 
 /** Accept a suggestion: tick the book entry as cleared, or record the receipt / bank charge first and then tick it. */
-export function acceptMatch(d: Data, feedId: string, s: Suggestion, by: string, account = ACC.bank) {
+export function acceptMatch(d: Data, feedId: string, s: Suggestion, by: string) {
   const f = (d.bankFeed ?? []).find(x => x.id === feedId) ?? fail('Statement line not found.')
+  const account = f.account ?? ACC.bank
   if (f.matched) fail('That statement line is already matched.')
   const rec = d.bankRecs[account] ?? (d.bankRecs[account] = { statementDate: f.date, statementBalance: 0, cleared: [] })
   let key = s.key ?? '', docNo = s.docNo
@@ -66,6 +67,43 @@ export function acceptMatch(d: Data, feedId: string, s: Suggestion, by: string, 
   if (!rec.cleared.includes(key)) toggleCleared(d, account, key)
   f.matched = { kind: s.kind, key, docNo }
   audit(d, by, f.id, docNo, 'Bank line matched', `${f.narrative} · ${f.amount.toFixed(2)}`)
+}
+
+/** Accept every suggested match to a book entry at or above the confidence given; proposed new entries still wait for a person. */
+export function acceptSure(d: Data, idx: Index, account: string, by: string, min = 0.9) {
+  const sure = suggestMatches(idx, account).filter(x => x.best?.kind === 'ledger' && x.best.score >= min)
+  for (const x of sure) acceptMatch(d, x.line.id, x.best!, by)
+  return sure.length
+}
+
+/** Bring in a bank statement exported as CSV: date, description and either one signed amount or debit and credit columns. */
+export function importStatement(d: Data, account: string, text: string, by: string) {
+  const rows = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean)
+  const split = (l: string) => { const out: string[] = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if ((ch === ',' || ch === ';') && !q) { out.push(cur.trim()); cur = '' } else cur += ch } out.push(cur.trim()); return out }
+  const head = split(rows[0] ?? '').map(h => h.toLowerCase())
+  const hasHead = head.some(h => /date|description|narrative|amount|debit|credit|withdrawal|deposit/.test(h))
+  const col = (re: RegExp) => head.findIndex(h => re.test(h))
+  const iDate = hasHead ? Math.max(0, col(/date/)) : 0, iDesc = hasHead ? Math.max(1, col(/desc|narr|detail|particular|remark/)) : 1
+  const iAmt = hasHead ? col(/^amount|amount$/) : 2, iDr = hasHead ? col(/debit|withdraw/) : -1, iCr = hasHead ? col(/credit|deposit/) : -1
+  const money = (s?: string) => { if (!s) return 0; const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /\bdr\b/i.test(s); const n = Number(s.replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? (neg ? -n : n) : 0 }
+  const iso = (s: string) => { const t = s.trim(); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; m = t.match(/^(\d{1,2})[/\-. ](\d{1,2})[/\-. ](\d{2,4})$/); if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; m = t.match(/^(\d{1,2})[\s-]([A-Za-z]{3})[A-Za-z]*[\s-](\d{2,4})$/); if (m) { const mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].toLowerCase()); if (mo >= 0) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${String(mo + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}` } return null }
+  const have = new Set((d.bankFeed ?? []).map(f => `${f.account ?? ACC.bank}|${f.date}|${f.amount}|${f.narrative}`))
+  let added = 0, skipped = 0
+  for (const r of rows.slice(hasHead ? 1 : 0)) {
+    const c = split(r)
+    const date = iso(c[iDate] ?? '')
+    const amount = round2(iAmt >= 0 ? money(c[iAmt]) : money(c[iCr]) - Math.abs(money(c[iDr])))
+    if (!date || !amount) { skipped++; continue }
+    const narrative = (c[iDesc] ?? '').replace(/\s+/g, ' ').toUpperCase().slice(0, 120)
+    const k = `${account}|${date}|${amount}|${narrative}`
+    if (have.has(k)) { skipped++; continue }
+    have.add(k)
+    d.bankFeed = [...(d.bankFeed ?? []), { id: uid('bf'), account, date, narrative, amount }]
+    added++
+  }
+  if (!added && !skipped) fail('No statement lines found. Use columns: date, description, amount (or debit and credit).')
+  if (added) audit(d, by, account, account, 'Bank statement imported', `${added} lines${skipped ? `, ${skipped} skipped (blank or already in)` : ''}`)
+  return { added, skipped }
 }
 
 /* ---------------- 13-week cash flow forecast ---------------- */
@@ -121,15 +159,17 @@ export function cashForecast(idx: Index, on = today(), weeks = 13) {
 export function seedBankFeed(d: Data, idx: Index, T: string) {
   const rec = d.bankRecs[ACC.bank]
   const cleared = new Set(rec?.cleared ?? [])
-  const lines = bankLines(journalFor(idx), ACC.bank).filter(l => !cleared.has(l.key) && l.date <= addDays(T, -1)).slice(-8)
+  const lines = bankLines(journalFor(idx), ACC.bank).filter(l => !cleared.has(l.key) && l.date <= addDays(T, -1))
   const narr = (l: (typeof lines)[number]) => {
     const amt = l.debit - l.credit
     const who = l.memo.replace(/^(Receipt from|Payment to|Refund to|Salary transfer:)\s*/i, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').split(' ').slice(0, 3).join(' ')
     return amt > 0 && /till/i.test(l.memo) ? `CASH DEPOSIT CDM AL QUOZ ${l.docNo}` : amt > 0 && /WALKIN/.test(who) ? `CARD SETTLEMENT MID 440217 ${l.ref}` : amt > 0 ? `IBFT CR ${who} REF ${l.ref || l.docNo}` : /Salar/i.test(l.memo) ? `WPS SALARY TRF ${l.ref}` : `TRF DR ${who} ${l.docNo}`
   }
-  d.bankFeed = lines.map(l => ({ id: uid('bf'), date: addDays(l.date, l.debit > 0 ? 1 : 0) > T ? l.date : addDays(l.date, l.debit > 0 ? 1 : 0), narrative: narr(l), amount: round2(l.debit - l.credit) }))
+  d.bankFeed = lines.map(l => ({ id: uid('bf'), account: ACC.bank, date: l.date, narrative: narr(l), amount: round2(l.debit - l.credit) }))
   // two lines with nothing in the books yet: a customer transfer quoting its invoice, and the monthly bank charge
   const open = d.invoices.filter(i => invoiceBalance(i) > 0 && !i.posShiftId && d.customers.some(c => c.id === i.customerId && c.id !== 'c-walkin')).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
-  if (open) d.bankFeed.push({ id: uid('bf'), date: addDays(T, -1), narrative: `IBFT CR ${(d.customers.find(c => c.id === open.customerId)?.name ?? '').toUpperCase().replace(/[^A-Z ]/g, '').split(' ').slice(0, 3).join(' ')} ${open.no}`, amount: invoiceBalance(open) })
-  d.bankFeed.push({ id: uid('bf'), date: addDays(T, -1), narrative: 'MONTHLY ACCOUNT SERVICE CHARGE INCL VAT', amount: -52.5 })
+  if (open) d.bankFeed.push({ id: uid('bf'), account: ACC.bank, date: addDays(T, -1), narrative: `IBFT CR ${(d.customers.find(c => c.id === open.customerId)?.name ?? '').toUpperCase().replace(/[^A-Z ]/g, '').split(' ').slice(0, 3).join(' ')} ${open.no}`, amount: invoiceBalance(open) })
+  d.bankFeed.push({ id: uid('bf'), account: ACC.bank, date: addDays(T, -1), narrative: 'MONTHLY ACCOUNT SERVICE CHARGE INCL VAT', amount: -52.5 })
+  // the statement balance is the bank's figure, so it includes the two lines not yet in the books
+  if (rec) rec.statementBalance = round2(rec.statementBalance + (open ? invoiceBalance(open) : 0) - 52.5)
 }
