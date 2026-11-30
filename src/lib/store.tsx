@@ -24,7 +24,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'pnl', label: 'Profit & Loss' }, { id: 'balance-sheet', label: 'Balance Sheet' }, { id: 'trial-balance', label: 'Trial Balance' },
     { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'accounts', label: 'Chart of Accounts' },
     { id: 'bills', label: 'Purchase Bills' }, { id: 'supplier-payments', label: 'Supplier Payments' }, { id: 'balances', label: 'Customer Balances' },
-    { id: 'receipts', label: 'Customer Receipts' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'statements', label: 'Statements of Account' }, { id: 'bank', label: 'Bank & Cash' },
+    { id: 'receipts', label: 'Customer Receipts' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'statements', label: 'Statements of Account' }, { id: 'reminders', label: 'Payment Reminders' }, { id: 'bank', label: 'Bank & Cash' },
     { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
     { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'group', label: 'Group Companies' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'period-close', label: 'Period Close' },
     { id: 'currencies', label: 'Currencies & Rates' }, { id: 'fx-revaluation', label: 'Exchange Revaluation' }] },

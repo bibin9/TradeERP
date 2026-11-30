@@ -328,6 +328,25 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Set the dates and click Print statement, or email it.' },
     ] },
   ], terms: ['Statement of account', 'Aging'] },
+  'finance:reminders': { purpose: 'Chase customers who are late paying, in three steps that get firmer each time: a friendly reminder, a firm reminder and a final notice. The screen works out who is due which step today.', steps: [
+    { title: 'See who to chase', clicks: [
+      { do: 'Read the Overdue customers list. Customers due a reminder today are at the top, with the step they are due in the Next step column.' },
+      { do: 'The Risk column (marked AI) shows how likely each customer is to pay late, from how they paid before. Chase the High ones first.' },
+      { do: 'A customer reminded less than 7 days ago shows the date the next step can go.', see: 'For example "Firm reminder from 07 Dec".' },
+    ] },
+    { title: 'Send one reminder', clicks: [
+      { do: 'Click Prepare on the customer\'s row.', see: 'The letter appears, listing every overdue invoice and the total due.' },
+      { do: 'Choose how to send it in Send by: Email, WhatsApp or a printed Letter.' },
+      { do: 'Click Open email draft (or Open in WhatsApp, or Print letter) and send it.' },
+      { do: 'Click Record as sent.', see: 'It is added to Reminders sent, and the next step waits 7 days.' },
+    ] },
+    { title: 'Final notice and putting an account on stop', clicks: [
+      { do: 'For a final notice, tick "Put the account on stop" before Record as sent if you want new orders held.', see: 'Any new sales order for that customer goes On credit hold until Finance releases it in Approvals.' },
+      { do: 'When the customer pays, click Lift stop on their row so orders go through as normal again.' },
+    ] },
+    { title: 'Send every reminder that is due', clicks: [{ do: 'Click Email all due at the top to send and record every reminder due today in one go. Accounts are never put on stop in bulk.' }] },
+  ], mistakes: ['Recording a reminder you did not actually send: the next step then comes too soon.', 'Forgetting to lift the stop after the customer pays: their new orders keep waiting.', 'Sending a reminder for an invoice the customer has disputed. Sort out the dispute first, for example with a credit note.'],
+  flows: ['reminders'], terms: ['Payment reminder', 'Account on stop', 'Aging'], tips: ['Starter has no approval step, so an account on stop cannot take new orders at all until the stop is lifted.'] },
   'finance:bank': { purpose: 'Bank and cash balances, and bank reconciliation: matching your records to the bank statement. The AI suggests matches for you.', steps: [
     { title: 'Bring in the bank statement', clicks: [
       { do: 'Download the statement from your online banking in whatever format it offers: Excel, PDF, CSV, SWIFT MT940 or MT950, or ISO 20022 camt.053 (also camt.052 and camt.054).' },

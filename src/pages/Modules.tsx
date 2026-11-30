@@ -18,6 +18,7 @@ import { CurrenciesPage, RevaluationPage } from './Fx'
 import { GroupPage } from './Group'
 import { EstimatesPage } from './Estimates'
 import { QualityPage, ScorecardsPage } from './Quality'
+import { RemindersPage } from './Reminders'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -334,6 +335,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/vat': return <Vat201Page />
     case 'finance/cheques': return <ChequesPage />
     case 'finance/statements': return <StatementsPage />
+    case 'finance/reminders': return <RemindersPage />
     case 'finance/corporate-tax': return <CorporateTaxPage />
     case 'finance/opening': return <OpeningBalancesPage />
     case 'finance/cost-centres': return <CostCentresPage />

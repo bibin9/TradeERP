@@ -21,6 +21,7 @@ import { seedEstimates } from './estimate'
 import { seedWorkforce } from './eos'
 import { seedAssist } from './ai'
 import { seedQuality } from './quality'
+import { seedReminders } from './reminders'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
 import { seedBankFeed } from './cashai'
@@ -28,7 +29,7 @@ import { createExpenseBill } from './accounting'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 25
+export const DATA_VERSION = 26
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -285,6 +286,7 @@ export function seedData(): Data {
   seedAssist(T, p => { createExpenseBill(d, p) })
   seedBankStatement(d, T)
   seedBankFeed(d, buildIndex(d), T)
+  seedReminders(d, T)
   return d
 }
 

@@ -309,6 +309,14 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   note on how the fix was checked. *Supplier Scorecards* (Procurement): each supplier out of 100 from on-time
   receipts (40), inspection pass rate (30), quantity filled (20) and price against standard cost (10), graded A to D;
   the grade also shows on supplier quote comparisons.
+- **Payment reminders (Finance › Payment Reminders, every edition):** ideas from ERPNext and Business Central dunning.
+  Overdue invoices are chased in three steps: a friendly reminder (from 1 day late), a firm reminder (from 30 days, or
+  after a friendly one went unanswered) and a final notice (from 60 days, or after a firm one). Each step waits 7 days
+  after the last. The letter lists every overdue invoice; send it by email, WhatsApp or a printed letter, then record
+  it. The AI late-payment risk sorts who to chase first. A final notice can put the account **on stop**: new sales
+  orders go on credit hold for Finance (Starter, which has no approvals, refuses them) until the stop is lifted.
+  Once the reminded invoices are paid, the steps start again. Seeded: one customer due a final notice, one waiting a
+  week after a friendly reminder.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

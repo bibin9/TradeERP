@@ -31,6 +31,8 @@ export interface Party {
   internal?: string
   /** Billing currency for this party (blank = AED). */
   currency?: string
+  /** Customers only: put on stop by a final payment reminder; new orders wait for Finance until it is lifted. */
+  onStop?: boolean
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -165,6 +167,7 @@ export interface Data {
   estimates?: import('./estimate').Estimate[]
   settlements?: import('./eos').Settlement[]
   bankFeed?: import('./cashai').FeedLine[]
+  reminders?: import('./reminders').Reminder[]
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]

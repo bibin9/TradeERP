@@ -185,6 +185,24 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'Click Close report once the fix is done.' },
       ] },
     ] },
+  { id: 'reminders', area: 'Money', title: 'Chase late payers: friendly, firm, final notice', who: 'Finance',
+    intro: 'When invoices go past their due date, remind the customer in three steps that get firmer each time. After the final notice you can hold their new orders until they pay.',
+    steps: [
+      { title: 'Check who is late', screen: 'finance:reminders', clicks: [
+        { do: 'Open Finance, then Payment Reminders. Customers due a reminder today are at the top.' },
+        { do: 'Look at the Risk column to decide who to chase first.' },
+      ] },
+      { title: 'Send the reminder', screen: 'finance:reminders', clicks: [
+        { do: 'Click Prepare, choose Email, WhatsApp or Letter, send it, then click Record as sent.', see: 'The step shows in Reminders sent. The next step can go 7 days later if they still have not paid.' },
+      ] },
+      { title: 'Final notice', screen: 'finance:reminders', clicks: [
+        { do: 'For the final notice, tick "Put the account on stop" if you want to hold their orders.', see: 'New sales orders for them wait in Approvals.' },
+      ] },
+      { title: 'They pay', screen: 'finance:receipts', clicks: [
+        { do: 'Record the payment in Customer Receipts.', see: 'The invoices drop off the reminder list.' },
+        { do: 'Go back to Payment Reminders and click Lift stop.' },
+      ] },
+    ], mistakes: ['Skipping straight to a final notice for a good customer who is a few days late. Start friendly.'] },
   { id: 'pdc', area: 'Money', title: 'Post-dated cheques: receive, deposit, clear', who: 'Finance',
     intro: 'Customers often pay with cheques dated weeks ahead. Record the cheque now; it settles the invoice and reaches the bank on its date.',
     steps: [

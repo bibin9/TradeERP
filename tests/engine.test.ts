@@ -880,3 +880,54 @@ test('bank statement formats: SWIFT MT940 and MT950 read back what was written',
   const csv = await B.readStatement('s.csv', new TextEncoder().encode(B.writeCsv(lines, 1000)))
   assert.equal(csv.format, 'CSV'); assert.deepEqual(csv.lines, lines)
 })
+
+test('payment reminders: steps escalate friendly, firm, final; wait between steps; final notice puts the account on stop and holds new orders; paying resets', async () => {
+  const R = await import('../src/lib/reminders')
+  const { addDays } = await import('../src/lib/util')
+  const { invoiceBalance } = await import('../src/lib/engine')
+  const d = seedData()
+  const T = today()
+  const rows = R.dunning(d, T)
+  const reminded = rows.filter(r => r.sent).sort((a, b) => b.sent - a.sent)
+  const palm = reminded[0], majaz = reminded[1], muscat = rows.find(r => !r.sent && r.oldest < 30)!
+  assert.equal(palm.sent, 2)
+  assert.equal(palm.next, 3, 'friendly and firm already sent: final notice next')
+  assert.ok(palm.due)
+  assert.equal(muscat.next, 1, 'under 30 days late, never reminded: friendly')
+  assert.ok(!majaz.due, 'reminded four days ago: wait')
+  assert.equal(majaz.from, addDays(T, 3))
+  assert.throws(() => R.sendReminder(d, majaz.customer.id, { channel: 'Email' }, 'u2'), /Wait until/)
+  assert.ok(!rows.some(r => r.customer.internal), 'group companies are not chased')
+  const txt = R.reminderText(d, muscat.customer.id, 1, muscat.invoices, T)
+  assert.match(txt.subject, /Friendly reminder/)
+  assert.match(txt.body, new RegExp(muscat.invoices[0].inv.no))
+  // a friendly reminder cannot stop an account
+  assert.throws(() => R.sendReminder(d, muscat.customer.id, { channel: 'Email', stop: true }, 'u2'), /Only a final notice/)
+  R.sendReminder(d, muscat.customer.id, { channel: 'WhatsApp' }, 'u2')
+  const m2 = R.dunning(d, T).find(r => r.customer.id === muscat.customer.id)!
+  assert.equal(m2.next, 2, 'an unanswered friendly reminder leads to a firm one')
+  assert.ok(!m2.due)
+  assert.ok(R.dunning(d, addDays(T, 7)).find(r => r.customer.id === muscat.customer.id)!.due, 'due again after 7 days')
+  // final notice with stop: new orders are held for Finance
+  const P = palm.customer.id
+  R.sendReminder(d, P, { channel: 'Letter', stop: true }, 'u2')
+  assert.equal(d.customers.find(c => c.id === P)!.onStop, true)
+  assert.throws(() => R.sendReminder(d, P, { channel: 'Email' }, 'u2'), /final notice has already gone/)
+  const so = createSO(d, { customerId: P, wh: MAIN, lines: [{ sku: 'LED-12', qty: 1, price: 50 }] })
+  assert.equal(so.status, 'On credit hold')
+  assert.match(d.approvals.find(a => a.id === so.approvalId)!.reasons[0], /on stop/)
+  // Starter has no approvals: the order is refused instead
+  d.company.edition = 'starter'
+  assert.throws(() => createSO(d, { customerId: P, wh: MAIN, lines: [{ sku: 'LED-12', qty: 1, price: 50 }] }), /on stop/)
+  d.company.edition = 'business'
+  R.liftStop(d, P, 'u2')
+  assert.equal(createSO(d, { customerId: P, wh: MAIN, lines: [{ sku: 'LED-12', qty: 1, price: 50 }] }).status, 'Confirmed')
+  // once the reminded invoices are paid, the steps start again
+  for (const i of d.invoices.filter(x => x.customerId === muscat.customer.id)) i.paid = i.total - (i.credits ?? 0)
+  assert.ok(!R.dunning(d, T).some(r => r.customer.id === muscat.customer.id))
+  assert.ok(d.invoices.filter(x => x.customerId === muscat.customer.id).every(i => invoiceBalance(i) === 0))
+  // bulk: every due reminder recorded, none puts an account on stop
+  const n = R.sendAllDue(d, 'Email', 'u2', addDays(T, 10)).length
+  assert.ok(n >= 1)
+  assert.ok(!d.customers.some(c => c.onStop))
+})

@@ -195,6 +195,18 @@ export function createSO(d: Data, p: { customerId: string; wh: string; lines: { 
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a selling price for ${l.sku}.`)
   const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round2(l.price) })), createdBy: p.by }
   d.salesOrders.push(so)
+  // an account on stop after a final notice: every new order waits for Finance (Starter has no approvals, so it is refused)
+  if (cust.onStop && !approvalsOn(d.company)) fail(`${cust.name} is on stop after a final notice. Lift the stop in Finance › Payment Reminders once they pay.`)
+  if (cust.onStop) {
+    const by = p.by ?? d.users.find(u => u.roleId === 'sales')?.id ?? d.users[0]?.id ?? ''
+    const value = round2(so.lines.reduce((s, l) => s + l.qty * l.price, 0) * (1 + VAT_RATE))
+    const reason = `Account on stop after a final notice: owes AED ${fmtN(d.invoices.filter(i => i.customerId === cust.id).reduce((s, i) => s + invoiceBalance(i), 0))}`
+    const a = { id: uid('apr'), no: nextNo(d, 'APR'), kind: 'credit' as const, docId: so.id, docNo: so.no, amount: value, reasons: [reason], requestedBy: by, requestedOn: so.date, status: 'Pending' as const }
+    d.approvals.push(a)
+    so.status = 'On credit hold'; so.approvalId = a.id
+    d.audit.push({ id: uid('aud'), at: new Date().toISOString(), userId: by, roleId: d.users.find(u => u.id === by)?.roleId ?? '', docId: so.id, docNo: so.no, action: 'Put on credit hold', detail: reason })
+    return so
+  }
   // credit limit: an order that takes the customer over their limit waits for Finance
   const limit = cust.creditLimit ?? 0
   if (limit > 0 && approvalsOn(d.company)) {

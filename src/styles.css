@@ -1403,3 +1403,15 @@ h4.mt { margin-top: 14px; }
 .help-glossary dt { font-weight: 700; } .help-glossary dd { margin: 0; color: var(--text-2); }
 @media (max-width: 760px) { .help-layout { grid-template-columns: 1fr; } .help-toc { position: static; } .help-btn span { display: none; } .help-page .page-head { flex-direction: column; } }
 .help-terms { margin-bottom: 16px; } .help-terms h4 { margin: 0 0 4px; font-size: 14px; }
+
+/* payment reminders */
+.rem-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 14px; }
+.rem-step { border: 1px solid var(--line); border-left: 4px solid var(--blue, #2563eb); border-radius: 8px; padding: 9px 12px; background: var(--surface); display: grid; gap: 2px; font-size: 13px; }
+.rem-step.l2 { border-left-color: var(--amber, #d97706); }
+.rem-step.l3 { border-left-color: var(--red, #dc2626); }
+.rem-step small, .rem-step span { color: var(--muted); font-size: 12px; }
+.rem-preview { display: grid; gap: 12px; }
+.rem-letter { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--surface-2); max-height: 320px; overflow: auto; }
+.rem-letter pre { font: inherit; font-size: 13px; white-space: pre-wrap; margin: 8px 0 0; }
+.rem-acts { display: inline-flex; gap: 10px; }
+@media (max-width: 760px) { .rem-steps { grid-template-columns: 1fr; } }
