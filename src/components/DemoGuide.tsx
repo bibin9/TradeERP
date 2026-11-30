@@ -110,6 +110,8 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'API: create a key, then call it in the explorer', done: grew('apiKeys'), go: R('settings', 'api') },
     ] },
     { id: 'projects', title: 'Projects and service', minutes: 4, steps: [
+      { label: 'Item variants: stock by wattage and colour', done: seen('inventory', 'variants'), go: R('inventory', 'variants') },
+      { label: 'Point of sale: open a shift, sell, close the drawer (retail)', done: seen('sales', 'pos'), go: R('sales', 'pos') },
       { label: 'Inspect a goods receipt, reject units and decide the non-conformance', done: seen('inventory', 'quality'), go: R('inventory', 'quality') },
       { label: 'Supplier scorecards: on time, quality, filled, price', done: seen('procurement', 'scorecards'), go: R('procurement', 'scorecards') },
       { label: 'Qanat Assist: ask who owes the most, see the forecast and the duplicate bill check', done: seen('reports', 'assist'), go: R('reports', 'assist') },

@@ -112,7 +112,11 @@ export function seedPeopleAndBooks(d: Data, T: string, rnd: Rnd) {
     receiveCustomer(d, inv.id, paid, inv.total < 4000 && rnd() < 0.25 ? ACC.cash : ACC.bank, date)
   }
 
-  // ---------- bank statement for reconciliation: cleared up to 6 days ago; the statement runs to yesterday ----------
+  seedBankStatement(d, T)
+}
+
+/** Bank statement for reconciliation: cleared up to 6 days ago; the statement runs to yesterday. Run again after later demo data posts to the bank. */
+export function seedBankStatement(d: Data, T: string) {
   const idx = buildIndex(d)
   const lines = bankLines(journalFor(idx), ACC.bank)
   const cleared = lines.filter(l => l.date <= addDays(T, -6)).map(l => l.key)

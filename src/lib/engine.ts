@@ -55,7 +55,8 @@ function cleanLines<T extends DocLine>(lines: T[]): T[] {
   for (const l of out) {
     if (!Number.isInteger(l.qty)) fail(`Quantity for ${l.sku} must be a whole number.`)
     if (seen.has(l.sku)) fail(`${l.sku} appears twice. Combine it into one line.`)
-    seen.add(l.sku); item(dRef!, l.sku)
+    seen.add(l.sku)
+    if (item(dRef!, l.sku).hasVariants) fail(`${l.sku} is a template with variants. Choose the size, colour or other variant.`)
   }
   return out
 }

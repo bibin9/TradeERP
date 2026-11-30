@@ -22,6 +22,7 @@ export const MODULE_NEEDS: Partial<Record<ModuleId, IndustryId[]>> = {
 /** Screens that only some industries use. Everything not listed is used by all. Keys are `module:page`. */
 export const PAGE_NEEDS: Record<string, IndustryId[]> = {
   'reports:stock-valuation': STOCK, 'reports:ledger': STOCK, 'reports:in-transit': STOCK, 'reports:low-stock': STOCK, 'reports:stock-aging': STOCK,
+  'sales:pos': ['retail'], 'inventory:variants': ['trading', 'retail'],
   'inventory:quality': ['trading', 'manufacturing', 'contracting'], 'procurement:scorecards': STOCK,
   'inventory:stock': STOCK, 'inventory:transfers': STOCK,
   'procurement:receipts': STOCK, 'procurement:returns': STOCK, 'procurement:landed-costs': ['trading', 'manufacturing', 'retail'],

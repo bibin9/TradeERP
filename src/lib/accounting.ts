@@ -18,6 +18,7 @@ export const ACC = {
 export const CHART: Account[] = [
   { code: '1110', name: 'Emirates NBD Current Account', type: 'Asset', bank: true, system: true },
   { code: '1120', name: 'Petty Cash', type: 'Asset', bank: true, system: true },
+  { code: '1130', name: 'Shop Till Cash', type: 'Asset', bank: true, system: true },
   { code: '1200', name: 'Accounts Receivable', type: 'Asset', system: true },
   { code: '1260', name: 'Staff Advances', type: 'Asset', system: true },
   { code: '1270', name: 'Post-Dated Cheques Received', type: 'Asset', system: true },
@@ -57,6 +58,7 @@ export const CHART: Account[] = [
   { code: '6410', name: 'End-of-Service Benefits', type: 'Expense', system: true },
   { code: '6500', name: 'Visa & Labour Fees', type: 'Expense' },
   { code: '6600', name: 'Bank Charges', type: 'Expense' },
+  { code: '6610', name: 'Cash Over / Short', type: 'Expense', system: true },
   { code: '6700', name: 'Office & Admin', type: 'Expense' },
   { code: '6750', name: 'Materials Consumed (site and showroom)', type: 'Expense' },
   { code: '6800', name: 'Entertainment', type: 'Expense' },

@@ -246,6 +246,19 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   prepaid card through a WPS agent; the card account and the agent's routing code go into the same SIF file.
   *Mission visas* (HR › Visas & Documents): 90-day project permits tied to the project, renewable once, with
   days-left warnings.
+- **Point of sale (retail companies):** ideas from ERPNext's POS Profile and POS Opening/Closing; Sales › Point of
+  Sale. A till belongs to a store warehouse. Open a shift with the float counted in the drawer, then scan a barcode or
+  tap a tile, change quantities and give line discounts (up to 15% at the till; more needs a manager on a sales
+  order). Take cash, card (with the approval code) or both; change is worked out. Each sale is a sales order, delivery
+  and tax invoice to the walk-in customer, so stock, VAT and the ledger move at once; cash goes to 1130 Shop Till Cash,
+  card to the bank. Closing counts the drawer against float plus cash sales, banks the takings and books any difference
+  to 6610 Cash Over / Short (over AED 50 needs a note). Closed shifts list as Z reports; a printable receipt is offered
+  after each sale.
+- **Item variants (trading and retail):** Inventory › Item Variants. A template item (not stocked or sold) has up to two
+  attributes, such as wattage and colour temperature or size and colour, each value with an optional price surcharge.
+  Every combination becomes its own item with SKU, barcode, cost (keeping the template margin), price and stock;
+  orders and the till refuse the template. Stock shows as a grid; repricing the base keeps each surcharge. Seeded: the
+  LED Slim Panel in 3 wattages × 3 colour temperatures, stocked at the Al Quoz showroom.
 - **Quality and supplier performance (trading, manufacturing, contracting; Business and Enterprise):** ideas from
   ERPNext's Quality Inspection, Non Conformance and Supplier Scorecard. *Quality Inspections* (Inventory): templates
   by item category with measured ranges and pass/fail checks; recent goods receipts wait for inspection; the sample

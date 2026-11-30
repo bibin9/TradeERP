@@ -12,6 +12,9 @@ export interface Item {
   /** Lot tracking with shelf life (days, 0 = no expiry), unit serial numbers, and buying/selling units other than the stock unit. */
   batchTracked?: boolean; shelfLifeDays?: number; serialTracked?: boolean; serialPrefix?: string
   uoms?: { uom: string; factor: number }[]
+  /** Item variants: a template (not stocked or sold itself) lists its attributes; each variant names its template and values. */
+  hasVariants?: boolean; attributes?: { name: string; values: { value: string; code: string; priceDelta?: number }[] }[]
+  variantOf?: string; attrs?: Record<string, string>
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean }
@@ -81,7 +84,7 @@ export interface Quotation {
 }
 export interface Invoice {
   id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
-  soId?: string; net: number; vat: number; total: number; paid: number
+  soId?: string; posShiftId?: string; net: number; vat: number; total: number; paid: number
   /** Lines invoiced (from the delivery). Older invoices take them from the sales order. */
   lines?: { sku: string; qty: number; price: number }[]; deliveryNo?: string
   /** Credit notes set off against this invoice. */
@@ -161,6 +164,7 @@ export interface Data {
   portalUsers?: import('./portal').PortalUser[]
   estimates?: import('./estimate').Estimate[]
   settlements?: import('./eos').Settlement[]
+  posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]

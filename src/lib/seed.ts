@@ -3,7 +3,7 @@ import type { Data, Item, Party, EnquirySource } from './types'
 import { ENQUIRY_SOURCES } from './types'
 import { seedRoles, seedUsers } from './access'
 import { CHART } from './accounting'
-import { seedPeopleAndBooks } from './seedBooks'
+import { seedPeopleAndBooks, seedBankStatement } from './seedBooks'
 import { defaultApprovalRules, seedApprovals } from './approvals'
 import { seedBuying } from './buying'
 import { seedSelling } from './selling'
@@ -21,11 +21,13 @@ import { seedEstimates } from './estimate'
 import { seedWorkforce } from './eos'
 import { seedAssist } from './ai'
 import { seedQuality } from './quality'
+import { seedVariants, variantsOf } from './variants'
+import { seedPos } from './pos'
 import { createExpenseBill } from './accounting'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 23
+export const DATA_VERSION = 24
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -272,7 +274,15 @@ export function seedData(): Data {
   seedEstimates(d, T)
   seedWorkforce(d, T)
   seedQuality(d, T)
+  seedVariants(d)
+  // showroom stock of the slim panels: popular sizes in depth, daylight 24W not stocked yet
+  const qtys: Record<string, number> = { '12-30': 24, '12-40': 30, '12-65': 12, '18-30': 18, '18-40': 26, '18-65': 8, '24-30': 6, '24-40': 10 }
+  const vl = variantsOf(d, 'PNL-SLIM').map(v => ({ sku: v.sku, qty: qtys[v.sku.slice(9)] ?? 0, cost: v.cost })).filter(l => l.qty)
+  const vpo = createPO(d, { supplierId: 's1', wh: 'WH-DXB-AQZ', date: addDays(T, -14), expected: addDays(T, -6), lines: vl })
+  receivePO(d, vpo.id, vl.map(l => ({ sku: l.sku, qty: l.qty })), addDays(T, -6))
+  seedPos(d, T)
   seedAssist(T, p => { createExpenseBill(d, p) })
+  seedBankStatement(d, T)
   return d
 }
 

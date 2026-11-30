@@ -1270,3 +1270,24 @@ h4.mt { margin-top: 14px; }
 .assist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 12px; }
 .assist-anom { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .est-suggest { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+
+/* point of sale and variants */
+.pos-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .pos-grid { grid-template-columns: 1fr; } }
+.pos-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; background: var(--surface); }
+.pos-search input { border: 0; outline: 0; flex: 1; font-size: 16px; background: transparent; color: inherit; }
+.pos-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pos-tile { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; color: inherit; font: inherit; }
+.pos-tile:hover:not(:disabled) { border-color: var(--teal); box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 20%, transparent); }
+.pos-tile b { font-size: 13px; line-height: 1.25; }
+.pos-out { opacity: .45; cursor: not-allowed; }
+.pos-qty { display: inline-flex; align-items: center; gap: 6px; }
+.pos-disc { width: 52px; text-align: right; }
+.pos-totals { margin: 12px 0; display: grid; gap: 4px; }
+.pos-totals div { display: flex; justify-content: space-between; }
+.pos-total { font-size: 20px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 6px; }
+.pos-change { font-size: 18px; font-weight: 700; color: var(--teal); }
+.var-matrix th, .var-matrix td { padding: 8px 14px; }
+.var-matrix td { font-size: 16px; font-weight: 600; }
+.var-zero { color: var(--red, #c0392b); }
+.var-matrix { width: auto; min-width: 520px; }
