@@ -116,7 +116,7 @@ export function seedSelling(d: Data, T: string) {
   if (c2) { c2.priceListId = wholesale.id; c2.creditLimit = roomy('c2') }
   if (c3) c3.creditLimit = roomy('c3')
   // close to its limit, so a new order shows the credit hold
-  if (c8) { c8.priceListId = contractor.id; c8.creditLimit = Math.ceil((customerExposure(d, 'c8') + 2000) / 1000) * 1000 }
+  if (c8) { c8.priceListId = contractor.id; c8.creditLimit = Math.round(customerExposure(d, 'c8') + 500) }
   // one return on an older delivered invoice
   const inv = [...d.invoices].filter(i => i.date <= addDays(T, -20)).sort((a, b) => b.date.localeCompare(a.date)).find(i => invoiceLines(d, i).some(l => l.qty >= 4))
   if (inv) {

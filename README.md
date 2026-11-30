@@ -172,6 +172,16 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Industries:** Settings › Company Profile. Tick one or more of Trading, Retail, Services, Manufacturing and
   Contracting; screens none of them use are hidden for everyone (Services alone hides the stock screens).
   Single screens can be switched back on under *Fine-tune*.
+- **Selling depth:** **price lists** (Sales › Price Lists: Standard, Wholesale, Contractor, or your own made by
+  adjusting another list by a percentage; edit any price in the grid, margin shown beside it) assigned per customer,
+  so quotations and orders start at the customer's price and discount approvals are measured against it.
+  **Credit limits** on customers: an order that takes a customer over their limit (owed plus on order, VAT included)
+  waits on credit hold for the Owner or Finance Manager. **Partial delivery:** deliver part of an order now and the
+  rest later; each delivery has its own delivery note and tax invoice. **Sales returns:** Return goods on an invoice
+  puts stock back at the cost it left at and issues a credit note that reverses revenue and output VAT (also in the
+  VAT 201 boxes by emirate and in gross margin). A paid invoice that goes into credit can be refunded.
+  **Printable documents:** tax invoice (bilingual title, both TRNs, VAT per line), proforma invoice, credit note and
+  delivery note, through the browser's print dialog, which also saves as PDF.
 - **Set up on the sign-in screen:** before signing in, tick what the company does (Trading, Retail, Services,
   Manufacturing, Contracting) and pick an edition. **Starter** (1 to 5 users) has no approval steps and leaves out
   supplier quote comparison, the pipeline, payroll, attendance, gratuity and the audit log; **Business** has everything;

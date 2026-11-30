@@ -1103,3 +1103,8 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 .demo-card li.done .demo-step { text-decoration: line-through; }
 .demo-card li.done { text-decoration: none; }
 .demo-go { width: 24px; height: 24px; flex: none; color: var(--teal); }
+.banner { padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; font-size: 13.5px; background: var(--surface-3); }
+.banner.warn { background: #fff4e5; color: #7c2d12; border: 1px solid #fcd9a8; }
+html.dark .banner.warn, [data-theme="dark"] .banner.warn { background: #3a2a14; color: #fde7c7; border-color: #6b4a1d; }
+.pl-input { width: 92px; text-align: end; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.pl-grid td { white-space: nowrap; }

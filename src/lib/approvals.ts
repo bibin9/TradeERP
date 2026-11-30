@@ -1,6 +1,6 @@
 import type { DrawerSpec } from './store'
 import type { Data, Approval, ApprovalRules, Quotation, PurchaseOrder, AppUser } from './types'
-import { nextNo, PostingError, docValue, createPO, createEnquiry, quoteEnquiry } from './engine'
+import { nextNo, PostingError, docValue, createPO, createEnquiry, quoteEnquiry, priceFor } from './engine'
 import { addDays, round2, today, uid } from './util'
 import { approvalsOn } from './industry'
 
@@ -20,13 +20,15 @@ export function audit(d: Data, userId: string, docId: string, docNo: string, act
 export const historyOf = (d: Data, docId: string) => d.audit.filter(a => a.docId === docId).sort((a, b) => (a.at < b.at ? 1 : -1))
 
 /** Discount of each quoted line against list price, and margin against cost. */
-export function quoteChecks(d: Data, q: { lines: { sku: string; qty: number; price: number }[] }, userId: string) {
+export function quoteChecks(d: Data, q: { customerId?: string; lines: { sku: string; qty: number; price: number }[] }, userId: string) {
   const r = rulesOf(d)
   const lines = q.lines.map(l => {
     const it = d.items.find(i => i.sku === l.sku)!
-    const disc = it.price ? (it.price - l.price) / it.price : 0
+    // discount is measured against the customer's own price list, so list prices do not need approval
+    const list = priceFor(d, q.customerId, l.sku)
+    const disc = list ? (list - l.price) / list : 0
     const margin = l.price ? (l.price - it.cost) / l.price : 0
-    return { sku: l.sku, list: it.price, price: l.price, cost: it.cost, disc, margin }
+    return { sku: l.sku, list, price: l.price, cost: it.cost, disc, margin }
   })
   const limit = (r.discountPct[roleOf(d, userId)] ?? 0) / 100
   const maxDisc = Math.max(0, ...lines.map(l => l.disc))

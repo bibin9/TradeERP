@@ -4,7 +4,7 @@
 import type { BuilderSpec, Cond, ModuleId } from '../lib/types'
 export type { BuilderSpec, Cond, Op } from '../lib/types'
 import type { DrawerSpec } from '../lib/store'
-import { avgCostAsOf, invoiceBalance, key, stockAsOf, type Index } from '../lib/engine'
+import { avgCostAsOf, customerExposure, invoiceBalance, invoiceLines, key, stockAsOf, type Index } from '../lib/engine'
 import { billBalance, journalFor } from '../lib/accounting'
 import { daysBetween, round2, today } from '../lib/util'
 
@@ -39,11 +39,11 @@ export const SOURCES: Source[] = [
     fields: [F('invoice', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('customer', 'Customer'), F('branch', 'Branch'), F('warehouse', 'Warehouse'), F('sku', 'SKU'), F('item', 'Item'), F('category', 'Category'), F('group', 'Stock group'),
       F('qty', 'Qty', 'qty'), F('rate', 'Rate', 'aed'), F('amount', 'Amount', 'aed'), F('vat', 'VAT', 'aed'), F('cost', 'Cost', 'aed'), F('margin', 'Gross profit', 'aed')],
     defaults: ['invoice', 'date', 'customer', 'sku', 'item', 'qty', 'rate', 'amount', 'vat'],
-    rows: idx => idx.data.salesOrders.filter(s => s.invoiceId).flatMap(so => {
-      const inv = idx.data.invoices.find(i => i.id === so.invoiceId); if (!inv) return []
-      return so.lines.map(l => {
-        const it = idx.items.get(l.sku); const amount = round2(l.qty * l.price); const cost = round2(l.qty * avgCostAsOf(idx, l.sku, so.delivery?.date ?? inv.date))
-        return { _id: inv.id + l.sku, _open: { kind: 'invoice', id: inv.id }, invoice: inv.no, date: inv.date, month: month(inv.date), customer: idx.customers.get(so.customerId)?.name, branch: idx.branches.get(inv.branchId)?.name, warehouse: idx.whs.get(so.wh)?.name,
+    rows: idx => idx.data.invoices.flatMap(inv => {
+      const so = idx.data.salesOrders.find(s => s.id === inv.soId)
+      return invoiceLines(idx.data, inv).map(l => {
+        const it = idx.items.get(l.sku); const amount = round2(l.qty * l.price); const cost = round2(l.qty * avgCostAsOf(idx, l.sku, inv.date))
+        return { _id: inv.id + l.sku, _open: { kind: 'invoice', id: inv.id }, invoice: inv.no, date: inv.date, month: month(inv.date), customer: idx.customers.get(inv.customerId)?.name, branch: idx.branches.get(inv.branchId)?.name, warehouse: so ? idx.whs.get(so.wh)?.name : '',
           sku: l.sku, item: it?.name, category: it?.category, group: it?.group, qty: l.qty, rate: l.price, amount, vat: round2(amount * 0.05), cost, margin: round2(amount - cost) }
       })
     }),
@@ -148,13 +148,13 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'customers', label: 'Customers', module: 'crm', doc: 'Customer',
-    fields: [F('code', 'Code'), F('name', 'Customer'), F('city', 'City'), F('trn', 'TRN'), F('stage', 'Stage'), F('creditDays', 'Credit days', 'num'), F('invoiced', 'Invoiced', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('overdue', 'Overdue', 'aed'), F('invoices', 'Invoices', 'num'), F('lastInvoice', 'Last invoice', 'date')],
+    fields: [F('code', 'Code'), F('name', 'Customer'), F('city', 'City'), F('trn', 'TRN'), F('stage', 'Stage'), F('creditDays', 'Credit days', 'num'), F('invoiced', 'Invoiced', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('overdue', 'Overdue', 'aed'), F('invoices', 'Invoices', 'num'), F('lastInvoice', 'Last invoice', 'date'), F('creditLimit', 'Credit limit', 'aed'), F('available', 'Credit available', 'aed'), F('priceList', 'Price list')],
     defaults: ['code', 'name', 'city', 'invoiced', 'outstanding', 'overdue'],
     rows: idx => idx.data.customers.map(c => {
       const inv = idx.data.invoices.filter(i => i.customerId === c.id)
       return { _id: c.id, _open: { kind: 'party', type: 'customers', id: c.id }, code: c.code, name: c.name, city: c.city, trn: c.trn, stage: c.stage ?? 'Customer', creditDays: c.creditDays,
         invoiced: round2(inv.reduce((s, i) => s + i.total, 0)), outstanding: round2(inv.reduce((s, i) => s + invoiceBalance(i), 0)), overdue: round2(inv.filter(i => i.dueDate < today()).reduce((s, i) => s + invoiceBalance(i), 0)),
-        invoices: inv.length, lastInvoice: inv.map(i => i.date).sort().pop() ?? '' }
+        invoices: inv.length, lastInvoice: inv.map(i => i.date).sort().pop() ?? '', creditLimit: c.creditLimit ?? 0, available: c.creditLimit ? round2(c.creditLimit - customerExposure(idx.data, c.id)) : 0, priceList: idx.data.priceLists?.find(p => p.id === c.priceListId)?.name ?? 'Standard selling' }
     }),
   },
   {
@@ -292,8 +292,9 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Opportunity Summary by Source', erp: 'Opportunity Summary by Sales Stage', what: 'Enquiries per source.', target: P('enquiries', ['source', 'value'], { groupBy: 'source', chart: 'pie' }) },
     { name: 'Sales Person-wise Quotations', erp: 'Sales Person-wise Transaction Summary', what: 'Quotations per sales person.', target: P('quotations', ['owner', 'value'], { groupBy: 'owner', chart: 'bar' }) },
     { name: 'Sales Pipeline Analytics', what: 'Deal value by stage.', target: P('deals', ['stage', 'value'], { groupBy: 'stage', chart: 'bar' }) },
-    { name: 'Customer Credit Balance', what: 'Credit limit against outstanding.', target: { later: 'Phase 2' } },
-    { name: 'Delivery Note Trends', what: 'Deliveries by month.', target: { later: 'Phase 2' } },
+    { name: 'Customer Credit Balance', what: 'Credit limit against what each customer owes and has on order.', target: P('customers', ['name', 'creditLimit', 'outstanding', 'available', 'priceList'], { conds: [{ field: 'creditLimit', op: '>', value: '0' }] }) },
+    { name: 'Delivery Note Trends', what: 'Invoiced deliveries by month.', target: P('sales-items', ['month', 'qty', 'amount'], { groupBy: 'month', chart: 'line' }) },
+    { name: 'Sales Returns', erp: 'Sales Return (credit notes)', what: 'Credit notes by customer and reason.', target: { page: ['sales', 'returns'] } },
   ] },
   { area: 'Buying', module: 'procurement', reports: [
     { name: 'Purchase Analytics', what: 'Purchases by month.', target: P('purchase-bills', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
@@ -344,7 +345,7 @@ export function builderLink(spec: Omit<BuilderSpec, 'id' | 'name'> & { id?: stri
 }
 /** List screens that can open as a report in the builder: `module:page` → source. */
 export const LIST_SOURCE: Record<string, string> = {
-  'sales:invoices': 'sales-invoices', 'sales:orders': 'so-items', 'sales:quotations': 'quotations', 'sales:enquiries': 'enquiries',
+  'sales:invoices': 'sales-invoices', 'sales:price-lists': 'items', 'sales:orders': 'so-items', 'sales:quotations': 'quotations', 'sales:enquiries': 'enquiries',
   'procurement:orders': 'po-items', 'procurement:requests': 'material-requests', 'finance:bills': 'purchase-bills', 'finance:receipts': 'payments', 'finance:supplier-payments': 'payments',
   'finance:journal': 'gl', 'finance:ledger': 'gl', 'inventory:items': 'items', 'inventory:stock': 'stock-balance', 'crm:customers': 'customers', 'crm:suppliers': 'suppliers', 'crm:pipeline': 'deals',
   'hr:employees': 'employees', 'hr:payroll': 'salary', 'hr:attendance': 'attendance', 'hr:documents': 'employees',

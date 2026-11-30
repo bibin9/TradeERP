@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FileText, Trophy } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { createDeal, moveDeal, convertDeal, dealValue, VAT_RATE } from '../lib/engine'
+import { priceFor } from '../lib/engine'
 import { DEAL_STAGES, STAGE_PROBABILITY, type DealStage } from '../lib/types'
 import { Drawer, Field, KV, Section, Badge } from '../components/ui'
 import { Btn, LineEditor, Actions, type EditLine } from './common'
@@ -63,7 +64,7 @@ export function DealNew({ preset }: { preset?: { stage?: string } }) {
         <Field label="Expected close"><input type="date" value={f.expectedClose} onChange={e => setF({ ...f, expectedClose: e.target.value })} /></Field>
         <Field label="Ship from"><select value={f.wh} onChange={e => setF({ ...f, wh: e.target.value })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="Quoted price" defaultAmount={i => i.price} />
+      <LineEditor lines={lines} onChange={setLines} amountLabel="Quoted price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
       <div className="totals"><b>Deal value {fmtAED(value)}</b></div>
     </Drawer>
   )

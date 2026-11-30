@@ -6,7 +6,8 @@ import { InlineNumber, DensityToggle } from '../components/TableBits'
 import { t } from '../lib/i18n'
 import { updateItem } from '../lib/engine'
 import { useApp, moduleById, type Route } from '../lib/store'
-import { key, invoiceBalance, avgCostAsOf, whInScope, docValue } from '../lib/engine'
+import { key, invoiceBalance, avgCostAsOf, whInScope, docValue, deliveriesOf } from '../lib/engine'
+import { invoiceStatus } from '../lib/selling'
 import { quoteStatus } from '../drawers/Quotes'
 import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash, VatSummary } from './Finance'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
@@ -16,6 +17,7 @@ import { daysBetween, fmtAED, fmtQty, today, cx } from '../lib/util'
 import type { ModuleId } from '../lib/types'
 import { findItem } from '../drawers/common'
 import { Pipeline } from './Pipeline'
+import { PriceLists, SalesReturns } from './Selling'
 
 function ListPage({ title, sub, cols, rows, onRow, actions, tabs, search = true, empty, scope = true, rowActions }: {
   title: string; sub?: string; cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; actions?: React.ReactNode
@@ -207,17 +209,17 @@ function SalesOrders() {
   const scope = useWhScope()
   const [tab, setTab] = useState('All')
   const rows: Row[] = [...idx.data.salesOrders].reverse().filter(s => scope.has(s.wh) && (tab === 'All' || s.status === tab)).map(s => ({
-    _id: s.id, no: s.no, date: s.date, customer: idx.customers.get(s.customerId)?.name, wh: idx.whs.get(s.wh)?.name, status: s.status, delivered: s.delivery?.date ?? '', value: s.lines.reduce((a, l) => a + l.qty * l.price, 0),
+    _id: s.id, no: s.no, date: s.date, customer: idx.customers.get(s.customerId)?.name, wh: idx.whs.get(s.wh)?.name, status: s.status, delivered: deliveriesOf(s).map(x => x.event.date).pop() ?? '', value: s.lines.reduce((a, l) => a + l.qty * l.price, 0),
   }))
   return <ListPage title="Sales Orders" sub="Confirm orders and deliveries. Deliveries issue stock and raise an invoice." rows={rows} onRow={r => openDrawer({ kind: 'so', id: r._id })}
-    tabs={{ value: tab, set: setTab, options: ['All', 'Confirmed', 'Delivered'] }}
+    tabs={{ value: tab, set: setTab, options: ['All', 'Confirmed', 'Partly delivered', 'On credit hold', 'Delivered'] }}
     actions={<Btn perm={['sales', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'so-new' })}>New sales order</Btn>}
     cols={[{ key: 'no', label: 'Order' }, { key: 'date', label: 'Ordered', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'wh', label: 'Ship from' }, { key: 'delivered', label: 'Delivered', type: 'date' }, { key: 'value', label: 'Net value', type: 'aed', total: true }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
 }
 function Invoices() {
   const { idx, openDrawer, prefs } = useApp()
   const rows: Row[] = [...idx.data.invoices].reverse().filter(i => prefs.branch === 'all' || i.branchId === prefs.branch).map(i => ({ _id: i.id, no: i.no, date: i.date, due: i.dueDate, customer: idx.customers.get(i.customerId)?.name, branch: idx.branches.get(i.branchId)?.name, total: i.total, balance: invoiceBalance(i),
-    status: invoiceBalance(i) <= 0 ? 'Paid' : i.dueDate < today() ? 'Overdue' : 'Open' }))
+    status: invoiceStatus(i) }))
   return <ListPage title="Invoices" sub="Seeded and delivery-generated invoices. Values include 5% VAT (demo scope)." rows={rows} onRow={r => openDrawer({ kind: 'invoice', id: r._id })}
     cols={[{ key: 'no', label: 'Invoice' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'due', label: 'Due', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'branch', label: 'Branch' }, { key: 'total', label: 'Total', type: 'aed', total: true }, { key: 'balance', label: 'Balance', type: 'aed', total: true }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
 }
@@ -299,6 +301,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'sales/quotations': return <Quotations />
     case 'sales/orders': return <SalesOrders />
     case 'sales/invoices': return <Invoices />
+    case 'sales/returns': return <SalesReturns />
+    case 'sales/price-lists': return <PriceLists />
     case 'finance/pnl': return <ProfitLoss />
     case 'finance/balance-sheet': return <BalanceSheetPage />
     case 'finance/trial-balance': return <TrialBalancePage />

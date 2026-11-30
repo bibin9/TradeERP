@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../lib/store'
-import { addAccount, addBranch, addItem, addParty, addWarehouse, invoiceBalance, updateItem, updateParty, UOMS } from '../lib/engine'
+import { addAccount, addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty, UOMS } from '../lib/engine'
 import type { AccountType, Item, LeadStage, Party, Uom } from '../lib/types'
 import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
@@ -38,7 +38,7 @@ export function PartyForm({ type, id }: { type: 'customers' | 'suppliers'; id?: 
   const { idx, act, openDrawer } = useApp()
   const existing = id ? idx.data[type].find(p => p.id === id) : undefined
   const [f, setF] = useState<Omit<Party, 'id' | 'code'>>(existing ?? { name: '', contact: '', phone: '', email: '', city: 'Dubai', trn: '', creditDays: 30, stage: type === 'customers' ? 'Lead' : undefined })
-  const s = (k: keyof Party) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: k === 'creditDays' ? Number(e.target.value) : e.target.value }))
+  const s = (k: keyof Party) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: k === 'creditDays' || k === 'creditLimit' ? Number(e.target.value) : k === 'priceListId' ? (e.target.value || undefined) : e.target.value }))
   const label = type === 'customers' ? 'customer' : 'supplier'
   const save = () => {
     let newId = id ?? ''
@@ -55,6 +55,8 @@ export function PartyForm({ type, id }: { type: 'customers' | 'suppliers'; id?: 
         <Field label="City / emirate"><input value={f.city} onChange={s('city')} /></Field>
         <Field label="TRN (VAT number)"><input value={f.trn} onChange={s('trn')} /></Field>
         <Field label="Credit terms (days)"><input type="number" min={0} value={f.creditDays} onChange={s('creditDays')} /></Field>
+        {type === 'customers' && <Field label="Credit limit (AED, 0 = none)"><input type="number" min={0} step={1000} value={f.creditLimit ?? 0} onChange={s('creditLimit')} data-testid="party-credit-limit" /></Field>}
+        {type === 'customers' && <Field label="Price list"><select value={f.priceListId ?? ''} onChange={s('priceListId')} data-testid="party-price-list"><option value="">Standard selling</option>{(idx.data.priceLists ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Lead stage"><select value={f.stage} onChange={s('stage')}>{STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>}
       </div>
     </Drawer>
@@ -70,7 +72,7 @@ export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: s
   return (
     <Drawer wide title={<>{p.name} {p.stage && <StatusBadge status={p.stage} />}</>} subtitle={`${p.code} · ${p.city}`}
       footer={<Actions><Btn variant="primary" onClick={() => openDrawer({ kind: 'party-edit', type, id })}>Edit details</Btn></Actions>}>
-      <KV items={[['Contact', p.contact], ['Phone', p.phone], ['Email', p.email], ['TRN', p.trn || '—'], ['Credit terms', `${p.creditDays} days`], ...(type === 'customers' ? [['Balance due', <b key="b">{fmtAED(bal)}</b>] as [string, React.ReactNode]] : [])]} />
+      <KV items={[['Contact', p.contact], ['Phone', p.phone], ['Email', p.email], ['TRN', p.trn || '—'], ['Credit terms', `${p.creditDays} days`], ...(type === 'customers' ? [['Balance due', <b key="b">{fmtAED(bal)}</b>] as [string, React.ReactNode], ['Credit limit', p.creditLimit ? `${fmtAED(p.creditLimit)} · ${fmtAED(Math.max(0, p.creditLimit - customerExposure(idx.data, p.id)))} available` : 'No limit'] as [string, React.ReactNode], ['Price list', idx.data.priceLists?.find(x => x.id === p.priceListId)?.name ?? 'Standard selling'] as [string, React.ReactNode]] : [])]} />
       {type === 'customers' && <Section title="Lead stage">
         <div className="seg" role="group" aria-label="Lead stage">{STAGES.map(s => <button key={s} className={p.stage === s ? 'on' : ''} onClick={() => act(d => updateParty(d, 'customers', id, { stage: s }), `Stage set to ${s}.`)}>{s}</button>)}</div>
       </Section>}

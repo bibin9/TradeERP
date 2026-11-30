@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FileText, Send, X, CheckCircle2, MessageSquareText } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { createEnquiry, quoteEnquiry, loseEnquiry, acceptQuote, declineQuote, quoteExpired, docValue, VAT_RATE } from '../lib/engine'
+import { priceFor } from '../lib/engine'
 import { ENQUIRY_SOURCES, type EnquirySource, type Quotation } from '../lib/types'
 import { Drawer, Field, Section, StatusBadge, DocStepper, AsideBlock, AsideRow } from '../components/ui'
 import { Btn, LineEditor, Actions, type EditLine } from './common'
@@ -80,7 +81,7 @@ export function EnquiryNew() {
         <Field label="Owner"><input list="enq-owners" value={f.owner} onChange={e => setF({ ...f, owner: e.target.value })} /><datalist id="enq-owners">{owners.map(o => <option key={o} value={o} />)}</datalist></Field>
         <Field label="Ship from"><select value={f.wh} onChange={e => setF({ ...f, wh: e.target.value })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="List price" defaultAmount={i => i.price} />
+      <LineEditor lines={lines} onChange={setLines} amountLabel="List price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
     </Drawer>
   )
 }

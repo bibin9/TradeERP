@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send, Undo2 } from 'lucide-react'
+import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send, Undo2, Printer } from 'lucide-react'
 import { useApp, useScope, defaultFilters } from '../lib/store'
 import { recordPayment, unbilledReceipts, billBalance } from '../lib/accounting'
-import { createTransfer, dispatchTransfer, receiveTransfer, receivePO, createSO, deliverSO, key, suggestQty, avgCostAsOf, invoiceBalance, VAT_RATE } from '../lib/engine'
+import { createTransfer, dispatchTransfer, receiveTransfer, receivePO, createSO, deliverSO, key, suggestQty, avgCostAsOf, invoiceBalance, VAT_RATE, deliveriesOf, deliveredQty, soOutstanding, invoiceLines, priceFor } from '../lib/engine'
+import { invoiceStatus, proformaFor, refundCustomer, returnableOnInvoice } from '../lib/selling'
+import { printDocument } from '../lib/printDoc'
+import type { Invoice } from '../lib/types'
 import { Drawer, StatusBadge, KV, Field, Section, Badge, DocStepper, AsideBlock, AsideRow, type DocNav } from '../components/ui'
 import type { DrawerSpec } from '../lib/store'
 import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
@@ -373,14 +376,14 @@ export function SONew() {
   const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : idx.data.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
   const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
-  const save = () => { let id = ''; if (act(d => { const so = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }); id = so.id; audit(d, user.id, so.id, so.no, 'Created') }, 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  const save = () => { let id = '', held = false; if (act(d => { const so = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })), by: user.id }); id = so.id; held = so.status === 'On credit hold'; audit(d, user.id, so.id, so.no, 'Created') }, () => held ? 'Sales order saved on credit hold: it takes the customer over their credit limit. Finance has been asked to release it.' : 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
   return (
-    <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save}>Confirm sales order</Btn></Actions>}>
+    <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="so-save">Confirm sales order</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Customer"><select value={customerId} onChange={e => setCust(e.target.value)}><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</select></Field>
-        <WhSelect label="Ship from" value={wh} onChange={setWh} />
+        <Field label="Customer"><select value={customerId} onChange={e => setCust(e.target.value)} data-testid="so-customer"><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</select></Field>
+        <WhSelect label="Ship from" value={wh} onChange={setWh} testid="so-wh" />
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => i.price} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />
+      <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, customerId, i.sku)} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />
       <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
     </Drawer>
   )
@@ -389,42 +392,62 @@ export function SOView({ id }: { id: string }) {
   const { idx, act, openDrawer, busy, user } = useApp()
   const so = idx.data.salesOrders.find(x => x.id === id)
   const nav = useDocNav('Sales order', idx.data.salesOrders, id, 'so')
+  const [part, setPart] = useState<Record<string, string>>({})
   if (!so) return <Drawer title="Sales order not found"><p>This order no longer exists.</p></Drawer>
-  const inv = idx.data.invoices.find(i => i.id === so.invoiceId)
-  const bal = inv ? invoiceBalance(inv) : 0
+  const dels = deliveriesOf(so)
+  const invs = dels.map(x => idx.data.invoices.find(i => i.id === x.invoiceId)).filter(Boolean) as Invoice[]
+  const bal = invs.reduce((s, i) => s + invoiceBalance(i), 0)
   const net = so.lines.reduce((s, l) => s + l.qty * l.price, 0)
+  const out = soOutstanding(so)
+  const canDeliver = so.status === 'Confirmed' || so.status === 'Partly delivered'
+  const hold = so.status === 'On credit hold'
+  const deliver = (lines?: { sku: string; qty: number }[]) => act(d => { const inv = deliverSO(d, so.id, today(), lines); audit(d, user.id, so.id, so.no, lines ? 'Part delivered and invoiced' : 'Delivered and invoiced', inv.no) }, () => lines ? 'Part delivery confirmed. Stock issued and an invoice raised for what went out.' : 'Delivery confirmed. Stock issued and invoice raised.')
+  const proforma = () => { const p = proformaFor(idx.data, so.id); printDocument(idx.data, { kind: 'proforma', no: `PF-${so.no}`, date: today(), customerId: so.customerId, lines: p.lines, meta: [['Sales order', so.no], ['Order date', fmtDate(so.date)], ['Valid until', fmtDate(p.validUntil)]], note: 'Proforma invoice for advance payment. This is not a tax invoice; a tax invoice is issued on delivery.' }) }
+  const lastDl = dels[dels.length - 1]
   return (
     <Drawer wide nav={nav} title={<>{so.no} <StatusBadge status={so.status} /></>}
       head={<DocStepper steps={[
-        { label: 'Confirmed', sub: fmtDate(so.date), state: 'done' },
-        { label: 'Delivered', sub: so.delivery ? fmtDate(so.delivery.date) : 'Stock reserved', state: so.delivery ? 'done' : 'current' },
-        { label: 'Invoiced', sub: inv ? inv.no : '', state: inv ? 'done' : 'todo' },
-        { label: 'Paid', sub: inv ? (bal <= 0 ? 'Settled' : `${fmtAED(bal)} due ${fmtDate(inv.dueDate)}`) : '', state: inv && bal <= 0 ? 'done' : inv ? 'current' : 'todo' },
+        { label: hold ? 'On credit hold' : 'Confirmed', sub: fmtDate(so.date), state: hold ? 'current' : 'done' },
+        { label: 'Delivered', sub: lastDl ? `${dels.length > 1 ? dels.length + ' deliveries, last ' : ''}${fmtDate(lastDl.event.date)}` : hold ? 'Waiting for release' : 'Stock reserved', state: so.status === 'Delivered' ? 'done' : dels.length ? 'current' : hold ? 'todo' : 'current' },
+        { label: 'Invoiced', sub: invs.map(i => i.no).join(', '), state: invs.length ? 'done' : 'todo' },
+        { label: 'Paid', sub: invs.length ? (bal <= 0 ? 'Settled' : `${fmtAED(bal)} due`) : '', state: invs.length && bal <= 0 && so.status === 'Delivered' ? 'done' : invs.length ? 'current' : 'todo' },
       ]} />}
       aside={<>
         <PartyBlock title="Customer" id={so.customerId} type="customers" />
         <AsideBlock title="Shipping">
           <AsideRow label="Warehouse">{idx.whs.get(so.wh)?.name}</AsideRow>
           <AsideRow label="Branch">{idx.branches.get(idx.whs.get(so.wh)!.branchId)?.name}</AsideRow>
-          <AsideRow label="Delivery note">{so.delivery?.no ?? 'Not yet'}</AsideRow>
+          <AsideRow label="Delivery notes">{dels.length ? dels.map(x => x.event.no).join(', ') : 'Not yet'}</AsideRow>
         </AsideBlock>
         <AsideBlock title="Amounts">
           <AsideRow label="Total incl. VAT">{fmtAED(net * (1 + VAT_RATE))}</AsideRow>
           {so.quoteId && <AsideRow label="From quotation"><button className="link" onClick={() => openDrawer({ kind: 'quote', id: so.quoteId! })}>{idx.data.quotations.find(q => q.id === so.quoteId)?.no}</button></AsideRow>}
-          {inv && <AsideRow label="Invoice"><button className="link" onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>{inv.no}</button></AsideRow>}
-          {inv && <AsideRow label="Balance due">{fmtAED(bal)}</AsideRow>}
+          {invs.map(inv => <AsideRow key={inv.id} label="Invoice"><button className="link" onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>{inv.no}</button></AsideRow>)}
+          {invs.length > 0 && <AsideRow label="Balance due">{fmtAED(bal)}</AsideRow>}
         </AsideBlock>
       </>} subtitle={<>{idx.customers.get(so.customerId)?.name} · ship from {idx.whs.get(so.wh)?.name} · ordered {fmtDate(so.date)}</>}
       footer={<Actions>
-        {so.status === 'Confirmed' && <Btn perm={['sales', 'post']} variant="primary" icon={<Truck size={16} />} disabled={busy} data-testid="so-deliver" onClick={() => act(d => { const inv = deliverSO(d, so.id); audit(d, user.id, so.id, so.no, 'Delivered and invoiced', inv.no) }, 'Delivery confirmed. Stock issued and invoice raised.')}>Confirm delivery</Btn>}
-        {inv && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>Open invoice {inv.no}</Btn>}
+        {canDeliver && <Btn perm={['sales', 'post']} variant="primary" icon={<Truck size={16} />} disabled={busy} data-testid="so-deliver" onClick={() => deliver()}>{dels.length ? 'Deliver the rest' : 'Confirm delivery'}</Btn>}
+        {out.length > 0 && so.status !== 'Cancelled' && <Btn icon={<Printer size={16} />} onClick={proforma} data-testid="so-proforma">Proforma invoice</Btn>}
+        {invs.length === 1 && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'invoice', id: invs[0].id })}>Open invoice {invs[0].no}</Btn>}
       </Actions>}>
+      {hold && <div className="banner warn" data-testid="so-hold"><b>On credit hold.</b> This order takes the customer over their credit limit. The Owner or Finance Manager can release it below; until then it cannot be delivered.</div>}
+      {hold && <ApprovalBox approvalId={so.approvalId} />}
       <Section title="Lines">
-        <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Line total</th></tr></thead>
-          <tbody>{so.lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+        <table className="dt"><thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Unit price</th><th className="num">Line total</th>{canDeliver && dels.length + 1 > 0 && <th className="num">Deliver now</th>}</tr></thead>
+          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.qty - left)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
+            {canDeliver && <td className="num"><input type="number" min={0} max={left} disabled={!left} value={part[l.sku] ?? ''} placeholder={String(left)} style={{ width: 76 }} onChange={e => setPart({ ...part, [l.sku]: e.target.value })} aria-label={`Deliver now ${l.sku}`} data-testid={`so-part-${l.sku}`} /></td>}</tr> })}</tbody></table>
         <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
-        {so.delivery ? <p className="small">Delivered on {fmtDate(so.delivery.date)} under <b>{so.delivery.no}</b>. The issue appears in the Stock Movement Ledger.</p> : <p className="muted small">Confirmed orders reserve stock, reducing available quantity until delivery.</p>}
+        {canDeliver && <div className="inline-form"><span className="muted small">Deliver only part of the order: enter the quantities going out now.</span>
+          <Btn perm={['sales', 'post']} disabled={busy || !Object.values(part).some(v => Number(v) > 0)} data-testid="so-deliver-part" onClick={() => { if (deliver(Object.entries(part).map(([sku, v]) => ({ sku, qty: Number(v) || 0 })).filter(x => x.qty > 0))) setPart({}) }}>Deliver these quantities</Btn></div>}
+        {!dels.length && !hold && <p className="muted small">Confirmed orders reserve stock, reducing available quantity until delivery.</p>}
       </Section>
+      {dels.length > 0 && <Section title={`Deliveries (${dels.length})`}>
+        <table className="dt"><thead><tr><th>Delivery note</th><th>Date</th><th>Items</th><th>Invoice</th><th /></tr></thead>
+          <tbody>{dels.map(x => { const inv = idx.data.invoices.find(i => i.id === x.invoiceId); return <tr key={x.event.id}><td>{x.event.no}</td><td>{fmtDate(x.event.date)}</td><td>{x.event.lines.map(l => `${l.sku} × ${l.qty}`).join(', ')}</td>
+            <td>{inv && <button className="link" onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>{inv.no}</button>}</td>
+            <td><button className="link small" onClick={() => printDocument(idx.data, { kind: 'delivery-note', no: x.event.no, date: x.event.date, customerId: so.customerId, lines: x.event.lines, meta: [['Sales order', so.no], ['From', idx.whs.get(so.wh)?.name ?? '']] })}>Print</button></td></tr> })}</tbody></table>
+      </Section>}
       <Section title="Finance posting (illustrative)"><Postings sourceId={so.id} /></Section>
       <History docId={so.id} />
     </Drawer>
@@ -433,27 +456,50 @@ export function SOView({ id }: { id: string }) {
 
 /* =================== INVOICE / OPENING =================== */
 export function InvoiceView({ id }: { id: string }) {
-  const { idx, act, openDrawer } = useApp()
+  const { idx, act, openDrawer, user, can } = useApp()
   const inv = idx.data.invoices.find(i => i.id === id)
   const nav = useDocNav('Invoice', idx.data.invoices, id, 'invoice')
   const [amt, setAmt] = useState('')
   if (!inv) return <Drawer title="Invoice not found"><p>This invoice no longer exists.</p></Drawer>
   const bal = invoiceBalance(inv)
   const late = Math.max(0, Math.round((Date.parse(today()) - Date.parse(inv.dueDate)) / 86400000))
+  const lines = invoiceLines(idx.data, inv)
+  const returns = (idx.data.salesReturns ?? []).filter(r => r.invoiceId === inv.id)
+  const canReturn = returnableOnInvoice(idx.data, inv.id).some(l => l.left > 0) && !!inv.soId
+  const so = idx.data.salesOrders.find(s => s.id === inv.soId)
+  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines, meta: [['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? '']], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.` })
   return (
-    <Drawer wide nav={nav} title={<>{inv.no} <StatusBadge status={bal <= 0 ? 'Paid' : late ? 'Overdue' : 'Open'} /></>}
+    <Drawer wide nav={nav} title={<>{inv.no} <StatusBadge status={invoiceStatus(inv)} /></>}
       head={<DocStepper steps={[
         { label: 'Issued', sub: fmtDate(inv.date), state: 'done' },
         { label: 'Due', sub: fmtDate(inv.dueDate), state: bal <= 0 || late ? 'done' : 'current' },
-        { label: 'Paid', sub: bal <= 0 ? 'Settled' : `${fmtAED(bal)} open`, state: bal <= 0 ? 'done' : late ? 'current' : 'todo' },
+        { label: 'Paid', sub: bal < 0 ? `${fmtAED(-bal)} to refund` : bal <= 0 ? 'Settled' : `${fmtAED(bal)} open`, state: bal <= 0 ? 'done' : late ? 'current' : 'todo' },
       ]} />}
-      aside={<PartyBlock title="Customer" id={inv.customerId} type="customers" />} subtitle={<>{idx.customers.get(inv.customerId)?.name} · {idx.branches.get(inv.branchId)?.name}</>}>
-      <KV items={[['Invoice date', fmtDate(inv.date)], ['Due date', `${fmtDate(inv.dueDate)}${late && bal > 0 ? ` (${late} days overdue)` : ''}`], ['Net', fmtAED(inv.net)], ['VAT 5% (demo)', fmtAED(inv.vat)], ['Total', fmtAED(inv.total)], ['Paid', fmtAED(inv.paid)], ['Balance due', <b key="b">{fmtAED(bal)}</b>]]} />
+      aside={<PartyBlock title="Customer" id={inv.customerId} type="customers" />} subtitle={<>{idx.customers.get(inv.customerId)?.name} · {idx.branches.get(inv.branchId)?.name}</>}
+      footer={<Actions>
+        <Btn icon={<Printer size={16} />} onClick={print} data-testid="inv-print">Print tax invoice</Btn>
+        {canReturn && can('sales', 'post') && <Btn icon={<Undo2 size={16} />} onClick={() => openDrawer({ kind: 'srn-new', invoiceId: inv.id })} data-testid="inv-return">Return goods</Btn>}
+      </Actions>}>
+      <KV items={[['Invoice date', fmtDate(inv.date)], ['Due date', `${fmtDate(inv.dueDate)}${late && bal > 0 ? ` (${late} days overdue)` : ''}`], ['Net', fmtAED(inv.net)], ['VAT 5% (demo)', fmtAED(inv.vat)], ['Total', fmtAED(inv.total)], ['Paid', fmtAED(inv.paid)],
+        ...(inv.credits ? [['Credit notes', fmtAED(inv.credits)] as [string, React.ReactNode]] : []), [bal < 0 ? 'Credit due to customer' : 'Balance due', <b key="b" data-testid="inv-balance">{fmtAED(Math.abs(bal))}</b>]]} />
+      {lines.length > 0 && <Section title="Lines">
+        <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Net</th></tr></thead>
+          <tbody>{lines.map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+      </Section>}
+      {returns.length > 0 && <Section title="Returns and credit notes">
+        <table className="dt"><tbody>{returns.map(r => <tr key={r.id} className="clickable" onClick={() => openDrawer({ kind: 'srn', id: r.id })}><td className="link">{r.creditNoteNo}</td><td>{fmtDate(r.date)}</td><td>{r.reason}</td><td className="num">{fmtAED(r.total)}</td></tr>)}</tbody></table>
+      </Section>}
       {inv.soId && <p><button className="link" onClick={() => openDrawer({ kind: 'so', id: inv.soId! })}>Open source sales order</button></p>}
       {bal > 0 && <Section title="Record customer payment">
         <div className="inline-form"><input type="number" min={0} step={0.01} value={amt} placeholder={bal.toFixed(2)} onChange={e => setAmt(e.target.value)} aria-label="Payment amount" />
           <Btn perm={['finance', 'post']} variant="primary" onClick={() => { if (act(d => recordPayment(d, inv.id, Number(amt || bal)), 'Payment recorded. Receivables aging updated.')) setAmt('') }}>Record payment</Btn></div>
       </Section>}
+      {bal < 0 && <Section title="Refund the customer">
+        <p className="small muted">The customer paid more than they now owe after the credit note. Pay it back, or keep it against their next invoice.</p>
+        <div className="inline-form"><input type="number" min={0} step={0.01} value={amt} placeholder={(-bal).toFixed(2)} onChange={e => setAmt(e.target.value)} aria-label="Refund amount" data-testid="refund-amount" />
+          <Btn perm={['finance', 'post']} variant="primary" data-testid="refund-save" onClick={() => { if (act(d => refundCustomer(d, inv.id, Number(amt || -bal), undefined, user.id), 'Refund recorded from the bank account.')) setAmt('') }}>Record refund</Btn></div>
+      </Section>}
+      <History docId={inv.id} />
     </Drawer>
   )
 }

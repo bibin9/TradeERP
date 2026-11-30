@@ -31,7 +31,7 @@ function build(m: ModuleId, idx: Index): WS {
       const ar = d.invoices.reduce((s, i) => s + invoiceBalance(i), 0)
       const overdue = d.invoices.filter(i => invoiceBalance(i) > 0 && i.dueDate < t)
       const openQ = d.quotations.filter(q => q.status === 'Sent' || q.status === 'Awaiting approval')
-      const toDeliver = d.salesOrders.filter(s => s.status === 'Confirmed')
+      const toDeliver = d.salesOrders.filter(s => s.status === 'Confirmed' || s.status === 'Partly delivered')
       return {
         blurb: 'Enquiries, quotations, orders and invoices.',
         cards: [
@@ -45,6 +45,7 @@ function build(m: ModuleId, idx: Index): WS {
           { page: 'quotations', count: `${d.quotations.filter(q => q.status === 'Awaiting approval').length} awaiting approval`, tone: d.quotations.some(q => q.status === 'Awaiting approval') ? 'warn' : undefined },
           { page: 'orders', count: `${toDeliver.length} to deliver` },
           { page: 'invoices', count: `${overdue.length} overdue`, tone: overdue.length ? 'warn' : undefined },
+          { page: 'returns', count: `${(d.salesReturns ?? []).length} credit notes` }, { page: 'price-lists', count: `${(d.priceLists ?? []).length} lists` },
         ],
         chart: { title: 'Invoiced sales by month', aed: true, data: byMonth(d.invoices, i => i.date, i => i.net) },
         create: [{ label: 'Enquiry', spec: { kind: 'enquiry-new' }, perm: 'sales' }, { label: 'Sales order', spec: { kind: 'so-new' }, perm: 'sales' }],

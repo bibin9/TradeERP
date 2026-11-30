@@ -144,3 +144,42 @@ test('starter edition: no approval steps for quotes, orders or material requests
   const mr = createMR(d, { wh: d.warehouses[0].id, neededBy: '2099-01-01', purpose: 'Site', lines: [{ sku: it.sku, qty: 5 }] }, 'u3')
   assert.equal(mr.status, 'Approved')
 })
+
+test('selling: part delivery invoices what went out, return issues a credit note, refund clears the credit, books balance', async () => {
+  const { deliveriesOf, invoiceBalance: ib } = await import('../src/lib/engine')
+  const { createSalesReturn, refundCustomer } = await import('../src/lib/selling')
+  const { journalFor, trialBalance } = await import('../src/lib/accounting')
+  const d = seedData()
+  const so = createSO(d, { customerId: 'c4', wh: MAIN, lines: [{ sku: 'LED-12', qty: 10, price: 40 }] })
+  const inv1 = deliverSO(d, so.id, today(), [{ sku: 'LED-12', qty: 4 }])
+  assert.equal(so.status, 'Partly delivered')
+  assert.equal(inv1.net, 160)
+  assert.throws(() => deliverSO(d, so.id, today(), [{ sku: 'LED-12', qty: 7 }]))
+  const inv2 = deliverSO(d, so.id)
+  assert.equal(so.status, 'Delivered'); assert.equal(inv2.net, 240); assert.equal(deliveriesOf(so).length, 2)
+  // pay the first invoice in full, then return 2 → credit due 84
+  inv1.paid = inv1.total
+  const before = balance(d, 'LED-12', MAIN)
+  const r = createSalesReturn(d, { invoiceId: inv1.id, lines: [{ sku: 'LED-12', qty: 2 }], reason: 'Damaged' }, 'u4')
+  assert.equal(r.total, 84); assert.equal(balance(d, 'LED-12', MAIN), before + 2); assert.equal(ib(inv1), -84)
+  assert.throws(() => createSalesReturn(d, { invoiceId: inv1.id, lines: [{ sku: 'LED-12', qty: 3 }], reason: 'x' }, 'u4'))
+  refundCustomer(d, inv1.id, 84)
+  assert.equal(ib(inv1), 0)
+  const idx = buildIndex(d); const tb = trialBalance(idx, journalFor(idx), today())
+  assert.ok(tb.balanced, 'books balance')
+})
+
+test('credit limit: an order over the limit waits on hold until Finance releases it', async () => {
+  const { customerExposure } = await import('../src/lib/engine')
+  const { decide } = await import('../src/lib/approvals')
+  const d = seedData()
+  const c = d.customers.find(x => x.id === 'c4')!
+  c.creditLimit = customerExposure(d, 'c4') + 100
+  const so = createSO(d, { customerId: 'c4', wh: MAIN, lines: [{ sku: 'LED-12', qty: 5, price: 40 }], by: 'u4' })
+  assert.equal(so.status, 'On credit hold')
+  assert.throws(() => deliverSO(d, so.id))
+  decide(d, so.approvalId!, d.users.find(u => u.id === 'u2')!, true)
+  assert.equal(so.status, 'Confirmed')
+  deliverSO(d, so.id)
+  assert.equal(so.status, 'Delivered')
+})
