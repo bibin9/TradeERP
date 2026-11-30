@@ -9,7 +9,8 @@ import { useApp, moduleById, type Route } from '../lib/store'
 import { key, invoiceBalance, avgCostAsOf, whInScope, docValue, deliveriesOf } from '../lib/engine'
 import { invoiceStatus } from '../lib/selling'
 import { quoteStatus } from '../drawers/Quotes'
-import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash, VatSummary } from './Finance'
+import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash } from './Finance'
+import { ChequesPage, StatementsPage, Vat201Page, CorporateTaxPage, OpeningBalancesPage } from './Tax'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
 import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
 import { Btn, PageHeader, ScopeBadge, StatusBadge, EmptyState, Section } from '../components/ui'
@@ -314,7 +315,11 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/balances': return <Balances />
     case 'finance/receipts': return <PaymentsList kind="receipt" />
     case 'finance/bank': return <BankCash />
-    case 'finance/vat': return <VatSummary />
+    case 'finance/vat': return <Vat201Page />
+    case 'finance/cheques': return <ChequesPage />
+    case 'finance/statements': return <StatementsPage />
+    case 'finance/corporate-tax': return <CorporateTaxPage />
+    case 'finance/opening': return <OpeningBalancesPage />
     case 'hr/employees': return <Employees />
     case 'hr/documents': return <Documents />
     case 'hr/attendance': return <AttendancePage />

@@ -37,7 +37,7 @@ export function SRNView({ id }: { id: string }) {
   const r = (idx.data.salesReturns ?? []).find(x => x.id === id)
   if (!r) return <Drawer title="Return not found"><p>This return no longer exists.</p></Drawer>
   const inv = idx.data.invoices.find(i => i.id === r.invoiceId)
-  const print = () => printDocument(idx.data, { kind: 'credit-note', no: r.creditNoteNo, date: r.date, customerId: r.customerId, lines: r.lines, meta: [['Against invoice', inv?.no ?? ''], ['Invoice date', inv ? fmtDate(inv.date) : ''], ['Return note', r.no]], note: `Reason: ${r.reason}. This credit note reduces the amount due on ${inv?.no}.` })
+  const print = () => printDocument(idx.data, { kind: 'credit-note', no: r.creditNoteNo, date: r.date, customerId: r.customerId, lines: r.lines, meta: [['Against invoice', inv?.no ?? ''], ['Invoice date', inv ? fmtDate(inv.date) : ''], ['Return note', r.no]], note: `Reason: ${r.reason}. This credit note reduces the amount due on ${inv?.no}.`, rate: inv?.zeroRated ? 0 : undefined })
   return (
     <Drawer wide title={<>{r.creditNoteNo} <StatusBadge status="Credited" /></>} subtitle={<>{r.no} · {idx.customers.get(r.customerId)?.name} · received into {idx.whs.get(r.wh)?.name} on {fmtDate(r.date)}</>}
       footer={<Actions><Btn icon={<Printer size={16} />} onClick={print} data-testid="srn-print">Print credit note</Btn>{inv && <Btn onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>Open invoice {inv.no}</Btn>}</Actions>}>

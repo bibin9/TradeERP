@@ -137,6 +137,13 @@ export const SOURCES: Source[] = [
     },
   },
   {
+    id: 'cheques', label: 'Post-dated cheques', module: 'finance', doc: 'Payment Entry (cheque)', dateField: 'chequeDate',
+    fields: [F('no', 'PDC'), F('direction', 'Direction'), F('party', 'Party'), F('chequeNo', 'Cheque no.'), F('bank', 'Bank'), F('received', 'Received or issued', 'date'), F('chequeDate', 'Cheque date', 'date'), F('month', 'Cheque month'), F('status', 'Status'), F('amount', 'Amount', 'aed'), F('reason', 'Reason')],
+    defaults: ['no', 'direction', 'party', 'chequeNo', 'chequeDate', 'status', 'amount'],
+    rows: idx => (idx.data.pdcs ?? []).map(c => ({ _id: c.id, _open: { kind: 'pdc', id: c.id }, no: c.no, direction: c.direction === 'in' ? 'Received' : 'Issued', party: (c.direction === 'in' ? idx.customers.get(c.partyId) : idx.suppliers.get(c.partyId))?.name ?? c.partyId,
+      chequeNo: c.chequeNo, bank: c.bankName, received: c.receivedOn, chequeDate: c.chequeDate, month: month(c.chequeDate), status: c.status, amount: c.amount, reason: c.reason ?? '' })),
+  },
+  {
     id: 'payments', label: 'Payments and receipts', module: 'finance', doc: 'Payment Entry', dateField: 'date',
     fields: [F('no', 'Payment'), F('date', 'Date', 'date'), F('month', 'Month'), F('kind', 'Type'), F('party', 'Party'), F('bank', 'Bank or cash account'), F('ref', 'Reference'), F('amount', 'Amount', 'aed'), F('docs', 'Documents settled', 'num')],
     defaults: ['no', 'date', 'kind', 'party', 'bank', 'amount'],
@@ -272,7 +279,12 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Payment Entries', erp: 'Payment Period Based On Invoice Date', what: 'Receipts and payments by bank account.', target: P('payments', ['no', 'date', 'kind', 'party', 'bank', 'amount'], { groupBy: 'kind' }) },
     { name: 'Customer Ledger Summary', what: 'Invoiced, paid and outstanding per customer.', target: P('customers', ['name', 'invoiced', 'outstanding', 'overdue', 'invoices', 'lastInvoice'], { sort: { key: 'outstanding', dir: 'desc' } }) },
     { name: 'Supplier Ledger Summary', what: 'Ordered, billed and outstanding per supplier.', target: P('suppliers', ['name', 'ordered', 'billed', 'outstanding'], { sort: { key: 'outstanding', dir: 'desc' } }) },
-    { name: 'UAE VAT 201', what: 'Output and input VAT for the return period.', target: { page: ['finance', 'vat'] } },
+    { name: 'UAE VAT 201', what: 'All VAT 201 boxes for the return period, with reverse charge and zero-rated exports. File, pay and lock.', target: { page: ['finance', 'vat'] } },
+    { name: 'FTA Audit File', what: 'Company, purchase, supply and ledger listings in the FAF layout, from the VAT 201 screen.', target: { page: ['finance', 'vat'] } },
+    { name: 'UAE Corporate Tax', what: 'Taxable income and 9% corporate tax estimate with small business relief.', target: { page: ['finance', 'corporate-tax'] } },
+    { name: 'Statement of Account', erp: 'Statement of Accounts', what: 'Running balance and ageing per customer or supplier, to print or email.', target: { page: ['finance', 'statements'] } },
+    { name: 'Post-Dated Cheques', erp: 'PDC report', what: 'Cheques received and issued by date and status.', target: P('cheques', ['no', 'direction', 'party', 'chequeNo', 'bank', 'chequeDate', 'status', 'amount']) },
+    { name: 'Cheque Maturity by Month', what: 'Cheques landing in or leaving the bank, month by month.', target: P('cheques', ['month', 'direction', 'amount'], { groupBy: 'month', chart: 'bar', conds: [{ field: 'status', op: '!=', value: 'Cleared' }] }) },
     { name: 'Bank Reconciliation Statement', what: 'Book balance against the bank statement.', target: { page: ['finance', 'bank'] } },
     { name: 'Cash Flow', what: 'Operating, investing and financing cash.', target: { later: 'Phase 3' } },
     { name: 'Budget Variance Report', what: 'Actual against budget per cost centre.', target: { later: 'Phase 5' } },
@@ -347,7 +359,7 @@ export function builderLink(spec: Omit<BuilderSpec, 'id' | 'name'> & { id?: stri
 export const LIST_SOURCE: Record<string, string> = {
   'sales:invoices': 'sales-invoices', 'sales:price-lists': 'items', 'sales:orders': 'so-items', 'sales:quotations': 'quotations', 'sales:enquiries': 'enquiries',
   'procurement:orders': 'po-items', 'procurement:requests': 'material-requests', 'finance:bills': 'purchase-bills', 'finance:receipts': 'payments', 'finance:supplier-payments': 'payments',
-  'finance:journal': 'gl', 'finance:ledger': 'gl', 'inventory:items': 'items', 'inventory:stock': 'stock-balance', 'crm:customers': 'customers', 'crm:suppliers': 'suppliers', 'crm:pipeline': 'deals',
+  'finance:journal': 'gl', 'finance:cheques': 'cheques', 'finance:ledger': 'gl', 'inventory:items': 'items', 'inventory:stock': 'stock-balance', 'crm:customers': 'customers', 'crm:suppliers': 'suppliers', 'crm:pipeline': 'deals',
   'hr:employees': 'employees', 'hr:payroll': 'salary', 'hr:attendance': 'attendance', 'hr:documents': 'employees',
 }
 export function openListAsReport(listKey: string) {

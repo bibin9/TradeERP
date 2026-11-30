@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Plus, Printer, Download, CheckCircle2, AlertTriangle, Landmark, Wallet, Scale } from 'lucide-react'
 import { useApp, type DrawerSpec } from '../lib/store'
-import { journalFor, trialBalance, profitAndLoss, balanceSheet, ledgerFor, vatSummary, vatPeriods, billBalance, bankLines, payablesFromBills, toggleCleared, setStatement, type JournalEntry } from '../lib/accounting'
+import { journalFor, trialBalance, profitAndLoss, balanceSheet, ledgerFor, billBalance, bankLines, payablesFromBills, toggleCleared, setStatement, type JournalEntry } from '../lib/accounting'
 import { DataTable, toCsv, type Col, type Row, type Sort } from '../components/DataTable'
 import { Btn, PageHeader, Section, StatusBadge, EmptyState } from '../components/ui'
 import { DensityToggle } from '../components/TableBits'
 import { Kpi } from '../components/Kpi'
-import { addDays, daysBetween, downloadText, fmtAED, fmtAEDShort, fmtDate, today, cx } from '../lib/util'
+import { addDays, downloadText, fmtAED, fmtAEDShort, fmtDate, today, cx } from '../lib/util'
 
 export const DemoScope = ({ children }: { children?: React.ReactNode }) => (
   <p className="demo-note scope-note">{children ?? 'Demo scope: simplified double-entry books with 5% UAE VAT. Not a statutory accounting or tax filing configuration.'}</p>
@@ -15,7 +15,7 @@ export const DemoScope = ({ children }: { children?: React.ReactNode }) => (
 export function openSource(openDrawer: (d: DrawerSpec) => void, s: JournalEntry['source']) {
   if (!s) return
   const map: Record<string, DrawerSpec> = { po: { kind: 'po', id: s.id }, transfer: { kind: 'transfer', id: s.id }, so: { kind: 'so', id: s.id }, srn: { kind: 'srn', id: s.id }, bill: { kind: 'bill', id: s.id },
-    payment: { kind: 'payment', id: s.id }, payroll: { kind: 'payroll', id: s.id }, journal: { kind: 'journal', id: s.id }, opening: { kind: 'opening', id: s.id } }
+    payment: { kind: 'payment', id: s.id }, pdc: { kind: 'pdc', id: s.id }, payroll: { kind: 'payroll', id: s.id }, journal: { kind: 'journal', id: s.id }, opening: { kind: 'opening', id: s.id } }
   openDrawer(map[s.kind])
 }
 
@@ -290,43 +290,6 @@ export function BankCash() {
         empty={<EmptyState title="Everything is cleared">Every book entry matches the statement.</EmptyState>}
         cols={[{ key: 'clr', label: 'Cleared', noSort: true, render: r => <input type="checkbox" checked={cleared.has(r._id)} disabled={!editable} aria-label={`Cleared ${r.docNo}`} onChange={() => act(d => toggleCleared(d, account, r._id))} data-testid={`clr-${r.docNo}`} /> },
           { key: 'date', label: 'Date', type: 'date' }, { key: 'docNo', label: 'Document' }, { key: 'memo', label: 'Description' }, { key: 'money_in', label: 'Money in', type: 'aed', total: true }, { key: 'money_out', label: 'Money out', type: 'aed', total: true }, { key: 'balance', label: 'Book balance', type: 'aed' }]} /></div>
-    </div>
-  )
-}
-
-/* ---------------- VAT ---------------- */
-export function VatSummary() {
-  const { idx } = useApp()
-  const periods = vatPeriods(today(), 4)
-  const [pid, setPid] = useState(periods[0].id)
-  const p = periods.find(x => x.id === pid) ?? periods[0]
-  const v = vatSummary(idx, p.from, p.to)
-  const due = addDays(p.to, 28)
-  return (
-    <div>
-      <PageHeader title="VAT Summary" subtitle={<span className="muted">Standard-rated 5% output and input VAT laid out like the VAT 201 return boxes.</span>} actions={printBtn} />
-      <div className="toolbar slim"><label className="tf"><span>Tax period</span><select value={pid} onChange={e => setPid(e.target.value)} data-testid="vat-period">{periods.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-        <span className="muted small">Filing due {fmtDate(due)}{daysBetween(today(), due) >= 0 ? ` (in ${daysBetween(today(), due)} days)` : ''}</span></div>
-      <div className="two-col">
-        <Section title="VAT on sales and other outputs">
-          <table className="dt statement"><thead><tr><th>Box</th><th className="num">Amount</th><th className="num">VAT</th></tr></thead><tbody>
-            {v.emirates.map((e, i) => <tr key={e.emirate}><td>1{String.fromCharCode(97 + i)}. Standard rated supplies in {e.emirate}</td><td className="num">{fmtAED(e.net)}</td><td className="num">{fmtAED(e.vat)}</td></tr>)}
-            <tr className="st-total"><td>8. Totals</td><td className="num">{fmtAED(v.outNet)}</td><td className="num" data-testid="vat-out">{fmtAED(v.outVat)}</td></tr>
-          </tbody></table>
-        </Section>
-        <Section title="VAT on expenses and other inputs">
-          <table className="dt statement"><thead><tr><th>Box</th><th className="num">Amount</th><th className="num">VAT</th></tr></thead><tbody>
-            <tr><td>9. Standard rated expenses</td><td className="num">{fmtAED(v.inNet)}</td><td className="num">{fmtAED(v.inVat)}</td></tr>
-            <tr className="st-total"><td>11. Totals</td><td className="num">{fmtAED(v.inNet)}</td><td className="num" data-testid="vat-in">{fmtAED(v.inVat)}</td></tr>
-          </tbody></table>
-          <div className="vat-net">
-            <div><span>12. Total value of due tax</span><b>{fmtAED(v.outVat)}</b></div>
-            <div><span>13. Total value of recoverable tax</span><b>{fmtAED(v.inVat)}</b></div>
-            <div className="vat-pay"><span>14. Payable tax for the period</span><b data-testid="vat-payable">{fmtAED(v.payable)}</b></div>
-          </div>
-        </Section>
-      </div>
-      <DemoScope>Demo scope: only standard-rated 5% supplies and expenses are modelled. Zero-rated, exempt, reverse charge and adjustments are not covered. Check figures with your tax agent before filing.</DemoScope>
     </div>
   )
 }

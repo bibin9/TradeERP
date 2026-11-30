@@ -1,7 +1,7 @@
 /* Selling depth, after the usual ERP chain: price lists per customer, credit limits (in createSO),
    partial delivery (in deliverSO), sales returns with credit notes, and refunds of credit balances. */
 import type { Data, Invoice, Payment, PriceList, SalesReturn } from './types'
-import { PostingError, VAT_RATE, balance, buildIndex, customerExposure, deliveredQty, invoiceBalance, invoiceLines, nextNo, post } from './engine'
+import { PostingError, VAT_RATE, assertVatOpen, balance, buildIndex, customerExposure, deliveredQty, invoiceBalance, invoiceLines, nextNo, post } from './engine'
 import { audit } from './approvals'
 import { ACC } from './accounting'
 import { addDays, round2, today, uid } from './util'
@@ -38,7 +38,8 @@ export function createSalesReturn(d: Data, p: { invoiceId: string; lines: { sku:
   const ref = inv.deliveryNo ?? so?.delivery?.no
   const costOf = (sku: string) => { const m = idx.sorted.find(x => x.kind === 'ISSUE' && x.sku === sku && x.refNo === ref); return m ? idx.movCost.get(m.id) ?? 0 : d.items.find(i => i.sku === sku)?.cost ?? 0 }
   const withPrice = lines.map(l => ({ sku: l.sku, qty: l.qty, price: can.find(x => x.sku === l.sku)!.price, cost: round2(costOf(l.sku)) }))
-  const net = round2(withPrice.reduce((s, l) => s + l.qty * l.price, 0)), vat = round2(net * VAT_RATE), total = round2(net + vat)
+  const net = round2(withPrice.reduce((s, l) => s + l.qty * l.price, 0)), vat = round2(net * (inv.zeroRated ? 0 : VAT_RATE)), total = round2(net + vat)
+  assertVatOpen(d, date, 'The credit note')
   const no = nextNo(d, 'SRN')
   const r: SalesReturn = { id: uid('srn'), no, creditNoteNo: nextNo(d, 'CN'), date, invoiceId: inv.id, soId: so?.id, customerId: inv.customerId, wh, reason: p.reason.trim(), by: userId, lines: withPrice, net, vat, total }
   const cust = d.customers.find(c => c.id === inv.customerId)?.name

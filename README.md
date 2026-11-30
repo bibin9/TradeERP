@@ -182,6 +182,21 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   VAT 201 boxes by emirate and in gross margin). A paid invoice that goes into credit can be refunded.
   **Printable documents:** tax invoice (bilingual title, both TRNs, VAT per line), proforma invoice, credit note and
   delivery note, through the browser's print dialog, which also saves as PDF.
+- **UAE finance:** **post-dated cheques** (Finance › Post-Dated Cheques): receive a customer's cheque dated in
+  the future and it settles their invoices at once (held in *Post-Dated Cheques Received* and still counted against
+  their credit limit); deposit it on its date, then mark it cleared or returned unpaid (the invoices reopen and a bank
+  charge can be booked). Cheques issued to suppliers work the same way and can be cancelled. **VAT 201:** every box of
+  the FTA return, standard-rated sales by emirate, **zero-rated exports** (an Oman customer in the sample data),
+  **reverse charge** on imports from the overseas supplier in Shenzhen (boxes 6 and 10), credit and debit notes.
+  *Mark as filed* moves the VAT to *VAT Due to FTA* and **locks the period** so nothing can be dated inside it;
+  pay it from the bank. **FTA audit file** downloads the FAF layout (company, purchase, supply and ledger listings).
+  **Corporate tax:** 0% up to AED 375,000 of taxable income and 9% above, with entertainment add-back, fines, exempt
+  income, losses brought forward, small business relief and a provision posted to the ledger. **Statements of
+  account** for customers and suppliers with running balance, ageing and post-dated cheques, printed in English and
+  Arabic or opened as an email. **Opening balances:** for a company moving from another system, enter account
+  balances and every open customer invoice and supplier bill (or paste them from a spreadsheet) on the go-live date;
+  any difference goes to Opening Balance Equity. **Prints:** tax invoices and credit notes carry Arabic labels and a
+  QR code with seller, TRN, date, total and VAT.
 - **Set up on the sign-in screen:** before signing in, tick what the company does (Trading, Retail, Services,
   Manufacturing, Contracting) and pick an edition. **Starter** (1 to 5 users) has no approval steps and leaves out
   supplier quote comparison, the pipeline, payroll, attendance, gratuity and the audit log; **Business** has everything;
@@ -189,15 +204,15 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Module home pages:** Sales, Procurement, Inventory, Finance, CRM and HR open on a home page modelled on ERPNext
   workspaces: shortcuts with live counts, four number cards that open the screen behind them, a six-month trend, and
   links to every screen, create action and report of the module.
-- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (19 of them: sales and
+- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (20 of them: sales and
   purchase invoices, order lines, quotations, stock balance and ledger, GL entries, payments, customers, employees,
   salary register and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
   pie chart, click a group to drill in, then save it for the company, export to Excel (CSV), print to PDF or email.
 - **All reports:** Reports › All Reports lists ERPNext's standard reports by area (Accounts, Selling, Buying, Stock,
-  HR) with a search. 58 of 68 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
+  HR) with a search. 66 of 74 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). The rest
   show the roadmap phase. Saved reports appear at the top.
-- **Demo checklist with scripts:** six short scripts (Stock, Sell, Buy, Money, People, Reports & setup), 36 steps
+- **Demo checklist with scripts:** seven short scripts (Stock, Sell, Buy, Money, UAE tax, People, Reports & setup), 43 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

@@ -183,3 +183,71 @@ test('credit limit: an order over the limit waits on hold until Finance releases
   deliverSO(d, so.id)
   assert.equal(so.status, 'Delivered')
 })
+
+test('post-dated cheques: received, deposited on its date, cleared or bounced; issued and cancelled; books balance', async () => {
+  const { receivePDC, depositPDC, clearPDC, bouncePDC, issuePDC, cancelPDC } = await import('../src/lib/tax')
+  const { journalFor, trialBalance, billBalance } = await import('../src/lib/accounting')
+  const { invoiceBalance, customerExposure } = await import('../src/lib/engine')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData(), t = today()
+  const inv = d.invoices.find(i => invoiceBalance(i) > 1000)!
+  const due = invoiceBalance(inv), exposure = customerExposure(d, inv.customerId)
+  const c = receivePDC(d, { customerId: inv.customerId, chequeNo: 'T-1', bankName: 'ADCB', chequeDate: addDays(t, 10), amount: 1000, invoiceIds: [inv.id] }, 'u2')
+  assert.equal(invoiceBalance(inv), Math.round((due - 1000) * 100) / 100, 'the cheque settles the invoice')
+  assert.equal(customerExposure(d, inv.customerId), exposure, 'a cheque in hand still counts against the credit limit')
+  assert.throws(() => receivePDC(d, { customerId: inv.customerId, chequeNo: 'T-1', bankName: 'ADCB', chequeDate: t, amount: 1, invoiceIds: [inv.id] }, 'u2'), /Duplicate/)
+  assert.throws(() => depositPDC(d, c.id, t), /will not accept it before/)
+  depositPDC(d, c.id, addDays(t, 10)); clearPDC(d, c.id, addDays(t, 11))
+  assert.equal(c.status, 'Cleared')
+  const c2 = receivePDC(d, { customerId: inv.customerId, chequeNo: 'T-2', bankName: 'FAB', chequeDate: t, amount: 500, invoiceIds: [inv.id] }, 'u2')
+  bouncePDC(d, c2.id, 'Insufficient funds', t, 'u2', 105)
+  assert.equal(invoiceBalance(inv), Math.round((due - 1000) * 100) / 100, 'a bounced cheque reopens the invoice')
+  const bill = d.bills.find(b => billBalance(b) > 800 && !b.hold)!
+  const owed = billBalance(bill)
+  const o = issuePDC(d, { supplierId: bill.supplierId, chequeNo: 'P-1', chequeDate: addDays(t, 5), amount: 800, billIds: [bill.id] }, 'u2')
+  assert.equal(billBalance(bill), Math.round((owed - 800) * 100) / 100)
+  cancelPDC(d, o.id, 'Paid by transfer instead')
+  assert.equal(billBalance(bill), owed)
+  const idx = buildIndex(d)
+  assert.ok(trialBalance(idx, journalFor(idx), addDays(t, 30)).balanced, 'books balance')
+})
+
+test('VAT 201: reverse charge on imports, zero-rated exports, filing locks the period', async () => {
+  const { vatSummary, vatPeriods, createExpenseBill } = await import('../src/lib/accounting')
+  const { fileVatReturn } = await import('../src/lib/tax')
+  const d = seedData(), t = today()
+  // overseas supplier: no VAT charged, we self-account both sides
+  const b = createExpenseBill(d, { supplierId: 's1', supplierRef: 'CN-1', account: '6200', net: 1000, memo: 'Sea freight' })
+  assert.equal(b.vat, 0); assert.equal(b.rcm, 'services')
+  const q = vatPeriods(t, 1)[0]
+  const v = vatSummary(buildIndex(d), q.from, q.to)
+  assert.ok(v.box3.vat >= 50 && v.box10.vat >= 50, 'reverse charge shows on both sides')
+  assert.ok(Math.abs(v.payable - (v.outVat - v.inVat)) < 0.01)
+  // export customer is zero-rated
+  const so = createSO(d, { customerId: 'c11', wh: MAIN, lines: [{ sku: 'LED-06', qty: 1, price: 100 }] })
+  const inv = deliverSO(d, so.id)
+  assert.equal(inv.vat, 0); assert.ok(inv.zeroRated)
+  // the last ended quarter is filed in the seed: nothing can be dated inside it
+  const filed = d.vatReturns![d.vatReturns!.length - 1]
+  assert.throws(() => createExpenseBill(d, { supplierId: 's4', supplierRef: 'X-9', account: '6200', net: 10, memo: 'late', date: filed.to }), /filed with the FTA/)
+  assert.throws(() => fileVatReturn(d, filed.period, 'u2'), /already filed/)
+  assert.throws(() => fileVatReturn(d, q.id, 'u2'), /not ended/)
+})
+
+test('opening balances and corporate tax: opening journal balances to equity; 9% above AED 375,000', async () => {
+  const { postOpeningBalances, corporateTax, statementOfAccount } = await import('../src/lib/tax')
+  const { journalFor, trialBalance } = await import('../src/lib/accounting')
+  const { invoiceBalance } = await import('../src/lib/engine')
+  const d = seedData(), t = today()
+  assert.throws(() => postOpeningBalances(d, { date: t, accounts: [{ account: '1200', debit: 5, credit: 0 }], invoices: [], bills: [] }, 'u2'), /open invoices and bills/)
+  const ob = postOpeningBalances(d, { date: t, accounts: [{ account: '1500', debit: 20000, credit: 0 }],
+    invoices: [{ customerId: 'c9', ref: 'OLD-1', date: t, dueDate: t, amount: 3000 }], bills: [{ supplierId: 's4', ref: 'OLD-B1', date: t, dueDate: t, amount: 1200 }] }, 'u2')
+  const inv = d.invoices.find(i => i.id === ob.invoiceIds[0])!
+  assert.equal(invoiceBalance(inv), 3000)
+  assert.equal(statementOfAccount(d, 'customer', 'c9', '2000-01-01', t).closing, 3000)
+  const idx = buildIndex(d)
+  assert.ok(trialBalance(idx, journalFor(idx), t).balanced)
+  const ct = corporateTax(idx, journalFor(idx), `${t.slice(0, 4)}-01-01`, t, { entertainment: 0, fines: 500000, exemptIncome: 0, lossBroughtForward: 0, sbr: false })
+  assert.equal(ct.tax, Math.round(Math.max(0, ct.taxable - 375000) * 0.09 * 100) / 100)
+  assert.ok(ct.tax > 0)
+})

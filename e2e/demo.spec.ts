@@ -1006,7 +1006,7 @@ test('module home pages: shortcuts with counts, number cards, trend chart and li
 test('demo checklist: scripts for every area, arrows take you there and steps tick themselves', async ({ page }, info) => {
   await page.goto('/#/reports/overview')
   await page.getByTestId('demo-guide').click()
-  for (const id of ['stock', 'sell', 'buy', 'money', 'people', 'reports']) await expect(page.getByTestId('demo-tab-' + id)).toBeVisible()
+  for (const id of ['stock', 'sell', 'buy', 'money', 'tax', 'people', 'reports']) await expect(page.getByTestId('demo-tab-' + id)).toBeVisible()
   await page.getByTestId('demo-tab-money').click()
   await expect(page.getByTestId('demo-tab-money')).toContainText('0/5')
   await page.getByTestId('demo-go-money-0').click()
@@ -1070,4 +1070,84 @@ test('selling: price lists, credit hold and release, part delivery, return with 
   await shot(page, `99-credit-note-${info.project.name}`)
   await page.goto('/#/sales/returns')
   await expect(page.getByRole('cell', { name: 'Cracked diffuser' })).toBeVisible()
+})
+
+test('UAE finance: post-dated cheque, statement of account, VAT 201 with reverse charge and lock, corporate tax, opening balances, QR on tax invoice', async ({ page }, info) => {
+  const num = (s: string) => Number(s.replace(/[^\d.-]/g, ''))
+  // receive a post-dated cheque: it settles invoices now and cannot be deposited before its date
+  await page.goto('/#/finance/cheques')
+  await expect(page.getByTestId('pdc-in-hand')).toBeVisible()
+  await page.getByTestId('pdc-new-in').click()
+  await page.getByTestId('pdc-no').fill('778812')
+  await page.getByTestId('pdc-bank').fill('Mashreq')
+  await page.getByTestId('pdc-amount').fill('1000')
+  await page.getByTestId('pdc-save').click()
+  await expect(page.getByRole('dialog').first()).toContainText('In hand')
+  await expect(page.getByTestId('pdc-early')).toBeVisible()
+  await expect(page.getByTestId('pdc-deposit')).toBeDisabled()
+  await shot(page, `100-pdc-${info.project.name}`)
+  await page.keyboard.press('Escape')
+  // a cheque dated today can be deposited and cleared
+  await page.getByRole('row', { name: /Due/ }).filter({ hasText: 'In hand' }).first().click()
+  await page.getByTestId('pdc-deposit').click()
+  await expect(page.getByRole('dialog').first()).toContainText('Deposited')
+  await page.getByTestId('pdc-clear').click()
+  await expect(page.getByRole('dialog').first()).toContainText('Cleared')
+  await page.keyboard.press('Escape')
+
+  // statement of account: running balance, ageing, print and email
+  await page.goto('/#/finance/statements')
+  await expect(page.getByTestId('soa-closing')).toBeVisible()
+  await expect(page.getByTestId('soa-aging')).toContainText('Not due')
+  await expect(page.getByTestId('soa-email')).toHaveAttribute('href', /^mailto:.+subject=Statement/)
+  await page.getByTestId('soa-print').click()
+  await expect(page.locator('iframe[data-doc="statement"]')).toHaveCount(1)
+  await shot(page, `101-statement-${info.project.name}`)
+
+  // VAT 201: imports under reverse charge (box 6 and box 10), the filed quarter is locked, the FTA audit file downloads
+  await page.goto('/#/finance/vat')
+  expect(num(await page.getByTestId('vat-box6').innerText())).toBeGreaterThan(0)
+  expect(num(await page.getByTestId('vat-box10').innerText())).toBeGreaterThan(0)
+  const vo = num(await page.getByTestId('vat-out').innerText()), vi = num(await page.getByTestId('vat-in').innerText())
+  expect(Math.abs(num(await page.getByTestId('vat-payable').innerText()) - Math.abs(vo - vi))).toBeLessThan(0.02)
+  await shot(page, `102-vat201-${info.project.name}`)
+  const opts = await page.getByTestId('vat-period').locator('option').allTextContents()
+  await page.getByTestId('vat-period').selectOption({ label: opts.find(o => o.includes('filed'))! })
+  await expect(page.getByTestId('vat-locked')).toBeVisible()
+  const dl = page.waitForEvent('download')
+  await page.getByTestId('vat-faf').click()
+  const file = await dl
+  expect(file.suggestedFilename()).toMatch(/^FAF_.*\.csv$/)
+  expect(readFileSync(await file.path()!, 'utf8')).toContain('Supply Listing Table')
+
+  // corporate tax: 9% above AED 375,000, and the provision goes to the ledger
+  await page.goto('/#/finance/corporate-tax')
+  await page.getByTestId('ct-fines').fill('400000')
+  await expect(page.getByTestId('ct-tax-amt')).not.toHaveText('AED 0.00')
+  const taxable = num(await page.getByTestId('ct-taxable-amt').innerText())
+  expect(Math.abs(num(await page.getByTestId('ct-tax-amt').innerText()) - (taxable - 375000) * 0.09)).toBeLessThan(0.02)
+  await page.getByTestId('ct-book').click()
+  await expect(page.getByTestId('ct-book')).toHaveText('Provision is up to date')
+  await shot(page, `103-corporate-tax-${info.project.name}`)
+
+  // opening balances: account balance plus a pasted open invoice; the difference goes to opening equity
+  await page.goto('/#/finance/opening')
+  await page.getByTestId('ob-dr-1500').fill('15000')
+  await page.getByTestId('ob-paste-customer').click()
+  await page.getByTestId('ob-paste-text').fill('C-009, OLD-7781, 2026-01-10, 2026-02-09, 4200')
+  await page.getByTestId('ob-paste-apply').click()
+  await expect(page.getByTestId('ob-customer-ref-0')).toHaveValue('OLD-7781')
+  await expect(page.getByTestId('ob-check')).toContainText('19,200.00')
+  await shot(page, `104-opening-balances-${info.project.name}`)
+  await page.getByTestId('ob-post').click()
+  await expect(page.getByText(/OB-0001 · go-live/)).toBeVisible()
+  await page.goto('/#/sales/invoices')
+  await expect(page.getByRole('cell', { name: 'OLD-7781', exact: true })).toBeVisible()
+
+  // tax invoice prints with Arabic and a QR code
+  await page.getByRole('row').filter({ hasText: /INV-/ }).first().click()
+  await page.getByTestId('inv-print').click()
+  const frame = page.frameLocator('iframe[data-doc="tax-invoice"]')
+  await expect(frame.locator('.qr svg')).toHaveCount(1)
+  await expect(frame.locator('h1')).toContainText('فاتورة ضريبية')
 })

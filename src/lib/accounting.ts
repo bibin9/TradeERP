@@ -1,7 +1,7 @@
 /* Double-entry ledger for the demo. Every entry is derived from the posted records, so the books always tie to the documents.
    Demo scope: simplified UAE VAT at 5%, no multi-currency, no period locks, no statutory formats. */
 import type { Account, Bill, Data, Payment } from './types'
-import { PostingError, VAT_RATE, deliveriesOf, nextNo, type Index } from './engine'
+import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
@@ -11,6 +11,7 @@ export const ACC = {
   ap: '2100', grni: '2150', vatOut: '2200', salaries: '2300', eosb: '2400',
   capital: '3000', opening: '3100', retained: '3200',
   sales: '4000', cogs: '5000', payroll: '6400', gratuity: '6410',
+  pdcIn: '1270', pdcOut: '2160', vatDue: '2210', ctPayable: '2500', ctExpense: '6900', bankCharges: '6600',
 } as const
 
 export const CHART: Account[] = [
@@ -18,6 +19,7 @@ export const CHART: Account[] = [
   { code: '1120', name: 'Petty Cash', type: 'Asset', bank: true, system: true },
   { code: '1200', name: 'Accounts Receivable', type: 'Asset', system: true },
   { code: '1260', name: 'Staff Advances', type: 'Asset', system: true },
+  { code: '1270', name: 'Post-Dated Cheques Received', type: 'Asset', system: true },
   { code: '1300', name: 'Inventory', type: 'Asset', system: true },
   { code: '1350', name: 'Goods in Transit', type: 'Asset', system: true },
   { code: '1410', name: 'VAT Input (Recoverable)', type: 'Asset', system: true },
@@ -25,9 +27,12 @@ export const CHART: Account[] = [
   { code: '1510', name: 'Delivery Vehicles', type: 'Asset' },
   { code: '2100', name: 'Accounts Payable', type: 'Liability', system: true },
   { code: '2150', name: 'Goods Received Not Invoiced', type: 'Liability', system: true },
+  { code: '2160', name: 'Post-Dated Cheques Issued', type: 'Liability', system: true },
   { code: '2200', name: 'VAT Output (Payable)', type: 'Liability', system: true },
+  { code: '2210', name: 'VAT Due to FTA (filed returns)', type: 'Liability', system: true },
   { code: '2300', name: 'Salaries Payable', type: 'Liability', system: true },
   { code: '2400', name: 'End-of-Service Provision', type: 'Liability', system: true },
+  { code: '2500', name: 'Corporate Tax Payable', type: 'Liability', system: true },
   { code: '3000', name: 'Share Capital', type: 'Equity', system: true },
   { code: '3100', name: 'Opening Balance Equity', type: 'Equity', system: true },
   { code: '3200', name: 'Retained Earnings', type: 'Equity', system: true },
@@ -42,9 +47,11 @@ export const CHART: Account[] = [
   { code: '6500', name: 'Visa & Labour Fees', type: 'Expense' },
   { code: '6600', name: 'Bank Charges', type: 'Expense' },
   { code: '6700', name: 'Office & Admin', type: 'Expense' },
+  { code: '6800', name: 'Entertainment', type: 'Expense' },
+  { code: '6900', name: 'Corporate Tax (9%)', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc'
 export interface JournalLine { account: string; debit: number; credit: number }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean }
 
@@ -88,8 +95,24 @@ export function journalFor(idx: Index): JournalEntry[] {
       lines: [L(ACC.sales, r.net), L(ACC.vatOut, r.vat), L(ACC.ar, 0, r.total), L(ACC.inventory, cost), L(ACC.cogs, 0, cost)] })
   }
   for (const b of d.bills) {
-    out.push({ id: b.id, date: b.date, docNo: b.no, ref: b.supplierRef, memo: `Bill from ${idx.suppliers.get(b.supplierId)?.name}${b.memo ? ' · ' + b.memo : ''}`, source: { kind: 'bill', id: b.id },
-      lines: [L(b.expenseAccount ?? ACC.grni, b.net), L(ACC.vatIn, b.vat), L(ACC.ap, 0, b.total)] })
+    if (b.opening) continue // brought in by the opening balances journal
+    const lines = [L(b.expenseAccount ?? ACC.grni, b.net), L(ACC.vatIn, b.vat), L(ACC.ap, 0, b.total)]
+    // reverse charge: we account for the supplier's VAT ourselves, due and recoverable in the same return
+    if (b.rcm) { const v = rcmVat(b); lines.splice(1, 1, L(ACC.vatIn, v), L(ACC.vatOut, 0, v)) }
+    out.push({ id: b.id, date: b.date, docNo: b.no, ref: b.supplierRef, memo: `Bill from ${idx.suppliers.get(b.supplierId)?.name}${b.memo ? ' · ' + b.memo : ''}${b.rcm ? ' · reverse charge' : ''}`, source: { kind: 'bill', id: b.id }, lines })
+  }
+  for (const c of d.pdcs ?? []) {
+    const name = c.direction === 'in' ? idx.customers.get(c.partyId)?.name : idx.suppliers.get(c.partyId)?.name
+    const src = { kind: 'pdc' as const, id: c.id }, ref = `Cheque ${c.chequeNo}`
+    if (c.direction === 'in') {
+      out.push({ id: c.id, date: c.receivedOn, docNo: c.no, ref, memo: `Post-dated cheque from ${name}, dated ${c.chequeDate}`, source: src, lines: [L(ACC.pdcIn, c.amount), L(ACC.ar, 0, c.amount)] })
+      if (c.clearedOn) out.push({ id: c.id + '-clr', date: c.clearedOn, docNo: c.no, ref, memo: `Cheque cleared: ${name}`, source: src, lines: [L(c.bankAccount, c.amount), L(ACC.pdcIn, 0, c.amount)] })
+      if (c.bouncedOn) out.push({ id: c.id + '-bnc', date: c.bouncedOn, docNo: c.no, ref, memo: `Cheque returned unpaid: ${name}${c.reason ? ' · ' + c.reason : ''}`, source: src, lines: [L(ACC.ar, c.amount), L(ACC.pdcIn, 0, c.amount)] })
+    } else {
+      out.push({ id: c.id, date: c.receivedOn, docNo: c.no, ref, memo: `Post-dated cheque to ${name}, dated ${c.chequeDate}`, source: src, lines: [L(ACC.ap, c.amount), L(ACC.pdcOut, 0, c.amount)] })
+      if (c.clearedOn) out.push({ id: c.id + '-clr', date: c.clearedOn, docNo: c.no, ref, memo: `Cheque presented and paid: ${name}`, source: src, lines: [L(ACC.pdcOut, c.amount), L(c.bankAccount, 0, c.amount)] })
+      if (c.cancelledOn) out.push({ id: c.id + '-cxl', date: c.cancelledOn, docNo: c.no, ref, memo: `Cheque cancelled: ${name}${c.reason ? ' · ' + c.reason : ''}`, source: src, lines: [L(ACC.pdcOut, c.amount), L(ACC.ap, 0, c.amount)] })
+    }
   }
   for (const p of d.payments) {
     const party = p.kind === 'receipt' || p.kind === 'refund' ? idx.customers.get(p.partyId)?.name : p.kind === 'supplier' ? idx.suppliers.get(p.partyId)?.name : 'Staff (WPS)'
@@ -180,28 +203,44 @@ export function ledgerFor(entries: JournalEntry[], account: string, from: string
   return { opening: round2(opening), lines, closing: run }
 }
 
-/* ---------------- VAT (demo: standard rate 5%, VAT 201 style boxes) ---------------- */
+/* ---------------- VAT 201 (UAE): boxes 1 to 14 ---------------- */
 const EMIRATE: Record<string, string> = { 'BR-DXB': 'Dubai', 'BR-SHJ': 'Sharjah', 'BR-AUH': 'Abu Dhabi' }
+export const EMIRATES = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah']
+/** VAT we self-account on a reverse charge bill. */
+export const rcmVat = (b: Bill) => round2(b.net * VAT_RATE)
 export function vatSummary(idx: Index, from: string, to: string) {
   const byEmirate = new Map<string, { net: number; vat: number }>()
+  const inP = (dt: string) => dt >= from && dt <= to
+  let zeroNet = 0
   for (const i of idx.data.invoices) {
-    if (i.date < from || i.date > to) continue
-    const e = EMIRATE[i.branchId] ?? 'Other emirates'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
+    if (!inP(i.date) || i.opening) continue
+    if (i.zeroRated) { zeroNet += i.net; continue }
+    const e = EMIRATE[i.branchId] ?? 'Dubai'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
     x.net += i.net; x.vat += i.vat; byEmirate.set(e, x)
   }
   // credit notes reduce output VAT in the emirate of the original sale
   for (const r of idx.data.salesReturns ?? []) {
-    if (r.date < from || r.date > to) continue
-    const inv = idx.data.invoices.find(i => i.id === r.invoiceId); const e = EMIRATE[inv?.branchId ?? ''] ?? 'Other emirates'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
+    if (!inP(r.date)) continue
+    const inv = idx.data.invoices.find(i => i.id === r.invoiceId)
+    if (inv?.zeroRated) { zeroNet -= r.net; continue }
+    const e = EMIRATE[inv?.branchId ?? ''] ?? 'Dubai'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
     x.net -= r.net; x.vat -= r.vat; byEmirate.set(e, x)
   }
-  let inNet = 0, inVat = 0
-  for (const b of idx.data.bills) if (b.date >= from && b.date <= to) { inNet += b.net; inVat += b.vat }
-  const outNet = [...byEmirate.values()].reduce((s, x) => s + x.net, 0), outVat = [...byEmirate.values()].reduce((s, x) => s + x.vat, 0)
-  return {
-    emirates: ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'].map(e => ({ emirate: e, net: round2(byEmirate.get(e)?.net ?? 0), vat: round2(byEmirate.get(e)?.vat ?? 0) })),
-    outNet: round2(outNet), outVat: round2(outVat), inNet: round2(inNet), inVat: round2(inVat), payable: round2(outVat - inVat),
+  let stdNet = 0, stdVat = 0, rcGoodsNet = 0, rcSvcNet = 0
+  for (const b of idx.data.bills) {
+    if (!inP(b.date) || b.opening) continue
+    if (b.rcm === 'goods') rcGoodsNet += b.net; else if (b.rcm === 'services') rcSvcNet += b.net; else { stdNet += b.net; stdVat += b.vat }
   }
+  // debit notes to suppliers reduce recoverable VAT
+  for (const r of idx.data.purchaseReturns) if (inP(r.date) && r.mode === 'debit-note') { stdNet -= r.net; stdVat -= r.vat }
+  const emirates = EMIRATES.map(e => ({ emirate: e, net: round2(byEmirate.get(e)?.net ?? 0), vat: round2(byEmirate.get(e)?.vat ?? 0) }))
+  const box1Net = emirates.reduce((s, e) => s + e.net, 0), box1Vat = emirates.reduce((s, e) => s + e.vat, 0)
+  const box3 = { net: round2(rcSvcNet), vat: round2(rcSvcNet * VAT_RATE) }, box6 = { net: round2(rcGoodsNet), vat: round2(rcGoodsNet * VAT_RATE) }
+  const box4 = round2(zeroNet), box5 = 0
+  const box9 = { net: round2(stdNet), vat: round2(stdVat) }, box10 = { net: round2(rcSvcNet + rcGoodsNet), vat: round2(box3.vat + box6.vat) }
+  const outNet = round2(box1Net + box3.net + box4 + box5 + box6.net), outVat = round2(box1Vat + box3.vat + box6.vat)
+  const inNet = round2(box9.net + box10.net), inVat = round2(box9.vat + box10.vat)
+  return { emirates, box3, box4, box5, box6, box9, box10, outNet, outVat, inNet, inVat, payable: round2(outVat - inVat) }
 }
 /** Calendar quarters (demo tax periods) up to today. */
 export function vatPeriods(asOf: string, n = 4) {
@@ -236,11 +275,14 @@ export function createBillFromPO(d: Data, poId: string, p: { supplierRef: string
   const returned = round2(prns.reduce((s, r) => s + r.net, 0))
   const net = round2(open.reduce((s, r) => s + r.lines.reduce((t, l) => t + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0), 0) - returned)
   if (net <= 0) fail(`Everything received on ${po.no} has been returned. There is nothing to bill.`)
-  const vat = round2(net * VAT_RATE)
+  const sup = d.suppliers.find(s => s.id === po.supplierId)
+  const rcm = sup?.vatTreatment === 'overseas'
+  const vat = rcm ? 0 : round2(net * VAT_RATE)
   const date = p.date ?? today()
-  const terms = d.suppliers.find(s => s.id === po.supplierId)?.creditDays ?? 30
+  assertVatOpen(d, date, 'The bill')
+  const terms = sup?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: po.supplierId,
-    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no + (returned ? ` less returns ${prns.map(r => r.no).join(', ')}` : ''), net, vat, total: round2(net + vat), paid: 0 }
+    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no + (returned ? ` less returns ${prns.map(r => r.no).join(', ')}` : ''), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'goods' as const } : {}) }
   for (const r of prns) { r.billId = bill.id; r.applied = 0 }
   // three-way match: compare the supplier's own invoice total with PO price × quantity received
   if (p.supplierTotal !== undefined && p.supplierTotal > 0) {
@@ -257,10 +299,13 @@ export function createExpenseBill(d: Data, p: { supplierId: string; supplierRef:
   if (!(p.net > 0)) fail('Enter an amount above zero.')
   if (!p.supplierRef.trim()) fail("Enter the supplier's invoice number.")
   if (d.bills.some(b => b.supplierId === p.supplierId && b.supplierRef.trim().toLowerCase() === p.supplierRef.trim().toLowerCase())) fail(`Supplier invoice ${p.supplierRef} is already recorded. Duplicate bill blocked.`)
-  const date = p.date ?? today(); const net = round2(p.net); const vat = round2(net * VAT_RATE)
-  const terms = d.suppliers.find(s => s.id === p.supplierId)?.creditDays ?? 30
+  const sup = d.suppliers.find(s => s.id === p.supplierId)
+  const rcm = sup?.vatTreatment === 'overseas'
+  const date = p.date ?? today(); const net = round2(p.net); const vat = rcm ? 0 : round2(net * VAT_RATE)
+  assertVatOpen(d, date, 'The bill')
+  const terms = sup?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: p.supplierId, branchId: p.branchId ?? 'BR-DXB',
-    receiptIds: [], expenseAccount: p.account, memo: p.memo.trim(), net, vat, total: round2(net + vat), paid: 0 }
+    receiptIds: [], expenseAccount: p.account, memo: p.memo.trim(), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'services' as const } : {}) }
   d.bills.push(bill)
   return bill
 }

@@ -6,10 +6,11 @@ import { seedPeopleAndBooks } from './seedBooks'
 import { defaultApprovalRules, seedApprovals } from './approvals'
 import { seedBuying } from './buying'
 import { seedSelling } from './selling'
+import { seedFinance } from './tax'
 import { addDays, mulberry32, round2, today } from './util'
 import { createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 10
+export const DATA_VERSION = 11
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -43,9 +44,12 @@ const CUSTOMERS: Party[] = [
   P('c8', 'C-008', 'Qasba Retail Fit-Out', 'Yousef Karim', '+971 6 555 0138', 'yousef@qasbafitout.example', 'Sharjah', 45, 'Customer'),
   P('c9', 'C-009', 'Seaview Schools Group', 'Hannah Lee', '+971 4 555 0149', 'facilities@seaview.example', 'Dubai', 30, 'Lead'),
   P('c10', 'C-010', 'Rimal Mall Management', 'Karan Mehta', '+971 2 555 0150', 'karan@rimalmall.example', 'Abu Dhabi', 45, 'Qualified'),
+  // export customer: goods leave the UAE, so its invoices are zero-rated
+  { ...P('c11', 'C-011', 'Muscat Lighting Trading SPC', 'Salim Al Habsi', '+968 2455 0161', 'salim@muscatlighting.example', 'Muscat', 30, 'Customer'), trn: '', vatTreatment: 'zero', country: 'OM' },
 ]
 const SUPPLIERS: Party[] = [
-  P('s1', 'S-001', 'Brightway Lighting Manufacturing Co.', 'Li Wei', '+86 755 555 0101', 'export@brightway.example', 'Shenzhen', 60),
+  // overseas: bills from Shenzhen carry no UAE VAT, so we account for it under the reverse charge
+  { ...P('s1', 'S-001', 'Brightway Lighting Manufacturing Co.', 'Li Wei', '+86 755 555 0101', 'export@brightway.example', 'Shenzhen', 60), trn: '', vatTreatment: 'overseas', country: 'CN' },
   P('s2', 'S-002', 'Coralline Cable Industries FZE', 'Priya Nair', '+971 4 555 0202', 'sales@coralline.example', 'Jebel Ali', 45),
   P('s3', 'S-003', 'Northgate Switchgear Trading LLC', 'Samir Aziz', '+971 6 555 0303', 'orders@northgate.example', 'Sharjah', 30),
   P('s4', 'S-004', 'Lumenbay Accessories FZCO', 'Daniel Ortiz', '+971 4 555 0404', 'hello@lumenbay.example', 'Dubai', 30),
@@ -240,6 +244,7 @@ export function seedData(): Data {
   seedApprovals(d, T)
   seedBuying(d, T)
   seedSelling(d, T)
+  seedFinance(d, T)
   return d
 }
 

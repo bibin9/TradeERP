@@ -203,7 +203,9 @@ export function createPurchaseReturn(d: Data, p: { poId: string; lines: { sku: s
   }
   const date = p.date ?? today()
   const withCost = lines.map(l => ({ sku: l.sku, qty: l.qty, cost: can.find(x => x.sku === l.sku)!.cost }))
-  const net = round2(withCost.reduce((s, l) => s + l.qty * l.cost, 0)), vat = round2(net * VAT_RATE), total = round2(net + vat)
+  // an overseas supplier charged no VAT (reverse charge), so its debit note carries none either
+  const overseas = d.suppliers.find(s => s.id === po.supplierId)?.vatTreatment === 'overseas'
+  const net = round2(withCost.reduce((s, l) => s + l.qty * l.cost, 0)), vat = overseas ? 0 : round2(net * VAT_RATE), total = round2(net + vat)
   // if enough of the PO is still unbilled, the return comes off the next bill; otherwise a debit note is set off against a booked bill
   const billed = new Set(d.bills.flatMap(b => b.receiptIds))
   const unbilled = po.receipts.filter(r => !billed.has(r.id)).reduce((s, r) => s + r.lines.reduce((t, l) => t + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0), 0)

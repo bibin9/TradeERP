@@ -23,7 +23,8 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'pnl', label: 'Profit & Loss' }, { id: 'balance-sheet', label: 'Balance Sheet' }, { id: 'trial-balance', label: 'Trial Balance' },
     { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'accounts', label: 'Chart of Accounts' },
     { id: 'bills', label: 'Purchase Bills' }, { id: 'supplier-payments', label: 'Supplier Payments' }, { id: 'balances', label: 'Customer Balances' },
-    { id: 'receipts', label: 'Customer Receipts' }, { id: 'bank', label: 'Bank & Cash' }, { id: 'vat', label: 'VAT Summary' }] },
+    { id: 'receipts', label: 'Customer Receipts' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'statements', label: 'Statements of Account' }, { id: 'bank', label: 'Bank & Cash' },
+    { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' }] },
   { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }] },
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
     { id: 'home', label: 'HR Home' },
@@ -75,7 +76,7 @@ export type DrawerSpec =
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
-  | { kind: 'journal'; id: string } | { kind: 'journal-new' }
+  | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
   | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
 
 export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; columns: string[] | null; sort: SavedView['sort']; groupBy: string; viewId: string | null }

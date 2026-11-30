@@ -10,6 +10,13 @@ export class PostingError extends Error {}
 const fail = (msg: string): never => { throw new PostingError(msg) }
 
 /* ---------------- numbering & low-level posting ---------------- */
+/** A filed VAT return locks its period: nothing new can be dated inside it. */
+export function assertVatOpen(d: Data, date: string, what = 'This document') {
+  const r = (d.vatReturns ?? []).find(v => date >= v.from && date <= v.to)
+  if (r) throw new PostingError(`${what} is dated ${date}, inside ${r.label}, which was filed with the FTA on ${r.filedOn}. Date it in an open period.`)
+}
+/** Zero-rated (export) customers are invoiced at 0%; everyone else at the standard 5%. */
+export const vatRateFor = (c?: { vatTreatment?: string }) => (c?.vatTreatment === 'zero' ? 0 : VAT_RATE)
 export function nextNo(d: Data, prefix: string, width = 4): string {
   d.counters[prefix] = (d.counters[prefix] ?? 0) + 1
   return `${prefix}-${String(d.counters[prefix]).padStart(width, '0')}`
@@ -169,7 +176,9 @@ export function customerExposure(d: Data, customerId: string, excludeSo?: string
   const owed = d.invoices.filter(i => i.customerId === customerId).reduce((s, i) => s + invoiceBalance(i), 0)
   const open = d.salesOrders.filter(s => s.customerId === customerId && s.id !== excludeSo && (soReserves(s) || s.status === 'On credit hold'))
     .reduce((s, so) => s + soOutstanding(so).reduce((a, l) => a + l.qty * l.price, 0) * (1 + VAT_RATE), 0)
-  return round2(owed + open)
+  // a post-dated cheque is still at risk until it clears
+  const cheques = (d.pdcs ?? []).filter(c => c.direction === 'in' && c.partyId === customerId && (c.status === 'In hand' || c.status === 'Deposited')).reduce((s, c) => s + c.amount, 0)
+  return round2(owed + open + cheques)
 }
 export function createSO(d: Data, p: { customerId: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string; by?: string }): SalesOrder {
   dRef = d
@@ -214,14 +223,16 @@ export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]
     if (l.qty > avail) fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} available, ${l.qty} to deliver.`)
   }
   const cust = d.customers.find(c => c.id === so.customerId)!
+  assertVatOpen(d, date, 'The delivery')
   const no = nextNo(d, 'DN')
   for (const l of want) post(d, { date, sku: l.sku, wh: so.wh, qty: -l.qty, kind: 'ISSUE', docType: 'SO', docId: so.id, docNo: so.no, refNo: no, party: cust.name })
   const event = { id: uid('dn'), no, date, lines: want.map(l => ({ sku: l.sku, qty: l.qty })), wh: so.wh }
   const invLines = want.map(l => ({ sku: l.sku, qty: l.qty, price: so.lines.find(x => x.sku === l.sku)!.price }))
   const net = round2(invLines.reduce((s, l) => s + l.qty * l.price, 0))
-  const vat = round2(net * VAT_RATE)
+  const rate = vatRateFor(cust)
+  const vat = round2(net * rate)
   const branchId = d.warehouses.find(w => w.id === so.wh)!.branchId
-  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliveryNo: no }
+  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliveryNo: no, ...(rate === 0 ? { zeroRated: true } : {}) }
   d.invoices.push(inv)
   so.deliveries = [...deliveriesOf(so), { event, invoiceId: inv.id }]
   if (!so.delivery) { so.delivery = event; so.invoiceId = inv.id }

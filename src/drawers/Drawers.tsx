@@ -1,4 +1,5 @@
 import { SRNNew, SRNView } from './Selling'
+import { PDCView, PDCNew } from './Cheques'
 import { useApp } from '../lib/store'
 import { ItemDrawer, TransferNew, TransferView, PONew, POView, SONew, SOView, InvoiceView, OpeningView } from './Docs'
 import { DealView, DealNew } from './Deals'
@@ -33,6 +34,8 @@ export function Drawers() {
     case 'rfq': return <RFQView key={k} id={d.id} />
     case 'rfq-new': return <RFQNew key={k} />
     case 'prn': return <PRNView key={k} id={d.id} />
+    case 'pdc': return <PDCView key={k} id={d.id} />
+    case 'pdc-new': return <PDCNew key={k} direction={d.direction} partyId={d.partyId} />
     case 'srn': return <SRNView key={k} id={d.id} />
     case 'srn-new': return <SRNNew key={k} invoiceId={d.invoiceId} />
     case 'prn-new': return <PRNNew key={k} poId={d.poId} />

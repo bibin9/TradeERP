@@ -6,10 +6,11 @@ import { ArrowRight, BarChart3, FilePlus2, LayoutGrid, Wand2 } from 'lucide-reac
 import { useApp, moduleById, type DrawerSpec } from '../lib/store'
 import type { ModuleId } from '../lib/types'
 import { PageHeader } from '../components/ui'
-import { addDays, fmtAED, fmtAEDShort, round2, today } from '../lib/util'
+import { addDays, fmtAED, fmtAEDShort, fmtDate, round2, today } from '../lib/util'
 import { chartAnim } from '../lib/motion'
 import { invoiceBalance, key, lowStock, stockAsOf, avgCostAsOf, type Index } from '../lib/engine'
-import { billBalance, cashPosition, journalFor } from '../lib/accounting'
+import { billBalance, cashPosition, journalFor, vatPeriods, vatSummary } from '../lib/accounting'
+import { pdcMaturity } from '../lib/tax'
 import { LIBRARY, builderLink, LIST_SOURCE, sourceById } from '../reports/builder'
 
 export const WORKSPACE_MODULES: ModuleId[] = ['sales', 'procurement', 'inventory', 'finance', 'crm', 'hr']
@@ -94,17 +95,18 @@ function build(m: ModuleId, idx: Index): WS {
       const entries = journalFor(idx)
       const ar = d.invoices.reduce((s, i) => s + invoiceBalance(i), 0), ap = d.bills.reduce((s, b) => s + billBalance(b), 0)
       const dueSoon = d.bills.filter(b => billBalance(b) > 0 && b.dueDate <= addDays(t, 7))
+      const pdc = pdcMaturity(d, t), q = vatPeriods(t, 1)[0], vat = vatSummary(idx, q.from, q.to)
       return {
-        blurb: 'Books, receivables, payables, bank and VAT.',
+        blurb: 'Books, receivables, payables, cheques, bank, VAT and corporate tax.',
         cards: [
           { label: 'Cash and bank', value: fmtAEDShort(cashPosition(idx, entries, t)), sub: 'All bank and cash accounts', go: ['finance', 'bank'] },
           { label: 'Receivables', value: fmtAEDShort(ar), sub: 'Owed by customers', go: ['finance', 'balances'] },
-          { label: 'Payables', value: fmtAEDShort(ap), sub: 'Owed to suppliers', go: ['finance', 'bills'] },
-          { label: 'Bills due in 7 days', value: fmtAEDShort(dueSoon.reduce((s, b) => s + billBalance(b), 0)), sub: plural(dueSoon.length, 'bill'), tone: dueSoon.length ? 'warn' : 'good', go: ['finance', 'bills'] },
+          { label: 'Payables', value: fmtAEDShort(ap), sub: dueSoon.length ? `${plural(dueSoon.length, 'bill')} due within 7 days` : 'Owed to suppliers', tone: dueSoon.length ? 'warn' : undefined, go: ['finance', 'bills'] },
+          { label: 'Cheques in hand', value: fmtAEDShort(pdc.inTotal), sub: pdc.readyToDeposit ? `${plural(pdc.readyToDeposit, 'cheque')} ready to deposit` : 'None due today', tone: pdc.readyToDeposit ? 'warn' : 'good', go: ['finance', 'cheques'] },
         ],
-        shorts: [{ page: 'bills', count: `${d.bills.filter(b => billBalance(b) > 0).length} unpaid` }, { page: 'receipts' }, { page: 'supplier-payments' }, { page: 'bank' }, { page: 'vat' }, { page: 'journal' }],
+        shorts: [{ page: 'bills', count: `${d.bills.filter(b => billBalance(b) > 0).length} unpaid` }, { page: 'receipts' }, { page: 'cheques', count: `${(d.pdcs ?? []).filter(c => c.status === 'In hand' || c.status === 'Deposited').length} in hand` }, { page: 'statements' }, { page: 'supplier-payments' }, { page: 'bank' }, { page: 'vat', count: `${fmtAEDShort(vat.payable)} this quarter, due ${fmtDate(addDays(q.to, 28))}` }, { page: 'corporate-tax' }, { page: 'opening' }, { page: 'journal' }],
         chart: { title: 'Sales less purchases by month', aed: true, data: months().map(mm => ({ name: mLabel(mm), value: round2(d.invoices.filter(i => i.date.startsWith(mm)).reduce((s, i) => s + i.net, 0) - d.bills.filter(b => b.date.startsWith(mm)).reduce((s, b) => s + b.net, 0)) })) },
-        create: [{ label: 'Purchase bill', spec: { kind: 'bill-new' }, perm: 'finance' }, { label: 'Supplier payment', spec: { kind: 'supplier-pay' }, perm: 'finance' }, { label: 'Journal entry', spec: { kind: 'journal-new' }, perm: 'finance' }],
+        create: [{ label: 'Purchase bill', spec: { kind: 'bill-new' }, perm: 'finance' }, { label: 'Supplier payment', spec: { kind: 'supplier-pay' }, perm: 'finance' }, { label: 'Post-dated cheque', spec: { kind: 'pdc-new', direction: 'in' }, perm: 'finance' }, { label: 'Journal entry', spec: { kind: 'journal-new' }, perm: 'finance' }],
       }
     }
     case 'crm': {

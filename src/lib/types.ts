@@ -19,6 +19,8 @@ export interface Party {
   email: string; city: string; trn: string; creditDays: number; stage?: LeadStage
   /** Customers only: AED credit limit (0 or blank = no limit) and the selling price list they buy on. */
   creditLimit?: number; priceListId?: string
+  /** VAT treatment: standard 5% in the UAE, zero-rated (export customer) or overseas supplier (reverse charge). */
+  vatTreatment?: 'standard' | 'zero' | 'overseas'; country?: string
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN'
@@ -77,6 +79,8 @@ export interface Invoice {
   lines?: { sku: string; qty: number; price: number }[]; deliveryNo?: string
   /** Credit notes set off against this invoice. */
   credits?: number
+  /** Zero-rated supply (export), and an invoice brought in by the opening balances tool. */
+  zeroRated?: boolean; opening?: boolean
 }
 /** Goods a customer sends back against an invoice, with the credit note that reverses the sale. */
 export interface SalesReturn {
@@ -124,6 +128,7 @@ export interface Data {
   /** Reports saved from the report builder, shared by everyone in the company. */
   customReports?: BuilderSpec[]
   salesReturns?: SalesReturn[]; priceLists?: PriceList[]
+  pdcs?: PDC[]; vatReturns?: VatReturn[]; ct?: CtSettings; openingBatches?: OpeningBatch[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
 export interface Cond { field: string; op: Op; value: string }
@@ -162,7 +167,24 @@ export interface Bill {
   credits?: number
   /** Three-way match: the supplier's own invoice total, and why the bill is held for Finance. */
   supplierTotal?: number; hold?: string; releasedBy?: string
+  /** Reverse charge: an overseas supplier charged no VAT, so we account for it ourselves (goods imported or services received). */
+  rcm?: 'goods' | 'services'; opening?: boolean
 }
+/** Post-dated cheque: received from a customer or issued to a supplier, held until its date. */
+export type PDCStatus = 'In hand' | 'Deposited' | 'Cleared' | 'Bounced' | 'Issued' | 'Cancelled'
+export interface PDC {
+  id: string; no: string; direction: 'in' | 'out'; partyId: string; chequeNo: string; bankName: string
+  chequeDate: string; receivedOn: string; amount: number; bankAccount: string; status: PDCStatus
+  allocations: { docId: string; amount: number }[]
+  depositedOn?: string; clearedOn?: string; bouncedOn?: string; cancelledOn?: string; reason?: string
+  history: { date: string; status: PDCStatus; by: string; note?: string }[]
+}
+/** A filed VAT 201 return. Filing moves the period's VAT to the amount due to the FTA and locks the period. */
+export interface VatReturn { id: string; no: string; period: string; label: string; from: string; to: string; filedOn: string; by: string; outVat: number; inVat: number; payable: number; journalId: string; paidOn?: string; paymentJournalId?: string }
+/** Corporate tax workings the accountant keeps for the year. */
+export interface CtSettings { entertainment: number; fines: number; exemptIncome: number; lossBroughtForward: number; sbr: boolean }
+/** Opening balances posted by the opening balances tool. */
+export interface OpeningBatch { id: string; no: string; date: string; by: string; postedOn: string; journalId: string; invoiceIds: string[]; billIds: string[] }
 export type PaymentKind = 'receipt' | 'supplier' | 'payroll' | 'refund'
 export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[] }
 export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number }[]; auto?: boolean }
