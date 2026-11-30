@@ -141,7 +141,7 @@ function build(m: ModuleId, idx: Index): WS {
           { label: 'Bills of materials', value: n((d.boms ?? []).filter(b => b.active).length), sub: 'Active recipes', go: ['manufacturing', 'boms'] },
           { label: 'Made, last 30 days', value: fmtAEDShort(runs.filter(r => r.date >= addDays(t, -30)).reduce((s, r) => s + r.v, 0)), sub: 'At cost', go: ['manufacturing', 'work-orders'] },
         ],
-        shorts: [{ page: 'work-orders', count: `${live.length} open` }, { page: 'boms' }, { page: 'plan', count: short.length ? `${short.length} short` : undefined, tone: short.length ? 'warn' : undefined }],
+        shorts: [{ page: 'work-orders', count: `${live.length} open` }, { page: 'boms' }, { page: 'plan', count: short.length ? `${short.length} short` : undefined, tone: short.length ? 'warn' : undefined }, { page: 'subcontracting', count: `${(d.subcontractOrders ?? []).filter(o => o.status !== 'Received' && o.status !== 'Cancelled').length} open` }],
         chart: { title: 'Production value by month', aed: true, data: byMonth(runs, r => r.date, r => r.v) },
         create: [{ label: 'Work order', spec: { kind: 'wo-new' }, perm: 'manufacturing' }, { label: 'Bill of materials', spec: { kind: 'bom-new' }, perm: 'manufacturing' }],
       }

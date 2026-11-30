@@ -69,7 +69,7 @@ export const CHART: Account[] = [
   { code: '6970', name: 'Inter-company Charges', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco'
 export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
@@ -134,6 +134,15 @@ export function journalFor(idx: Index): JournalEntry[] {
     const varc = round2(fg - mat - e.opsCost)
     out.push({ id: e.id, date: e.date, docNo: wo.no, ref: e.no, memo: `Made ${e.qty} × ${wo.sku}`, source: { kind: 'wo', id: wo.id }, cc: idx.whs.get(wo.wh)?.branchId,
       lines: [L(ACC.inventory, fg), L(ACC.inventory, 0, mat), L('5200', 0, e.opsCost), ...(varc > 0 ? [L('5210', 0, varc)] : varc < 0 ? [L('5210', -varc)] : [])].filter(l => l.debit || l.credit) })
+  }
+  // subcontracting: our components used at the workshop, finished goods in at material plus the service charge
+  for (const o of d.subcontractOrders ?? []) for (const r of o.receipts) {
+    const mv = idx.sorted.filter(m => m.docId === o.id && m.refNo === r.no)
+    const mat = round2(mv.filter(m => m.qty < 0).reduce((s, m) => s - m.qty * (idx.movCost.get(m.id) ?? 0), 0))
+    const fg = round2(mv.filter(m => m.qty > 0).reduce((s, m) => s + m.qty * (idx.movCost.get(m.id) ?? 0), 0))
+    const varc = round2(fg - mat - r.service)
+    out.push({ id: r.id, date: r.date, docNo: o.no, ref: r.no, memo: `Subcontracted ${r.qty} × ${o.sku} received from ${idx.suppliers.get(o.supplierId)?.name}`, source: { kind: 'sco', id: o.id }, cc: idx.whs.get(o.wh)?.branchId,
+      lines: [L(ACC.inventory, fg), L(ACC.inventory, 0, mat), L(ACC.grni, 0, r.service), ...(varc > 0 ? [L('5210', 0, varc)] : varc < 0 ? [L('5210', -varc)] : [])].filter(l => l.debit || l.credit) })
   }
   for (const c of d.pdcs ?? []) {
     const name = c.direction === 'in' ? idx.customers.get(c.partyId)?.name : idx.suppliers.get(c.partyId)?.name

@@ -21,6 +21,7 @@ import { QualityPage, ScorecardsPage } from './Quality'
 import { RemindersPage } from './Reminders'
 import { CommissionsPage } from './Commissions'
 import { PickListsPage } from './Picking'
+import { SubcontractingPage } from './Subcontracting'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -356,6 +357,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'manufacturing/boms': return <BOMsPage />
     case 'manufacturing/work-orders': return <WorkOrdersPage />
     case 'manufacturing/plan': return <ProductionPlanPage />
+    case 'manufacturing/subcontracting': return <SubcontractingPage />
     case 'projects/estimates': return <EstimatesPage />
     case 'inventory/quality': return <QualityPage />
     case 'inventory/variants': return <VariantsPage />

@@ -171,6 +171,7 @@ export const GLOSSARY: Term[] = [
   { term: 'Gratuity', meaning: 'End-of-service benefit: 21 days of basic pay per year for the first 5 years, 30 days after.' },
   { term: 'Emirates ID', meaning: 'The UAE identity card. Its number has 15 digits starting with 784.' },
   { term: 'Mission visa', meaning: 'A short-term work visa for staff brought in for a project.' },
+  { term: 'Subcontracting', meaning: 'Having another company make or finish goods for you from materials you send them. You pay them only for the work.' },
   { term: 'BOM', meaning: 'Bill of materials: the recipe for an item you make, listing its components.' },
   { term: 'Work order', meaning: 'An instruction to make a quantity of an item using its BOM.' },
   { term: 'BOQ', meaning: 'Bill of quantities: the list of work items and quantities in a contracting job.' },

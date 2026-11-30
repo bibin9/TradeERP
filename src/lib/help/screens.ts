@@ -520,6 +520,24 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'When done, fill in Book production with the quantity made.' },
     ] },
   ], flows: ['make'], terms: ['Work order'] },
+  'manufacturing:subcontracting': { purpose: 'When an outside workshop makes or finishes goods for you from your own materials, for example wiring distribution boards. You send them the components, they send back the finished item and bill you only for their work.', steps: [
+    { title: 'Create the order', clicks: [
+      { do: 'Under New subcontract order, choose the subcontractor and the item to make (its bill of materials says which components they need).' },
+      { do: 'Enter the quantity and their charge per unit, then click Create order.', see: 'The order appears as To send, with the list of components needed.' },
+    ] },
+    { title: 'Send the materials', clicks: [
+      { do: 'Click Send materials when the components leave.', see: 'They move to a warehouse named after the subcontractor, such as "At Al Noor Panel Wiring Workshop". They are still your stock and still counted in its value.' },
+      { do: 'If something is short, buy or transfer it first; the message says how many are missing.' },
+    ] },
+    { title: 'Receive the finished goods', clicks: [
+      { do: 'Type how many finished units came back and click Receive finished goods.', see: 'The components they used come off their warehouse, and the finished goods arrive in yours at material cost plus their charge.' },
+      { do: 'Part deliveries are fine: the order shows Partly received until everything is back.' },
+    ] },
+    { title: 'Book their bill', clicks: [
+      { do: 'Type their invoice number and click Book their bill.', see: 'A purchase bill for their work only (plus VAT) is created, ready to pay in Finance.' },
+    ] },
+  ], mistakes: ['Raising a normal purchase order for the finished item: you would pay for the materials twice.', 'Forgetting to send the materials in the system: the finished goods cannot be received until the subcontractor holds the components.'],
+  flows: ['subcontract'], terms: ['Subcontracting', 'BOM'] },
   'manufacturing:plan': { purpose: 'Everything the open work orders need, added up against free stock, so purchasing sees the whole picture.', steps: [
     { title: 'Cover shortages', clicks: [{ do: 'Click Request all shortages to raise material requests for everything missing.' }] },
   ], flows: ['make'] },

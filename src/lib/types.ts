@@ -3,7 +3,9 @@ export type ModuleId =
   | 'finance' | 'crm' | 'hr' | 'projects' | 'manufacturing' | 'branches' | 'settings'
 
 export interface Branch { id: string; code: string; name: string; city: string }
-export interface Warehouse { id: string; code: string; name: string; branchId: string }
+export interface Warehouse { id: string; code: string; name: string; branchId: string
+  /** Our stock held at a subcontractor's premises: the supplier's id. */
+  subcontractor?: string }
 
 export type Uom = 'PCS' | 'ROLL' | 'LEN' | 'BOX'
 export interface Item {
@@ -40,7 +42,7 @@ export interface Party {
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
-export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN' | 'STE' | 'WO'
+export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN' | 'STE' | 'WO' | 'SCO'
 export interface Movement {
   id: string; seq: number; date: string; sku: string; wh: string; qty: number
   kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
@@ -172,6 +174,7 @@ export interface Data {
   settlements?: import('./eos').Settlement[]
   bankFeed?: import('./cashai').FeedLine[]
   reminders?: import('./reminders').Reminder[]
+  subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
   commissionPlans?: import('./commissions').CommissionPlan[]; commissionRuns?: import('./commissions').CommissionRun[]
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]

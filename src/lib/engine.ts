@@ -415,12 +415,12 @@ export function lowStock(idx: Index, whIds: Set<string>): LowStockRow[] {
   for (const m of idx.sorted) stocked.add(key(m.sku, m.wh))
   const rows: LowStockRow[] = []
   for (const it of idx.data.items) for (const w of idx.data.warehouses) {
-    if (!whIds.has(w.id) || !stocked.has(key(it.sku, w.id))) continue
+    if (w.subcontractor || !whIds.has(w.id) || !stocked.has(key(it.sku, w.id))) continue
     const onHand = idx.balance.get(key(it.sku, w.id)) ?? 0
     const reserved = idx.reserved.get(key(it.sku, w.id)) ?? 0
     const available = onHand - reserved
     if (available >= it.reorderLevel) continue
-    const others = idx.data.warehouses.filter(o => o.id !== w.id).map(o => ({ wh: o.id, qty: (idx.balance.get(key(it.sku, o.id)) ?? 0) - (idx.reserved.get(key(it.sku, o.id)) ?? 0) })).filter(o => o.qty > 0).sort((a, b) => b.qty - a.qty)
+    const others = idx.data.warehouses.filter(o => o.id !== w.id && !o.subcontractor).map(o => ({ wh: o.id, qty: (idx.balance.get(key(it.sku, o.id)) ?? 0) - (idx.reserved.get(key(it.sku, o.id)) ?? 0) })).filter(o => o.qty > 0).sort((a, b) => b.qty - a.qty)
     rows.push({ sku: it.sku, wh: w.id, onHand, reserved, available, reorder: it.reorderLevel, shortfall: it.reorderLevel - available, others })
   }
   return rows

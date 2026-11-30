@@ -343,6 +343,20 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'Click Book visit, then Mark resolved after the work. If it was not under warranty, invoice the visit. Click Close call when done.' },
       ] },
     ] },
+  { id: 'subcontract', area: 'Making', title: 'Have an outside workshop make it from your materials', who: 'Production, then Finance', industries: ['manufacturing'], minEdition: 'business',
+    intro: 'Send components to a subcontractor, get the finished goods back, and pay only for their work. The finished goods cost your materials plus their charge.',
+    steps: [
+      { title: 'Order and send', screen: 'manufacturing:subcontracting', clicks: [
+        { do: 'Create a subcontract order for the item and quantity, with their charge per unit.' },
+        { do: 'Click Send materials.', see: 'The components move to the subcontractor\'s warehouse.' },
+      ] },
+      { title: 'Receive', screen: 'manufacturing:subcontracting', clicks: [
+        { do: 'Enter the units received and click Receive finished goods.' },
+      ] },
+      { title: 'Bill and pay', screen: 'manufacturing:subcontracting', clicks: [
+        { do: 'Enter their invoice number and click Book their bill. Pay it from Finance › Supplier Payments.' },
+      ] },
+    ] },
   { id: 'make', area: 'Making', title: 'Make or assemble items', who: 'Production', industries: ['manufacturing'],
     intro: 'Use the recipe (BOM) to make items from components in stock.',
     steps: [

@@ -331,6 +331,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   shows as short. Print the pick sheet, type what was really picked (a short pick comes off the latest order first),
   then **Deliver and invoice** posts a delivery note and tax invoice for each order. Orders on credit hold or waiting
   in an approval workflow are left off until approved, and an order cannot be on two open pick lists.
+- **Subcontracting (Manufacturing › Subcontracting; manufacturing companies, Business and Enterprise):** ideas from
+  ERPNext's Subcontracting Order and Receipt. Order an item from an outside workshop using its bill of materials and
+  their charge per unit; **Send materials** moves the components to a warehouse named after the subcontractor (still
+  our stock and value, never shown as low stock); **Receive finished goods** (part receipts allowed) uses up the
+  components there and brings the finished goods in at material cost plus their charge (Dr Inventory, Cr Inventory
+  for materials, Cr goods received not invoiced for the service); **Book their bill** bills only the work and clears
+  it. Seeded: Al Noor Panel Wiring Workshop with an order for 4 wired distribution boards waiting to be sent.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,
