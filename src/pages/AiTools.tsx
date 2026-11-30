@@ -145,7 +145,7 @@ export function BankMatch() {
     <Section title={<span><Landmark size={16} aria-hidden /> Bank matching</span>}>
       <p className="small muted">Today's bank feed against the books: same amount, close dates and words in the narrative. Lines with nothing in the books get a suggestion to record. Accepting ticks the entry as cleared for the reconciliation.</p>
       <div data-testid="bank-match"><DataTable compact cols={[
-        { key: 'date', label: 'Date', type: 'date' }, { key: 'narrative', label: 'Bank narrative' }, { key: 'amount', label: 'Amount', type: 'aed' },
+        { key: 'narrative', label: 'Bank narrative' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'amount', label: 'Amount', type: 'aed' },
         { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; match by hand on Bank & Cash</span> },
         { key: 'score', label: 'Confidence', render: r => r.kind ? `${Math.round(Number(r.score) * 100)}%` : '' },
         { key: 'go', label: '', noSort: true, render: r => r.kind ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), 'Matched and ticked as cleared.') }} data-testid={`bm-accept-${r.i}`}>Accept</button> : null },
