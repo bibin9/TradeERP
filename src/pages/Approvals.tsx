@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { useApp } from '../lib/store'
-import { canDecide, rulesOf, userName } from '../lib/approvals'
+import { approvalKindLabel, approvalTarget, canDecide, rulesOf, userName } from '../lib/approvals'
 import { DataTable, type Row } from '../components/DataTable'
 import { Btn, PageHeader, StatusBadge, EmptyState } from '../components/ui'
 import { downloadText, fmtAED } from '../lib/util'
@@ -14,8 +14,8 @@ export function ApprovalsPage() {
   const [tab, setTab] = useState(approver ? 'Waiting for me' : 'My requests')
   const all = [...idx.data.approvals].reverse()
   const pick = tab === 'Waiting for me' ? all.filter(a => canDecide(idx.data, a, user)) : tab === 'My requests' ? all.filter(a => a.requestedBy === user.id) : all
-  const rows: Row[] = pick.map(a => ({ _id: a.id, no: a.no, doc: a.docNo, kind: a.kind === 'quote' ? 'Quotation' : a.kind === 'mr' ? 'Material request' : 'Purchase order', amount: a.amount, reason: a.reasons.join('; '), by: userName(idx.data, a.requestedBy), on: a.requestedOn, status: a.status, decided: a.decidedBy ? `${userName(idx.data, a.decidedBy)} · ${a.decidedOn}` : '', _a: a }))
-  const open = (row: Row) => { const a = idx.data.approvals.find(x => x.id === row._id)!; openDrawer(a.kind === 'quote' ? { kind: 'quote', id: a.docId } : a.kind === 'mr' ? { kind: 'mr', id: a.docId } : { kind: 'po', id: a.docId }) }
+  const rows: Row[] = pick.map(a => ({ _id: a.id, no: a.no, doc: a.docNo, kind: approvalKindLabel(a), amount: a.amount, reason: a.reasons.join('; '), by: userName(idx.data, a.requestedBy), on: a.requestedOn, status: a.status, decided: a.decidedBy ? `${userName(idx.data, a.decidedBy)} · ${a.decidedOn}` : '', _a: a }))
+  const open = (row: Row) => { const a = idx.data.approvals.find(x => x.id === row._id)!; openDrawer(approvalTarget(a)) }
   return (
     <div>
       <PageHeader title="Approvals" subtitle={<span className="muted">Discounts above a salesperson's limit, prices under {r.minMarginPct}% margin and purchase orders above {fmtAED(r.poAbove)} wait here for the {r.approverRoles.map(x => idx.data.roles.find(y => y.id === x)?.name).join(' or ')}. Nobody approves their own request.</span>} />
@@ -42,6 +42,8 @@ export function AuditLog() {
     else if (idx.data.rfqs.some(q => q.id === id)) openDrawer({ kind: 'rfq', id })
     else if (idx.data.purchaseReturns.some(q => q.id === id)) openDrawer({ kind: 'prn', id })
     else if (idx.data.bills.some(q => q.id === id)) openDrawer({ kind: 'bill', id })
+    else if ((idx.data.salesReturns ?? []).some(q => q.id === id)) openDrawer({ kind: 'srn', id })
+    else if (idx.data.invoices.some(q => q.id === id)) openDrawer({ kind: 'invoice', id })
   }
   const csv = () => downloadText('audit-log.csv', ['When,User,Role,Document,Action,Detail', ...rows.map(r => [r.at, r.user, r.role, r.doc, r.action, r.detail].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n'), 'text/csv')
   return (

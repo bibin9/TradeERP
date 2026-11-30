@@ -17,10 +17,12 @@ export type LeadStage = 'Lead' | 'Qualified' | 'Customer' | 'Inactive'
 export interface Party {
   id: string; code: string; name: string; contact: string; phone: string
   email: string; city: string; trn: string; creditDays: number; stage?: LeadStage
+  /** Customers only: AED credit limit (0 or blank = no limit) and the selling price list they buy on. */
+  creditLimit?: number; priceListId?: string
 }
 
-export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT'
-export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN'
+export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN'
+export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN'
 export interface Movement {
   id: string; seq: number; date: string; sku: string; wh: string; qty: number
   kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
@@ -44,11 +46,15 @@ export interface PurchaseOrder {
   receipts: PostingEvent[]; note: string; approvalId?: string; createdBy?: string
 }
 
-export type SOStatus = 'Confirmed' | 'Delivered'
+export type SOStatus = 'Confirmed' | 'Partly delivered' | 'Delivered' | 'On credit hold' | 'Cancelled'
+/** One delivery of a sales order and the tax invoice raised for it. */
+export interface SODelivery { event: PostingEvent; invoiceId: string }
 export interface SalesOrder {
   id: string; no: string; date: string; customerId: string; wh: string; status: SOStatus
   lines: { sku: string; qty: number; price: number }[]
+  /** First delivery and its invoice (kept for older saved data); every delivery, including the first, is in deliveries. */
   delivery?: PostingEvent; invoiceId?: string; quoteId?: string
+  deliveries?: SODelivery[]; approvalId?: string; createdBy?: string
 }
 
 /* ---------- Enquiry → quotation → order ---------- */
@@ -67,7 +73,17 @@ export interface Quotation {
 export interface Invoice {
   id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
   soId?: string; net: number; vat: number; total: number; paid: number
+  /** Lines invoiced (from the delivery). Older invoices take them from the sales order. */
+  lines?: { sku: string; qty: number; price: number }[]; deliveryNo?: string
+  /** Credit notes set off against this invoice. */
+  credits?: number
 }
+/** Goods a customer sends back against an invoice, with the credit note that reverses the sale. */
+export interface SalesReturn {
+  id: string; no: string; creditNoteNo: string; date: string; invoiceId: string; soId?: string; customerId: string; wh: string; reason: string; by: string
+  lines: { sku: string; qty: number; price: number; cost: number }[]; net: number; vat: number; total: number
+}
+export interface PriceList { id: string; name: string; note?: string; prices: Record<string, number> }
 
 /* ---------- Buying: material request → RFQ → supplier quotes → PO → returns ---------- */
 export type MRStatus = 'Awaiting approval' | 'Approved' | 'Rejected' | 'Partly fulfilled' | 'Fulfilled'
@@ -107,6 +123,7 @@ export interface Data {
   bills: Bill[]; payments: Payment[]; journals: ManualJournal[]; bankRecs: Record<string, BankRec>
   /** Reports saved from the report builder, shared by everyone in the company. */
   customReports?: BuilderSpec[]
+  salesReturns?: SalesReturn[]; priceLists?: PriceList[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
 export interface Cond { field: string; op: Op; value: string }
@@ -146,7 +163,7 @@ export interface Bill {
   /** Three-way match: the supplier's own invoice total, and why the bill is held for Finance. */
   supplierTotal?: number; hold?: string; releasedBy?: string
 }
-export type PaymentKind = 'receipt' | 'supplier' | 'payroll'
+export type PaymentKind = 'receipt' | 'supplier' | 'payroll' | 'refund'
 export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[] }
 export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number }[]; auto?: boolean }
 export interface BankRec { statementDate: string; statementBalance: number; cleared: string[] }
@@ -191,7 +208,7 @@ export interface CompanyProfile {
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }
-export type ApprovalKind = 'quote' | 'po' | 'mr'
+export type ApprovalKind = 'quote' | 'po' | 'mr' | 'credit'
 export interface Approval {
   id: string; no: string; kind: ApprovalKind; docId: string; docNo: string; amount: number
   reasons: string[]; requestedBy: string; requestedOn: string; note?: string

@@ -1,4 +1,4 @@
-import { avgCostAsOf, dealValue, invoiceBalance, key, lowStock, stockAsOf, transitLines, whInScope, VAT_RATE, type Index } from './engine'
+import { avgCostAsOf, dealValue, deliveredLines, invoiceBalance, key, lowStock, stockAsOf, transitLines, whInScope, VAT_RATE, type Index } from './engine'
 import { STAGE_PROBABILITY } from './types'
 import { addDays, daysBetween, round2 } from './util'
 
@@ -9,15 +9,21 @@ export function salesBetween(idx: Index, from: string, to: string, branch = 'all
   for (const m of idx.sorted) if (m.kind === 'ISSUE') cost.set(m.refNo + '|' + m.sku, idx.movCost.get(m.id) ?? 0)
   let revenue = 0, cogs = 0, orders = 0
   const byCat = new Map<string, { revenue: number; margin: number }>()
+  const add = (sku: string, r: number, c: number) => {
+    revenue += r; cogs += c
+    const cat = idx.items.get(sku)?.category ?? 'Other'; const e = byCat.get(cat) ?? { revenue: 0, margin: 0 }
+    e.revenue += r; e.margin += r - c; byCat.set(cat, e)
+  }
   for (const so of idx.data.salesOrders) {
-    if (!so.delivery || so.delivery.date < from || so.delivery.date > to || !whs.has(so.wh)) continue
-    orders++
-    for (const l of so.lines) {
-      const r = l.qty * l.price, c = l.qty * (cost.get(so.delivery.no + '|' + l.sku) ?? 0)
-      revenue += r; cogs += c
-      const cat = idx.items.get(l.sku)?.category ?? 'Other'; const e = byCat.get(cat) ?? { revenue: 0, margin: 0 }
-      e.revenue += r; e.margin += r - c; byCat.set(cat, e)
-    }
+    if (!whs.has(so.wh)) continue
+    const ls = deliveredLines(so).filter(l => l.date >= from && l.date <= to)
+    if (ls.length) orders++
+    for (const l of ls) add(l.sku, l.qty * l.price, l.qty * (cost.get(l.no + '|' + l.sku) ?? 0))
+  }
+  // returns reverse revenue and cost of goods in the period they come back
+  for (const r of idx.data.salesReturns ?? []) {
+    if (r.date < from || r.date > to || !whs.has(r.wh)) continue
+    for (const l of r.lines) add(l.sku, -l.qty * l.price, -l.qty * l.cost)
   }
   return { revenue: round2(revenue), cogs: round2(cogs), margin: round2(revenue - cogs), pct: revenue ? (revenue - cogs) / revenue : 0, orders, byCat }
 }

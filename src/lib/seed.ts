@@ -5,10 +5,11 @@ import { CHART } from './accounting'
 import { seedPeopleAndBooks } from './seedBooks'
 import { defaultApprovalRules, seedApprovals } from './approvals'
 import { seedBuying } from './buying'
+import { seedSelling } from './selling'
 import { addDays, mulberry32, round2, today } from './util'
 import { createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 9
+export const DATA_VERSION = 10
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -238,6 +239,7 @@ export function seedData(): Data {
   seedPeopleAndBooks(d, T, rnd)
   seedApprovals(d, T)
   seedBuying(d, T)
+  seedSelling(d, T)
   return d
 }
 

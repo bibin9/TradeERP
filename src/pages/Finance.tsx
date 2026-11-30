@@ -14,7 +14,7 @@ export const DemoScope = ({ children }: { children?: React.ReactNode }) => (
 
 export function openSource(openDrawer: (d: DrawerSpec) => void, s: JournalEntry['source']) {
   if (!s) return
-  const map: Record<string, DrawerSpec> = { po: { kind: 'po', id: s.id }, transfer: { kind: 'transfer', id: s.id }, so: { kind: 'so', id: s.id }, bill: { kind: 'bill', id: s.id },
+  const map: Record<string, DrawerSpec> = { po: { kind: 'po', id: s.id }, transfer: { kind: 'transfer', id: s.id }, so: { kind: 'so', id: s.id }, srn: { kind: 'srn', id: s.id }, bill: { kind: 'bill', id: s.id },
     payment: { kind: 'payment', id: s.id }, payroll: { kind: 'payroll', id: s.id }, journal: { kind: 'journal', id: s.id }, opening: { kind: 'opening', id: s.id } }
   openDrawer(map[s.kind])
 }
@@ -176,7 +176,7 @@ export function JournalEntries() {
   const { from, to, bar } = usePeriod('month')
   const [kind, setKind] = useState('All')
   const acc = new Map(idx.data.accounts.map(a => [a.code, a.name]))
-  const kinds: Record<string, string[]> = { All: [], Sales: ['so'], Purchases: ['po', 'bill'], Stock: ['transfer', 'opening'], Payments: ['payment'], Payroll: ['payroll'], Manual: ['journal'] }
+  const kinds: Record<string, string[]> = { All: [], Sales: ['so', 'srn'], Purchases: ['po', 'bill'], Stock: ['transfer', 'opening'], Payments: ['payment'], Payroll: ['payroll'], Manual: ['journal'] }
   const rows: Row[] = entries.filter(e => e.date >= from && e.date <= to && (kind === 'All' || kinds[kind].includes(e.source?.kind ?? '')))
     .flatMap(e => e.lines.map((l, i) => ({ _id: e.id + i, _src: e.source, date: e.date, doc: e.docNo, ref: e.ref, memo: i === 0 ? e.memo : '', account: `${l.account} ${acc.get(l.account) ?? ''}`, debit: l.debit || null, credit: l.credit || null })))
   return (

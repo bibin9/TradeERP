@@ -8,7 +8,7 @@ import { useApp, type Route } from '../lib/store'
 import { Btn, PageHeader, ScopeBadge } from '../components/ui'
 import { Delta, Kpi } from '../components/Kpi'
 import { addDays, daysBetween, fmtAED, fmtAEDShort, fmtDate, today, fmtAxis } from '../lib/util'
-import { dealValue, docValue, invoiceBalance, whInScope } from '../lib/engine'
+import { dealValue, deliveredLines, docValue, invoiceBalance, whInScope } from '../lib/engine'
 import { inventory, monthly, pipeline, receivables, salesBetween, change } from '../lib/metrics'
 import { payablesFromBills, cashPosition, journalFor, monthName } from '../lib/accounting'
 import { docAlerts, onLeave, monthOf, fixedPay, decideLeave } from '../lib/hr'
@@ -119,12 +119,12 @@ export function SalesDash() {
     const p = pipeline(idx, from, t)
     const cur = salesBetween(idx, from, t, prefs.branch), prev = salesBetween(idx, pFrom, pTo, prefs.branch)
     const whs = new Set(whInScope(idx, prefs.branch, 'all').map(w => w.id))
-    const open = idx.data.salesOrders.filter(so => so.status === 'Confirmed' && whs.has(so.wh))
+    const open = idx.data.salesOrders.filter(so => (so.status === 'Confirmed' || so.status === 'Partly delivered' || so.status === 'On credit hold') && whs.has(so.wh))
     const stages = DEAL_STAGES.filter(s => s !== 'Lost').map(s => ({ name: s, value: Math.round(idx.data.deals.filter(d => d.stage === s && !(s === 'Won' && d.soId)).reduce((a, d) => a + dealValue(d), 0)), count: idx.data.deals.filter(d => d.stage === s && !(s === 'Won' && d.soId)).length }))
     const late = idx.data.deals.filter(d => !['Won', 'Lost'].includes(d.stage) && d.expectedClose < t).sort((a, b) => a.expectedClose.localeCompare(b.expectedClose))
     const toConvert = idx.data.deals.filter(d => d.stage === 'Won' && !d.soId)
     const custs = new Map<string, number>()
-    for (const so of idx.data.salesOrders) if (so.delivery && so.delivery.date >= addDays(t, -(topDays - 1)) && whs.has(so.wh)) custs.set(so.customerId, (custs.get(so.customerId) ?? 0) + so.lines.reduce((a, l) => a + l.qty * l.price, 0))
+    for (const so of idx.data.salesOrders) if (whs.has(so.wh)) { const v = deliveredLines(so).filter(l => l.date >= addDays(t, -(topDays - 1))).reduce((a, l) => a + l.qty * l.price, 0); if (v) custs.set(so.customerId, (custs.get(so.customerId) ?? 0) + v) }
     return { p, cur, prev, open, stages, late, toConvert, top: [...custs].sort((a, b) => b[1] - a[1]).slice(0, 5), months: monthly(idx, t, 6) }
   }, [idx, prefs.branch, from, t, pFrom, pTo, topDays])
   const mine = idx.data.deals.filter(d => d.owner === user.name && !['Won', 'Lost'].includes(d.stage)).length

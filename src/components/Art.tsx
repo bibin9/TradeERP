@@ -1,6 +1,6 @@
 import { chart } from '../lib/theme'
 
-/** Qanat Trade mark: a "Q" ring with a water channel running through it. */
+/** Qanat ERP mark: a "Q" ring with a water channel running through it. */
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="logo-mark">

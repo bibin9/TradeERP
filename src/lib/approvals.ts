@@ -1,3 +1,4 @@
+import type { DrawerSpec } from './store'
 import type { Data, Approval, ApprovalRules, Quotation, PurchaseOrder, AppUser } from './types'
 import { nextNo, PostingError, docValue, createPO, createEnquiry, quoteEnquiry } from './engine'
 import { addDays, round2, today, uid } from './util'
@@ -100,6 +101,9 @@ export function decide(d: Data, approvalId: string, user: AppUser, approve: bool
   } else if (a.kind === 'mr') {
     const mr = d.materialRequests.find(x => x.id === a.docId)
     if (mr) mr.status = approve ? 'Approved' : 'Rejected'
+  } else if (a.kind === 'credit') {
+    const so = d.salesOrders.find(x => x.id === a.docId)
+    if (so) so.status = approve ? 'Confirmed' : 'Cancelled'
   } else {
     const po = d.pos.find(x => x.id === a.docId) as PurchaseOrder
     if (approve) po.status = 'Open'
@@ -107,6 +111,9 @@ export function decide(d: Data, approvalId: string, user: AppUser, approve: bool
   audit(d, user.id, a.docId, a.docNo, approve ? 'Approved' : 'Rejected', note.trim() || `${a.no}`)
   if (approve && a.kind === 'quote') audit(d, user.id, a.docId, a.docNo, 'Sent to customer', 'after approval')
 }
+/** The document an approval is about, for opening it. */
+export const approvalTarget = (a: Approval): DrawerSpec => a.kind === 'quote' ? { kind: 'quote', id: a.docId } : a.kind === 'mr' ? { kind: 'mr', id: a.docId } : a.kind === 'credit' ? { kind: 'so', id: a.docId } : { kind: 'po', id: a.docId }
+export const approvalKindLabel = (a: Approval) => a.kind === 'quote' ? 'Quotation' : a.kind === 'mr' ? 'Material request' : a.kind === 'credit' ? 'Credit limit' : 'Purchase order'
 export const pendingFor = (d: Data, user: AppUser) => d.approvals.filter(a => canDecide(d, a, user))
 export { userName }
 

@@ -1,7 +1,7 @@
 /* Double-entry ledger for the demo. Every entry is derived from the posted records, so the books always tie to the documents.
    Demo scope: simplified UAE VAT at 5%, no multi-currency, no period locks, no statutory formats. */
 import type { Account, Bill, Data, Payment } from './types'
-import { PostingError, VAT_RATE, nextNo, type Index } from './engine'
+import { PostingError, VAT_RATE, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
@@ -44,7 +44,7 @@ export const CHART: Account[] = [
   { code: '6700', name: 'Office & Admin', type: 'Expense' },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening'
 export interface JournalLine { account: string; debit: number; credit: number }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean }
 
@@ -73,23 +73,28 @@ export function journalFor(idx: Index): JournalEntry[] {
     if (t.dispatch) { const v = round2(costOf(t.dispatch.no)); out.push({ id: t.dispatch.id, date: t.dispatch.date, docNo: t.no, ref: t.dispatch.no, memo: `Dispatched to ${idx.whs.get(t.toWh)?.name}`, source: { kind: 'transfer', id: t.id }, lines: [L(ACC.transit, v), L(ACC.inventory, 0, v)] }) }
     for (const r of t.receipts) { const v = round2(costOf(r.no)); out.push({ id: r.id, date: r.date, docNo: t.no, ref: r.no, memo: `Received at ${idx.whs.get(t.toWh)?.name}`, source: { kind: 'transfer', id: t.id }, lines: [L(ACC.inventory, v), L(ACC.transit, 0, v)] }) }
   }
-  for (const so of d.salesOrders) {
-    if (!so.delivery) continue
-    const inv = d.invoices.find(i => i.id === so.invoiceId)
-    const cogs = round2(costOf(so.delivery.no))
+  for (const so of d.salesOrders) for (const dl of deliveriesOf(so)) {
+    const inv = d.invoices.find(i => i.id === dl.invoiceId)
+    const cogs = round2(costOf(dl.event.no))
     const lines: JournalLine[] = []
     if (inv) lines.push(L(ACC.ar, inv.total), L(ACC.sales, 0, inv.net), L(ACC.vatOut, 0, inv.vat))
     lines.push(L(ACC.cogs, cogs), L(ACC.inventory, 0, cogs))
-    out.push({ id: so.delivery.id, date: so.delivery.date, docNo: so.no, ref: `${so.delivery.no}${inv ? ' / ' + inv.no : ''}`, memo: `Delivered to ${idx.customers.get(so.customerId)?.name}`, source: { kind: 'so', id: so.id }, lines })
+    out.push({ id: dl.event.id, date: dl.event.date, docNo: so.no, ref: `${dl.event.no}${inv ? ' / ' + inv.no : ''}`, memo: `Delivered to ${idx.customers.get(so.customerId)?.name}`, source: { kind: 'so', id: so.id }, lines })
+  }
+  for (const r of d.salesReturns ?? []) {
+    // credit note: reverse the sale and its VAT; the goods go back into stock at the cost they left at
+    const cost = round2(r.lines.reduce((s, l) => s + l.qty * l.cost, 0))
+    out.push({ id: r.id, date: r.date, docNo: r.no, ref: r.creditNoteNo, memo: `Returned by ${idx.customers.get(r.customerId)?.name} · ${r.reason}`, source: { kind: 'srn', id: r.id },
+      lines: [L(ACC.sales, r.net), L(ACC.vatOut, r.vat), L(ACC.ar, 0, r.total), L(ACC.inventory, cost), L(ACC.cogs, 0, cost)] })
   }
   for (const b of d.bills) {
     out.push({ id: b.id, date: b.date, docNo: b.no, ref: b.supplierRef, memo: `Bill from ${idx.suppliers.get(b.supplierId)?.name}${b.memo ? ' · ' + b.memo : ''}`, source: { kind: 'bill', id: b.id },
       lines: [L(b.expenseAccount ?? ACC.grni, b.net), L(ACC.vatIn, b.vat), L(ACC.ap, 0, b.total)] })
   }
   for (const p of d.payments) {
-    const party = p.kind === 'receipt' ? idx.customers.get(p.partyId)?.name : p.kind === 'supplier' ? idx.suppliers.get(p.partyId)?.name : 'Staff (WPS)'
-    const lines = p.kind === 'receipt' ? [L(p.bankAccount, p.amount), L(ACC.ar, 0, p.amount)] : p.kind === 'supplier' ? [L(ACC.ap, p.amount), L(p.bankAccount, 0, p.amount)] : [L(ACC.salaries, p.amount), L(p.bankAccount, 0, p.amount)]
-    out.push({ id: p.id, date: p.date, docNo: p.no, ref: p.ref, memo: `${p.kind === 'receipt' ? 'Receipt from' : p.kind === 'supplier' ? 'Payment to' : 'Salary transfer:'} ${party}`, source: { kind: 'payment', id: p.id }, lines })
+    const party = p.kind === 'receipt' || p.kind === 'refund' ? idx.customers.get(p.partyId)?.name : p.kind === 'supplier' ? idx.suppliers.get(p.partyId)?.name : 'Staff (WPS)'
+    const lines = p.kind === 'receipt' ? [L(p.bankAccount, p.amount), L(ACC.ar, 0, p.amount)] : p.kind === 'refund' ? [L(ACC.ar, p.amount), L(p.bankAccount, 0, p.amount)] : p.kind === 'supplier' ? [L(ACC.ap, p.amount), L(p.bankAccount, 0, p.amount)] : [L(ACC.salaries, p.amount), L(p.bankAccount, 0, p.amount)]
+    out.push({ id: p.id, date: p.date, docNo: p.no, ref: p.ref, memo: `${p.kind === 'receipt' ? 'Receipt from' : p.kind === 'refund' ? 'Refund to' : p.kind === 'supplier' ? 'Payment to' : 'Salary transfer:'} ${party}`, source: { kind: 'payment', id: p.id }, lines })
   }
   for (const r of d.payrolls) {
     if (r.status === 'Draft' || !r.approvedOn) continue
@@ -183,6 +188,12 @@ export function vatSummary(idx: Index, from: string, to: string) {
     if (i.date < from || i.date > to) continue
     const e = EMIRATE[i.branchId] ?? 'Other emirates'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
     x.net += i.net; x.vat += i.vat; byEmirate.set(e, x)
+  }
+  // credit notes reduce output VAT in the emirate of the original sale
+  for (const r of idx.data.salesReturns ?? []) {
+    if (r.date < from || r.date > to) continue
+    const inv = idx.data.invoices.find(i => i.id === r.invoiceId); const e = EMIRATE[inv?.branchId ?? ''] ?? 'Other emirates'; const x = byEmirate.get(e) ?? { net: 0, vat: 0 }
+    x.net -= r.net; x.vat -= r.vat; byEmirate.set(e, x)
   }
   let inNet = 0, inVat = 0
   for (const b of idx.data.bills) if (b.date >= from && b.date <= to) { inNet += b.net; inVat += b.vat }

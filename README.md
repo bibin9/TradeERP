@@ -1,4 +1,4 @@
-# Qanat Trade — business ERP demo prototype
+# Qanat ERP — business ERP demo prototype
 
 A working, offline product prototype of an ERP for UAE businesses of every kind: trading and
 distribution, retail, services, manufacturing and contracting, from a small shop (Starter edition)
@@ -88,7 +88,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 
 ## What is in the prototype
 
-- **Sign-in, tour and brand:** a Qanat Trade logo, a branded sign-in screen with one card per
+- **Sign-in, tour and brand:** a Qanat ERP logo, a branded sign-in screen with one card per
   demo user (no password, demo only) and a guided tour on first sign-in. Sign out from the
   avatar menu.
 - **Arabic and right to left:** the language button (ع) switches menus, page titles, KPIs,

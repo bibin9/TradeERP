@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { ReactNode } from 'react'
 import type { Filters, Item } from '../lib/types'
-import { avgCostAsOf, invoiceBalance, key, lowStock, stockAsOf, suggestQty, transitLines, whInScope, type Index } from '../lib/engine'
+import { avgCostAsOf, deliveredLines, invoiceBalance, key, lowStock, stockAsOf, suggestQty, transitLines, whInScope, type Index } from '../lib/engine'
 import type { DrawerSpec } from '../lib/store'
 import type { Col, Row } from '../components/DataTable'
 import { addDays, daysBetween, fmtQty, round2 } from '../lib/util'
@@ -16,7 +16,7 @@ export interface ReportDef {
 }
 
 const itemOk = (it: Item | undefined, f: Filters) => !!it && (f.category === 'all' || it.category === f.category) && (f.group === 'all' || it.group === f.group) && (f.sku === 'all' || it.sku === f.sku)
-const KIND_LABEL: Record<string, string> = { OPENING: 'Opening stock', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer dispatch', TRANSFER_IN: 'Transfer receipt', RETURN_OUT: 'Purchase return' }
+const KIND_LABEL: Record<string, string> = { OPENING: 'Opening stock', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer dispatch', TRANSFER_IN: 'Transfer receipt', RETURN_OUT: 'Purchase return', RETURN_IN: 'Sales return' }
 const sumBy = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0)
 function chartFrom(rows: Row[], k: string, v: (r: Row) => number, top = 10) {
   const m = new Map<string, number>()
@@ -24,7 +24,7 @@ function chartFrom(rows: Row[], k: string, v: (r: Row) => number, top = 10) {
   return [...m].map(([name, value]) => ({ name, value: round2(value) })).sort((a, b) => b.value - a.value).slice(0, top)
 }
 const docOpen = (docType: string, docId: string): DrawerSpec | null =>
-  docType === 'TRF' ? { kind: 'transfer', id: docId } : docType === 'PO' ? { kind: 'po', id: docId } : docType === 'SO' ? { kind: 'so', id: docId } : docType === 'OPEN' ? { kind: 'opening', id: docId } : null
+  docType === 'TRF' ? { kind: 'transfer', id: docId } : docType === 'SRN' ? { kind: 'srn', id: docId } : docType === 'PO' ? { kind: 'po', id: docId } : docType === 'SO' ? { kind: 'so', id: docId } : docType === 'OPEN' ? { kind: 'opening', id: docId } : null
 const skuCol = (open: BuildCtx['open']): Col => ({ key: 'sku', label: 'SKU', locked: true, render: r => <button className="link" onClick={e => { e.stopPropagation(); open({ kind: 'item', sku: r.sku }) }}>{r.sku}</button> })
 
 /* ---------- Stock on Hand & Valuation ---------- */
@@ -297,13 +297,24 @@ const salesMargin: ReportDef = {
     for (const m of idx.sorted) if (m.kind === 'ISSUE') costByRef.set(m.refNo + '|' + m.sku, idx.movCost.get(m.id) ?? 0)
     const rows: Row[] = []
     for (const so of idx.data.salesOrders) {
-      if (!so.delivery || so.delivery.date < f.from || so.delivery.date > f.to || !whs.has(so.wh)) continue
+      if (!whs.has(so.wh)) continue
       if (f.customer !== 'all' && so.customerId !== f.customer) continue
-      for (const l of so.lines) {
+      for (const l of deliveredLines(so)) {
+        if (l.date < f.from || l.date > f.to) continue
         const it = idx.items.get(l.sku); if (!itemOk(it, f)) continue
-        const revenue = round2(l.qty * l.price); const cogs = round2(l.qty * (costByRef.get(so.delivery.no + '|' + l.sku) ?? 0))
-        rows.push({ _id: so.id + l.sku, _uom: it!.uom, _so: so.id, date: so.delivery.date, so: so.no, customer: idx.customers.get(so.customerId)?.name, branch: idx.branches.get(idx.whs.get(so.wh)!.branchId)?.name, warehouse: idx.whs.get(so.wh)!.name,
+        const revenue = round2(l.qty * l.price); const cogs = round2(l.qty * (costByRef.get(l.no + '|' + l.sku) ?? 0))
+        rows.push({ _id: so.id + l.no + l.sku, _uom: it!.uom, _so: so.id, date: l.date, so: so.no, customer: idx.customers.get(so.customerId)?.name, branch: idx.branches.get(idx.whs.get(so.wh)!.branchId)?.name, warehouse: idx.whs.get(so.wh)!.name,
           sku: l.sku, name: it!.name, category: it!.category, qty: l.qty, price: l.price, revenue, cogs, margin: round2(revenue - cogs), pct: revenue ? (revenue - cogs) / revenue : 0 })
+      }
+    }
+    // sales returns show as negative lines under their credit note
+    for (const r of idx.data.salesReturns ?? []) {
+      if (r.date < f.from || r.date > f.to || !whs.has(r.wh) || (f.customer !== 'all' && r.customerId !== f.customer)) continue
+      for (const l of r.lines) {
+        const it = idx.items.get(l.sku); if (!itemOk(it, f)) continue
+        const revenue = round2(-l.qty * l.price), cogs = round2(-l.qty * l.cost)
+        rows.push({ _id: r.id + l.sku, _uom: it!.uom, _so: r.soId, _srn: r.id, date: r.date, so: r.creditNoteNo, customer: idx.customers.get(r.customerId)?.name, branch: idx.branches.get(idx.whs.get(r.wh)!.branchId)?.name, warehouse: idx.whs.get(r.wh)!.name,
+          sku: l.sku, name: it!.name, category: it!.category, qty: -l.qty, price: l.price, revenue, cogs, margin: round2(revenue - cogs), pct: revenue ? (revenue - cogs) / revenue : 0 })
       }
     }
     const pctTotal = (rs: Row[]) => { const r = sumBy(rs, x => x.revenue); return r ? sumBy(rs, x => x.margin) / r : 0 }
@@ -317,7 +328,7 @@ const salesMargin: ReportDef = {
       empty: 'No deliveries in this date range for the selected filters.',
     }
   },
-  rowOpen: r => ({ kind: 'so', id: r._so }),
+  rowOpen: r => (r._srn ? { kind: 'srn', id: r._srn } : { kind: 'so', id: r._so }),
 }
 
 export const REPORTS: ReportDef[] = [valuation, ledger, inTransit, low, procurement, receivables, stockAging, salesMargin]

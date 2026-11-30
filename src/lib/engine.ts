@@ -1,7 +1,8 @@
 import type {
   Data, DocLine, Item, Movement, MovementKind, DocType, Transfer, PurchaseOrder, SalesOrder,
-  Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage, Enquiry, EnquirySource, Quotation,
+  Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
 } from './types'
+import { approvalsOn } from './industry'
 import { addDays, round2, today, uid } from './util'
 
 export const VAT_RATE = 0.05
@@ -28,8 +29,8 @@ export function balance(d: Data, sku: string, wh: string): number {
 export function reservedQty(d: Data, sku: string, wh: string, excludeSo?: string): number {
   let q = 0
   for (const so of d.salesOrders) {
-    if (so.status !== 'Confirmed' || so.wh !== wh || so.id === excludeSo) continue
-    for (const l of so.lines) if (l.sku === sku) q += l.qty
+    if (!soReserves(so) || so.wh !== wh || so.id === excludeSo) continue
+    for (const l of so.lines) if (l.sku === sku) q += l.qty - deliveredQty(so, l.sku)
   }
   return q
 }
@@ -146,35 +147,85 @@ export function receivePO(d: Data, id: string, lines: DocLine[], date = today())
 }
 
 /* ---------------- sales ---------------- */
-export function createSO(d: Data, p: { customerId: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string }): SalesOrder {
+/** Orders that still hold stock for the customer. */
+export const soReserves = (so: SalesOrder) => so.status === 'Confirmed' || so.status === 'Partly delivered'
+export const deliveriesOf = (so: SalesOrder): SODelivery[] => so.deliveries ?? (so.delivery ? [{ event: so.delivery, invoiceId: so.invoiceId ?? '' }] : [])
+export const deliveredQty = (so: SalesOrder, sku: string) => deliveriesOf(so).reduce((s, x) => s + x.event.lines.filter(l => l.sku === sku).reduce((a, l) => a + l.qty, 0), 0)
+/** Every delivered line of an order, one row per delivery. */
+export const deliveredLines = (so: SalesOrder) => deliveriesOf(so).flatMap(x => x.event.lines.map(l => ({ date: x.event.date, no: x.event.no, invoiceId: x.invoiceId, sku: l.sku, qty: l.qty, price: so.lines.find(y => y.sku === l.sku)?.price ?? 0 })))
+export const soOutstanding = (so: SalesOrder) => so.lines.map(l => ({ sku: l.sku, qty: l.qty - deliveredQty(so, l.sku), price: l.price })).filter(l => l.qty > 0)
+/** Lines on a tax invoice. Invoices from before partial delivery take them from the sales order. */
+export function invoiceLines(d: Data, inv: Invoice) {
+  return inv.lines ?? d.salesOrders.find(s => s.id === inv.soId)?.lines ?? []
+}
+/** Customer's price for an item: their price list if it has one, otherwise the item's standard selling price. */
+export function priceFor(d: Data, customerId: string | undefined, sku: string) {
+  const c = d.customers.find(x => x.id === customerId)
+  const pl = c?.priceListId ? d.priceLists?.find(p => p.id === c.priceListId) : undefined
+  return pl?.prices[sku] ?? d.items.find(i => i.sku === sku)?.price ?? 0
+}
+/** What the customer owes plus what they have ordered and not yet been invoiced for, VAT included. */
+export function customerExposure(d: Data, customerId: string, excludeSo?: string) {
+  const owed = d.invoices.filter(i => i.customerId === customerId).reduce((s, i) => s + invoiceBalance(i), 0)
+  const open = d.salesOrders.filter(s => s.customerId === customerId && s.id !== excludeSo && (soReserves(s) || s.status === 'On credit hold'))
+    .reduce((s, so) => s + soOutstanding(so).reduce((a, l) => a + l.qty * l.price, 0) * (1 + VAT_RATE), 0)
+  return round2(owed + open)
+}
+export function createSO(d: Data, p: { customerId: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string; by?: string }): SalesOrder {
   dRef = d
-  if (!d.customers.find(c => c.id === p.customerId)) fail('Choose a customer.')
+  const cust = d.customers.find(c => c.id === p.customerId) ?? fail('Choose a customer.')
   whName(d, p.wh)
   const lines = cleanLines(p.lines)
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a selling price for ${l.sku}.`)
-  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round2(l.price) })) }
+  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round2(l.price) })), createdBy: p.by }
   d.salesOrders.push(so)
+  // credit limit: an order that takes the customer over their limit waits for Finance
+  const limit = cust.creditLimit ?? 0
+  if (limit > 0 && approvalsOn(d.company)) {
+    const value = round2(so.lines.reduce((s, l) => s + l.qty * l.price, 0) * (1 + VAT_RATE))
+    const exposure = customerExposure(d, cust.id, so.id)
+    if (exposure + value > limit + 0.005) {
+      const by = p.by ?? d.users.find(u => u.roleId === 'sales')?.id ?? d.users[0]?.id ?? ''
+      const reason = `Over credit limit: owes and has on order AED ${fmtN(exposure)}, this order AED ${fmtN(value)}, limit AED ${fmtN(limit)}`
+      const a = { id: uid('apr'), no: nextNo(d, 'APR'), kind: 'credit' as const, docId: so.id, docNo: so.no, amount: value, reasons: [reason], requestedBy: by, requestedOn: so.date, status: 'Pending' as const }
+      d.approvals.push(a)
+      so.status = 'On credit hold'; so.approvalId = a.id
+      d.audit.push({ id: uid('aud'), at: new Date().toISOString(), userId: by, roleId: d.users.find(u => u.id === by)?.roleId ?? '', docId: so.id, docNo: so.no, action: 'Put on credit hold', detail: reason })
+    }
+  }
   return so
 }
-export function deliverSO(d: Data, id: string, date = today()): Invoice {
+const fmtN = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 })
+/** Deliver all or part of a sales order. Each delivery gets its own delivery note and tax invoice. */
+export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]): Invoice {
   dRef = d
   const so = d.salesOrders.find(x => x.id === id) ?? fail('Sales order not found.')
-  if (so.status === 'Delivered' || so.delivery) fail(`${so.no} has already been delivered. Duplicate posting was blocked.`)
-  for (const l of so.lines) {
+  if (so.status === 'Delivered') fail(`${so.no} has already been delivered. Duplicate posting was blocked.`)
+  if (so.status === 'On credit hold') fail(`${so.no} is on credit hold. The Owner or Finance Manager must release it before delivery.`)
+  if (so.status === 'Cancelled') fail(`${so.no} was cancelled.`)
+  const out = soOutstanding(so)
+  const want = (lines ?? out).filter(l => l.qty > 0)
+  if (!want.length) fail('Enter a quantity to deliver on at least one line.')
+  for (const l of want) {
+    const o = out.find(x => x.sku === l.sku)
+    if (!Number.isInteger(l.qty)) fail(`Quantity for ${l.sku} must be a whole number.`)
+    if (!o || l.qty > o.qty) fail(`Only ${o?.qty ?? 0} of ${l.sku} is left to deliver on ${so.no}.`)
     const avail = balance(d, l.sku, so.wh) - reservedQty(d, l.sku, so.wh, so.id)
-    if (l.qty > avail) fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} available, ${l.qty} ordered.`)
+    if (l.qty > avail) fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} available, ${l.qty} to deliver.`)
   }
   const cust = d.customers.find(c => c.id === so.customerId)!
   const no = nextNo(d, 'DN')
-  for (const l of so.lines) post(d, { date, sku: l.sku, wh: so.wh, qty: -l.qty, kind: 'ISSUE', docType: 'SO', docId: so.id, docNo: so.no, refNo: no, party: cust.name })
-  so.delivery = { id: uid('dn'), no, date, lines: so.lines.map(l => ({ sku: l.sku, qty: l.qty })), wh: so.wh }
-  so.status = 'Delivered'
-  const net = round2(so.lines.reduce((s, l) => s + l.qty * l.price, 0))
+  for (const l of want) post(d, { date, sku: l.sku, wh: so.wh, qty: -l.qty, kind: 'ISSUE', docType: 'SO', docId: so.id, docNo: so.no, refNo: no, party: cust.name })
+  const event = { id: uid('dn'), no, date, lines: want.map(l => ({ sku: l.sku, qty: l.qty })), wh: so.wh }
+  const invLines = want.map(l => ({ sku: l.sku, qty: l.qty, price: so.lines.find(x => x.sku === l.sku)!.price }))
+  const net = round2(invLines.reduce((s, l) => s + l.qty * l.price, 0))
   const vat = round2(net * VAT_RATE)
   const branchId = d.warehouses.find(w => w.id === so.wh)!.branchId
-  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0 }
+  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliveryNo: no }
   d.invoices.push(inv)
-  so.invoiceId = inv.id
+  so.deliveries = [...deliveriesOf(so), { event, invoiceId: inv.id }]
+  if (!so.delivery) { so.delivery = event; so.invoiceId = inv.id }
+  so.status = soOutstanding(so).length ? 'Partly delivered' : 'Delivered'
   if (cust.stage && cust.stage !== 'Customer') cust.stage = 'Customer'
   return inv
 }
@@ -250,7 +301,7 @@ export function buildIndex(data: Data): Index {
   const bal = new Map<string, number>()
   for (const m of sorted) {
     const st = state.get(m.sku) ?? { qty: 0, avg: items.get(m.sku)?.cost ?? 0 }
-    if (m.kind === 'OPENING' || m.kind === 'RECEIPT') {
+    if (m.kind === 'OPENING' || m.kind === 'RECEIPT' || m.kind === 'RETURN_IN') {
       const c = m.unitCost ?? st.avg
       st.avg = st.qty <= 0 ? c : (st.qty * st.avg + m.qty * c) / (st.qty + m.qty)
       st.qty += m.qty
@@ -272,7 +323,7 @@ export function buildIndex(data: Data): Index {
     bal.set(key(m.sku, m.wh), (bal.get(key(m.sku, m.wh)) ?? 0) + m.qty)
   }
   const reserved = new Map<string, number>()
-  for (const so of data.salesOrders) if (so.status === 'Confirmed') for (const l of so.lines) reserved.set(key(l.sku, so.wh), (reserved.get(key(l.sku, so.wh)) ?? 0) + l.qty)
+  for (const so of data.salesOrders) if (soReserves(so)) for (const l of so.lines) reserved.set(key(l.sku, so.wh), (reserved.get(key(l.sku, so.wh)) ?? 0) + l.qty - deliveredQty(so, l.sku))
   return {
     data, items, whs: new Map(data.warehouses.map(w => [w.id, w])), branches: new Map(data.branches.map(b => [b.id, b])),
     customers: new Map(data.customers.map(c => [c.id, c])), suppliers: new Map(data.suppliers.map(s => [s.id, s])),
@@ -307,7 +358,7 @@ export function transitLines(idx: Index, asOf: string): TransitLine[] {
 export function whInScope(idx: Index, branch: string, warehouse: string): Warehouse[] {
   return idx.data.warehouses.filter(w => (branch === 'all' || w.branchId === branch) && (warehouse === 'all' || w.id === warehouse))
 }
-export function invoiceBalance(inv: Invoice) { return round2(inv.total - inv.paid) }
+export function invoiceBalance(inv: Invoice) { return round2(inv.total - inv.paid - (inv.credits ?? 0)) }
 
 export interface LowStockRow { sku: string; wh: string; onHand: number; reserved: number; available: number; reorder: number; shortfall: number; others: { wh: string; qty: number }[] }
 /** Low stock: per warehouse that has stocked the SKU, available (on hand − reserved) below the item's reorder level. */
@@ -368,7 +419,7 @@ export function convertDeal(d: Data, id: string): SalesOrder {
   const deal = d.deals.find(x => x.id === id) ?? fail('Deal not found.')
   if (deal.soId) fail(`${deal.no} has already been converted. Duplicate sales order was blocked.`)
   if (deal.stage !== 'Won') fail('Move the deal to Won before creating a sales order.')
-  const so = createSO(d, { customerId: deal.customerId, wh: deal.wh, lines: deal.lines })
+  const so = createSO(d, { customerId: deal.customerId, wh: deal.wh, lines: deal.lines, by: deal.owner })
   deal.soId = so.id
   const c = d.customers.find(x => x.id === deal.customerId)
   if (c) c.stage = 'Customer'
@@ -419,7 +470,7 @@ export function acceptQuote(d: Data, id: string, date = today()): SalesOrder {
   if (q.soId) fail(`${q.no} has already been converted. A duplicate sales order was blocked.`)
   if (q.status !== 'Sent') fail(q.status === 'Draft' || q.status === 'Awaiting approval' ? `${q.no} has not been sent to the customer yet.` : `${q.no} is ${q.status.toLowerCase()} and cannot be converted.`)
   if (q.validUntil < date) fail(`${q.no} expired on ${q.validUntil}. Issue a new quotation.`)
-  const so = createSO(d, { customerId: q.customerId, wh: q.wh, lines: q.lines, date })
+  const so = createSO(d, { customerId: q.customerId, wh: q.wh, lines: q.lines, date, by: q.createdBy ?? q.owner })
   so.quoteId = q.id
   q.status = 'Accepted'; q.decidedOn = date; q.soId = so.id
   const c = d.customers.find(x => x.id === q.customerId)
