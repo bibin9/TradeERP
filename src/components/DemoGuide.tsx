@@ -20,14 +20,16 @@ const snap = (d: Data): Base => ({
   assets: (d.assets ?? []).length, deps: (d.assets ?? []).reduce((s, a) => s + a.depreciated.length, 0), claims: (d.claims ?? []).length, claimsDecided: (d.claims ?? []).filter(c => c.status !== 'Submitted').length, budgets: (d.budgets ?? []).reduce((s, b) => s + b.amount, 0), lock: d.company.lockDate ? 1 : 0, fxPays: d.payments.filter(p => p.fx).length, revals: (d.fxRevaluations ?? []).length, projects: (d.projects ?? []).length, wos: (d.workOrders ?? []).length, runs: (d.workOrders ?? []).reduce((s, w) => s + w.entries.length, 0), boms: (d.boms ?? []).length, cfs: (d.customFields ?? []).length, ics: (d.interCos ?? []).length, apiKeys: (d.apiKeys ?? []).length, estimates: (d.estimates ?? []).length, portalPays: d.payments.filter(p => p.ref.includes('(portal)')).length, cfVals: Object.keys(d.customValues ?? {}).length, wfs: (d.workflows ?? []).length, wfActs: Object.values(d.wfStates ?? {}).reduce((s, x) => s + x.history.length, 0), time: (d.timesheets ?? []).length, projInv: d.invoices.filter(i => i.projectId).length, calls: (d.serviceCalls ?? []).length, resolved: (d.serviceCalls ?? []).filter(c => c.resolvedOn).length,
 })
 const KEY = 'qanat.demo.base'
+/** Set by "Start Trading Demo" on the sign-in screen: open the guide on the three-step start. */
+export const OPEN_KEY = 'qanat.demo.open'
 interface Step { label: string; done: boolean; go?: Route }
 interface Script { id: string; title: string; minutes: number; steps: Step[] }
 
-export function DemoGuide({ collapsed }: { collapsed: boolean }) {
+export function DemoGuide({ collapsed, nav }: { collapsed: boolean; nav?: boolean }) {
   const app = useApp()
   const { data, views, prefs, setPrefs, demoProgress, navigate, available, can, route } = app
-  const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState('ai')
+  const [open, setOpen] = useState(() => { try { if (sessionStorage.getItem(OPEN_KEY)) { sessionStorage.removeItem(OPEN_KEY); return true } } catch { /* ignore */ } return false })
+  const [tab, setTab] = useState('start')
   const base = useMemo<Base>(() => {
     try { const s = sessionStorage.getItem(KEY); if (s) { const b = JSON.parse(s) as Base & { seededOn?: string }; if ((b as { seededOn?: string }).seededOn === data.seededOn + data.version) return b } } catch { /* ignore */ }
     const b = snap(data); try { sessionStorage.setItem(KEY, JSON.stringify({ ...b, seededOn: data.seededOn + data.version })) } catch { /* ignore */ }
@@ -39,7 +41,14 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
   const seen = (m: ModuleId, p: string) => !!demoProgress[`v:${m}:${p}`]
   const R = (module: ModuleId, page?: string): Route => ({ module, page })
   const trf = [...data.transfers].reverse().find(x => x.date >= data.seededOn && x.fromWh === DEMO.fromWh && x.toWh === DEMO.toWh && x.lines.some(l => l.sku === DEMO.sku))
+  const canRfq = app.allPagesOf('procurement').some(p => p.id === 'rfqs')
   const scripts: Script[] = [
+    { id: 'start', title: 'Start here', minutes: 3, steps: [
+      { label: 'Find low stock: open the Low Stock report and click LED-12', done: seen('reports', 'low-stock'), go: R('reports', 'low-stock') },
+      canRfq ? { label: 'Compare suppliers: three quotes side by side, award the best', done: seen('procurement', 'rfqs') || grew('rfqs'), go: R('procurement', 'rfqs') }
+        : { label: 'Compare suppliers: open a purchase order and check its supplier', done: seen('procurement', 'orders'), go: R('procurement', 'orders') },
+      { label: 'Prepare a quote: New quotation, from an enquiry or direct', done: grew('quotations'), go: R('sales', 'quotations') },
+    ] },
     { id: 'ai', title: 'AI highlights', minutes: 5, steps: [
       { label: 'Home: the AI highlights strip shows what the AI does for this company', done: seen('reports', 'insights'), go: R('reports', 'insights') },
       { label: 'Read a supplier bill (or Emirates ID) into a draft and book it', done: !!demoProgress['ai:doc'], go: R('reports', 'assist') },
@@ -155,10 +164,11 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
   const all = usable.flatMap(s => s.steps)
   const n = all.filter(s => s.done).length
   const cur = usable.find(s => s.id === tab) ?? usable[0]
+  const startSteps = scripts[0].steps, startDone = startSteps.filter(x => x.done).length, startLeft = startDone < startSteps.length
   const go = (r?: Route) => { if (r) navigate(r) }
   return (
-    <div className={cx('demo-guide', open && 'open')}>
-      {open ? (
+    <div className={cx('demo-guide', nav && 'in-nav', open && 'open')}>
+      {open && (
         <div className="demo-card" role="dialog" aria-label="Demo checklist" data-testid="demo-card">
           <div className="demo-head"><b>Client demo · {usable.reduce((s, x) => s + x.minutes, 0)} minutes</b><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close checklist"><X size={16} /></button></div>
           <div className="demo-tabs" role="tablist">
@@ -175,8 +185,10 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
             <button className="link small" onClick={() => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } navigate({ module: 'settings', page: 'demo' }) }}>Reset demo…</button>
             <button className="link small" onClick={() => setPrefs(p => ({ ...p, demoGuide: false }))}>Hide</button></div>
         </div>
-      ) : (
-        <button className="demo-pill" onClick={() => setOpen(true)} aria-label={`Demo checklist, ${n} of ${all.length} done`} title="Demo checklist" data-testid="demo-guide"><ListChecks size={15} />{!collapsed && <><span className="dp-label"> {t('Demo checklist')}</span> <span className="demo-n">{n}/{all.length}</span></>}</button>
+      )}
+      {(!open || nav) && (
+        nav ? <button className={cx('tn-btn demo-nav', startLeft && 'pending')} onClick={() => setOpen(true)} aria-label={`Client demo, ${startDone} of ${startSteps.length} start steps done`} title="Client demo: a three-step start, then the full checklist" data-testid="demo-guide"><ListChecks size={15} /> {t('Client Demo')} <span className="demo-n">{startLeft ? `${startDone}/${startSteps.length}` : `${n}/${all.length}`}</span></button>
+          : <button className="demo-pill" onClick={() => setOpen(true)} aria-label={`Demo checklist, ${n} of ${all.length} done`} title="Demo checklist" data-testid="demo-guide"><ListChecks size={15} />{!collapsed && <><span className="dp-label"> {t('Client Demo')}</span> <span className="demo-n">{n}/{all.length}</span></>}</button>
       )}
     </div>
   )

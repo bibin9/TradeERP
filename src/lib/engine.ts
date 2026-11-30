@@ -11,7 +11,7 @@ export let VAT_RATE = 0.05
 /** Set from the company's country pack; documents already issued keep the VAT they were issued with. */
 export function setVatRate(r: number) { VAT_RATE = r }
 export class PostingError extends Error {}
-const fail = (msg: string): never => { throw new PostingError(msg) }
+export const fail = (msg: string): never => { throw new PostingError(msg) }
 
 /* ---------------- numbering & low-level posting ---------------- */
 /** A filed VAT return locks its period: nothing new can be dated inside it. */

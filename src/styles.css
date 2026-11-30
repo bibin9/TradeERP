@@ -1326,3 +1326,12 @@ h4.mt { margin-top: 14px; }
 .menu-more { opacity: .8; font-size: .9em; font-style: normal; }
 .tn-page.menu-more { color: var(--muted); }
 .menu-more:hover { opacity: 1; }
+.demo-guide.in-nav { padding: 0; }
+.tn-btn.demo-nav { gap: 6px; }
+.tn-btn.demo-nav.pending .demo-n { background: var(--teal, #14b8a6); }
+.login-quick { width: 100%; display: flex; gap: 12px; align-items: center; text-align: start; padding: 14px 16px; border-radius: 12px; border: 0; cursor: pointer; background: var(--teal-2, #0f766e); color: #fff; font: inherit; margin-bottom: 18px; box-shadow: 0 8px 22px rgba(15, 118, 110, .25); }
+.login-quick:hover { filter: brightness(1.08); }
+.login-quick b { display: block; font-size: 16px; }
+.login-quick span { font-size: 12.5px; opacity: .9; }
+.login-quick .login-go { margin-inline-start: auto; }
+.login-or { text-align: center; font-size: 12px; color: var(--muted); margin: 0 0 12px; text-transform: uppercase; letter-spacing: .06em; }

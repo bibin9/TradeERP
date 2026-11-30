@@ -7,7 +7,7 @@ import { STEView, STENew, LCVView, LCVNew } from './StockDocs'
 import { useApp } from '../lib/store'
 import { ItemDrawer, TransferNew, TransferView, PONew, POView, SONew, SOView, InvoiceView, OpeningView } from './Docs'
 import { DealView, DealNew } from './Deals'
-import { EnquiryView, EnquiryNew, QuoteView } from './Quotes'
+import { EnquiryView, EnquiryNew, QuoteNew, QuoteView } from './Quotes'
 import { MRView, MRNew, RFQView, RFQNew, PRNView, PRNNew } from './Buying'
 import { BillView, BillNew, SupplierPay, PaymentView, JournalView, JournalNew } from './Books'
 import { EmployeeView, LeaveNew, PayrollView, Payslip } from './People'
@@ -32,6 +32,7 @@ export function Drawers() {
     case 'deal-new': return <DealNew key={k} preset={d.preset} />
     case 'enquiry': return <EnquiryView key={k} id={d.id} />
     case 'enquiry-new': return <EnquiryNew key={k} />
+    case 'quote-new': return <QuoteNew key={k} />
     case 'quote': return <QuoteView key={k} id={d.id} />
     case 'mr': return <MRView key={k} id={d.id} />
     case 'mr-new': return <MRNew key={k} />

@@ -5,7 +5,9 @@ import { t } from '../lib/i18n'
 import { Art, LogoMark } from './Art'
 import { updateCompany } from '../lib/engine'
 import { COUNTRY_PACKS, countryOf, setCountry, type CountryId } from '../lib/country'
-import { EDITIONS, INDUSTRIES, editionOf, industriesOf, toggleIndustry, type IndustryId } from '../lib/industry'
+import { EDITIONS, INDUSTRIES, editionOf, industriesOf, industryDefaults, toggleIndustry, type IndustryId } from '../lib/industry'
+import { OPEN_KEY } from './DemoGuide'
+import { PlayCircle } from 'lucide-react'
 
 const IND_AR: Record<IndustryId, string> = { trading: 'تجارة وتوزيع', retail: 'تجزئة', services: 'خدمات', manufacturing: 'تصنيع', contracting: 'مقاولات' }
 const IND_SHORT: Record<IndustryId, string> = { trading: 'Trading', retail: 'Retail', services: 'Services', manufacturing: 'Manufacturing', contracting: 'Contracting' }
@@ -19,6 +21,14 @@ export function Login() {
   const ar = prefs.lang === 'ar'
   const inds = industriesOf(data.company), ed = editionOf(data.company)
   const users = data.users.filter(u => u.active)
+  const owner = users.find(u => u.roleId === 'owner') ?? users[0]
+  /** One click into the UAE trading scenario as the Owner, with the three-step client demo open. Industry, edition and role can be changed afterwards. */
+  const startDemo = () => {
+    if (!act(d => { updateCompany(d, { ...industryDefaults(['trading']), edition: 'business' }); if (countryOf(d.company).id !== 'ae') setCountry(d, 'ae') })) return
+    try { sessionStorage.setItem(OPEN_KEY, '1') } catch { /* ignore */ }
+    setPrefs(p => ({ ...p, demoGuide: true, tourDone: true }))
+    signIn(owner.id, { noTour: true })
+  }
   return (
     <div className="login" data-testid="login">
       <section className="login-brand">
@@ -40,6 +50,10 @@ export function Login() {
           <button className="btn btn-ghost" onClick={() => setPrefs(p => ({ ...p, lang: ar ? 'en' : 'ar' }))} data-testid="login-lang"><Globe2 size={16} /> {ar ? 'English' : 'العربية'}</button>
         </div>
         <div className="login-box">
+          <button className="login-quick" onClick={startDemo} data-testid="login-start-demo"><PlayCircle size={28} aria-hidden />
+            <span><b>{ar ? 'ابدأ عرض التجارة' : 'Start Trading Demo'}</b><span>{ar ? 'شركة تجارة في الإمارات، باقة الأعمال، الدخول كمالك' : 'UAE trading company, Business edition, signed in as the Owner'}</span></span>
+            <ArrowRight size={20} className="login-go" aria-hidden /></button>
+          <p className="login-or">{ar ? 'أو جهّز بنفسك' : 'or set it up yourself'}</p>
           <div className="login-setup" data-testid="login-setup">
             <div className="login-step"><span className="login-num">1</span><b>{ar ? 'نوع النشاط' : 'What does this company do?'}</b><span className="small muted">{ar ? 'اختر واحدًا أو أكثر' : 'Pick one or more'}</span></div>
             <div className="login-chips">

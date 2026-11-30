@@ -13,6 +13,7 @@ import { audit, quoteChecks, sendQuote, setQuotePrice, rulesOf } from '../lib/ap
 import type { Data } from '../lib/types'
 const rulesMin = (d: Data) => rulesOf(d).minMarginPct / 100
 import { fmtAED, fmtDate, today } from '../lib/util'
+import { fail } from '../lib/engine'
 
 export const quoteStatus = (q: Quotation) => (quoteExpired(q) ? 'Expired' : q.status)
 
@@ -82,6 +83,51 @@ export function EnquiryNew() {
         <Field label="Ship from"><select value={f.wh} onChange={e => setF({ ...f, wh: e.target.value })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
       </div>
       <LineEditor lines={lines} onChange={setLines} amountLabel="List price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
+    </Drawer>
+  )
+}
+
+/** New quotation: start from an open enquiry, or quote straight away (an enquiry is recorded behind it so the sales funnel stays whole). */
+export function QuoteNew() {
+  const { idx, act, openDrawer, prefs, user } = useApp()
+  const open = [...idx.data.enquiries].reverse().filter(e => e.status === 'Open' && !e.quoteId)
+  const [mode, setMode] = useState<'enquiry' | 'direct'>(open.length ? 'enquiry' : 'direct')
+  const [enq, setEnq] = useState(open[0]?.id ?? '')
+  const [f, setF] = useState({ customerId: '', source: 'Email' as EnquirySource, wh: prefs.warehouse !== 'all' ? prefs.warehouse : 'WH-DXB-MAIN' })
+  const [lines, setLines] = useState<EditLine[]>([])
+  const owner = user.name.split(' ')[0]
+  const save = () => {
+    let qid = ''
+    const ok = act(d => {
+      const e = mode === 'enquiry' ? d.enquiries.find(x => x.id === enq) ?? fail('Choose an enquiry.')
+        : (() => { if (!f.customerId) fail('Choose a customer.'); const e = createEnquiry(d, { ...f, subject: 'Direct quotation', owner, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }); audit(d, user.id, e.id, e.no, 'Recorded', `direct quotation via ${e.source}`); return e })()
+      const q = quoteEnquiry(d, e.id, { draft: true, by: user.id }); qid = q.id
+      audit(d, user.id, q.id, q.no, 'Created from ' + e.no); audit(d, user.id, e.id, e.no, 'Quotation prepared', q.no)
+    }, 'Draft quotation prepared. Check the prices, then send it.')
+    if (ok) openDrawer({ kind: 'quote', id: qid }, true)
+  }
+  const pick = open.find(e => e.id === enq)
+  return (
+    <Drawer wide title="New quotation" subtitle="Quote from a customer's enquiry, or start a direct quote." footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="qn-save">Prepare quotation</Btn></Actions>}>
+      <div className="seg" role="radiogroup" aria-label="Start from">
+        <button role="radio" aria-checked={mode === 'enquiry'} className={`seg-btn${mode === 'enquiry' ? ' on' : ''}`} disabled={!open.length} onClick={() => setMode('enquiry')} data-testid="qn-mode-enquiry">From an enquiry ({open.length} open)</button>
+        <button role="radio" aria-checked={mode === 'direct'} className={`seg-btn${mode === 'direct' ? ' on' : ''}`} onClick={() => setMode('direct')} data-testid="qn-mode-direct">Direct quote</button>
+      </div>
+      {mode === 'enquiry' ? <>
+        <div className="form-grid" style={{ marginTop: 12 }}>
+          <Field label="Enquiry" wide><select value={enq} onChange={e => setEnq(e.target.value)} data-testid="qn-enquiry">{open.map(e => <option key={e.id} value={e.id}>{e.no} · {idx.customers.get(e.customerId)?.name} · {e.subject}</option>)}</select></Field>
+        </div>
+        {pick && <Section title="Lines from the enquiry"><table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Price</th></tr></thead>
+          <tbody>{pick.lines.map(l => <tr key={l.sku}><td>{l.sku} <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{l.qty}</td><td className="num">{fmtAED(l.price)}</td></tr>)}</tbody></table>
+          <p className="small muted">You can change prices on the draft before sending it.</p></Section>}
+      </> : <>
+        <div className="form-grid" style={{ marginTop: 12 }}>
+          <Field label="Customer"><select value={f.customerId} onChange={e => setF({ ...f, customerId: e.target.value })} data-testid="qn-customer"><option value="">Choose…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="Asked via"><select value={f.source} onChange={e => setF({ ...f, source: e.target.value as EnquirySource })}>{ENQUIRY_SOURCES.map(s => <option key={s}>{s}</option>)}</select></Field>
+          <Field label="Ship from"><select value={f.wh} onChange={e => setF({ ...f, wh: e.target.value })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
+        </div>
+        <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
+      </>}
     </Drawer>
   )
 }

@@ -77,7 +77,7 @@ export type DrawerSpec =
   | { kind: 'transfer'; id: string } | { kind: 'transfer-new'; preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }
   | { kind: 'po'; id: string } | { kind: 'po-new'; preset?: { sku?: string; wh?: string; qty?: number } }
   | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string } }
-  | { kind: 'invoice'; id: string } | { kind: 'srn'; id: string } | { kind: 'srn-new'; invoiceId: string } | { kind: 'refund'; invoiceId: string } | { kind: 'mr'; id: string } | { kind: 'mr-new' } | { kind: 'rfq'; id: string } | { kind: 'rfq-new' } | { kind: 'prn'; id: string } | { kind: 'prn-new'; poId: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote'; id: string }
+  | { kind: 'invoice'; id: string } | { kind: 'srn'; id: string } | { kind: 'srn-new'; invoiceId: string } | { kind: 'refund'; invoiceId: string } | { kind: 'mr'; id: string } | { kind: 'mr-new' } | { kind: 'rfq'; id: string } | { kind: 'rfq-new' } | { kind: 'prn'; id: string } | { kind: 'prn-new'; poId: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote-new' } | { kind: 'quote'; id: string }
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
@@ -114,7 +114,7 @@ interface Ctx {
   pagesOf: (m: ModuleId) => { id: string; label: string }[]; defaultPage: (m: ModuleId) => string
   /** Module allowed for this company and role, even if the user hid it from their own menu. */
   available: (m: ModuleId) => boolean; allPagesOf: (m: ModuleId) => { id: string; label: string }[]
-  signedIn: boolean; signIn: (userId: string) => void; signOut: () => void
+  signedIn: boolean; signIn: (userId: string, o?: { noTour?: boolean }) => void; signOut: () => void
   tour: boolean; setTour: (on: boolean) => void
 }
 const C = createContext<Ctx | null>(null)
@@ -240,14 +240,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (branchesAllowed !== 'all' && !branchesAllowed.includes(prefs.branch)) setPrefsState(p => ({ ...p, branch: branchesAllowed[0] ?? 'all', warehouse: 'all' }))
   }, [branchesAllowed, prefs.branch])
-  const signIn = useCallback((userId: string) => {
+  const signIn = useCallback((userId: string, o?: { noTour?: boolean }) => {
     const u = data.users.find(x => x.id === userId)
     try { sessionStorage.setItem('qanat.auth', userId) } catch { /* ignore */ }
     setPrefsState(p => ({ ...p, currentUser: userId, branch: !u || u.branches === 'all' ? p.defaultBranch : u.branches[0], warehouse: 'all' }))
     setSignedIn(true); setDrawers([])
     const h = '#/reports'; if (location.hash !== h) location.hash = h
     setRoute({ module: 'reports' })
-    if (!prefs.tourDone) setTimeout(() => setTour(true), 450)
+    if (!prefs.tourDone && !o?.noTour) setTimeout(() => setTour(true), 450)
   }, [data.users, prefs.tourDone])
   const signOut = useCallback(() => { try { sessionStorage.removeItem('qanat.auth') } catch { /* ignore */ } setSignedIn(false); setDrawers([]); setTour(false) }, [])
   const value: Ctx = {

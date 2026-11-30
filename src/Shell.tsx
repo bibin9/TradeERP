@@ -391,11 +391,12 @@ export function TopNav() {
             </div>
           )
         })}
+        <div className="tn-group"><DemoGuide collapsed={false} nav /></div>
       </div>
       <div className="tn-right">
         <button className={cx('menu-edit-btn tn-edit', me.editing && 'on')} onClick={() => me.setEditing(!me.editing)} data-testid="menu-edit" title="Hide modules and screens you don't use">
           <PencilLine size={15} /><span>{me.editing ? 'Done' : me.hiddenCount ? `Edit menu · ${me.hiddenCount} hidden` : 'Edit menu'}</span></button>
-        <DemoGuide collapsed={false} /></div>
+</div>
     </nav>
   )
 }
