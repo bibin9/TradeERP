@@ -471,7 +471,7 @@ export function SOView({ id }: { id: string }) {
 
 /* =================== INVOICE / OPENING =================== */
 export function InvoiceView({ id }: { id: string }) {
-  const { idx, act, openDrawer, user, can } = useApp()
+  const { idx, act, openDrawer, user, can, navigate } = useApp()
   const inv = idx.data.invoices.find(i => i.id === id)
   const nav = useDocNav('Invoice', idx.data.invoices, id, 'invoice')
   const [amt, setAmt] = useState('')
@@ -500,6 +500,7 @@ export function InvoiceView({ id }: { id: string }) {
       {inv.serviceLines && <Section title="Lines">
         <table className="dt" data-testid="inv-service-lines"><thead><tr><th>Description</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Net</th></tr></thead>
           <tbody>{inv.serviceLines.map((l, i) => <tr key={i}><td>{l.description}</td><td className="num">{l.qty}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+        {inv.interco && <p className="small" data-testid="inv-interco">Inter-company charge {inv.interco}: the other company holds the matching bill. <button className="link" onClick={() => navigate({ module: 'finance', page: 'group' })}>Group companies</button></p>}
         {inv.projectId && <p className="small"><button className="link" onClick={() => openDrawer({ kind: 'project', id: inv.projectId! })}>Open the project</button></p>}
         {inv.serviceId && <p className="small"><button className="link" onClick={() => openDrawer({ kind: 'service', id: inv.serviceId! })}>Open the service call</button></p>}
       </Section>}

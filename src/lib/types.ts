@@ -24,6 +24,8 @@ export interface Party {
   creditLimit?: number; priceListId?: string
   /** VAT treatment: standard 5% in the UAE, zero-rated (export customer) or overseas supplier (reverse charge). */
   vatTreatment?: 'standard' | 'zero' | 'overseas'; country?: string
+  /** A company of the same group (inter-company customer / supplier). */
+  internal?: string
   /** Billing currency for this party (blank = AED). */
   currency?: string
 }
@@ -89,7 +91,7 @@ export interface Invoice {
   /** Foreign-currency invoice: currency and the AED rate on the invoice date (amounts stay in AED). */
   fx?: { currency: string; rate: number }
   /** Invoice raised from a project (hours or a contract stage) or a chargeable service call, not from a delivery. */
-  projectId?: string; serviceId?: string; serviceLines?: { description: string; qty: number; price: number }[]
+  projectId?: string; serviceId?: string; interco?: string; serviceLines?: { description: string; qty: number; price: number }[]
 }
 /** Goods a customer sends back against an invoice, with the credit note that reverses the sale. */
 export interface SalesReturn {
@@ -156,6 +158,7 @@ export interface Data {
   boms?: BOM[]; workOrders?: WorkOrder[]
   customFields?: import('./customize').CustomField[]; customValues?: Record<string, Record<string, string | number | boolean>>
   workflows?: import('./customize').Workflow[]; wfStates?: Record<string, import('./customize').WFState>
+  entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
@@ -190,7 +193,7 @@ export interface PayrollRun { id: string; no: string; month: string; created: st
 /* ---------- accounts (demo scope) ---------- */
 export interface Bill {
   id: string; no: string; supplierRef: string; date: string; dueDate: string; supplierId: string; branchId: string
-  poId?: string; receiptIds: string[]; expenseAccount?: string; memo: string; net: number; vat: number; total: number; paid: number
+  poId?: string; interco?: string; receiptIds: string[]; expenseAccount?: string; memo: string; net: number; vat: number; total: number; paid: number
   /** Debit notes set off against this bill. */
   credits?: number
   /** Three-way match: the supplier's own invoice total, and why the bill is held for Finance. */
