@@ -144,6 +144,21 @@ export const SOURCES: Source[] = [
       chequeNo: c.chequeNo, bank: c.bankName, received: c.receivedOn, chequeDate: c.chequeDate, month: month(c.chequeDate), status: c.status, amount: c.amount, reason: c.reason ?? '' })),
   },
   {
+    id: 'assets', label: 'Fixed assets', module: 'finance', doc: 'Asset', dateField: 'bought',
+    fields: [F('no', 'Asset'), F('name', 'Name'), F('category', 'Category'), F('branch', 'Cost centre'), F('bought', 'Bought', 'date'), F('cost', 'Cost', 'aed'), F('monthly', 'Per month', 'aed'), F('accumulated', 'Depreciated', 'aed'), F('bookValue', 'Book value', 'aed'), F('status', 'Status')],
+    defaults: ['no', 'name', 'category', 'cost', 'accumulated', 'bookValue', 'status'],
+    rows: idx => (idx.data.assets ?? []).map(a => { const acc = round2(a.depreciated.reduce((s, x) => s + x.amount, 0))
+      return { _id: a.id, _open: { kind: 'asset', id: a.id }, no: a.no, name: a.name, category: a.category, branch: idx.data.branches.find(b => b.id === a.branchId)?.name ?? a.branchId, bought: a.purchaseDate,
+        cost: a.cost, monthly: round2((a.cost - a.salvage) / a.lifeMonths), accumulated: acc, bookValue: a.disposed ? 0 : round2(a.cost - acc), status: a.disposed ? 'Disposed' : a.cost - a.salvage - acc <= 0 ? 'Fully depreciated' : 'Active' } }),
+  },
+  {
+    id: 'claims', label: 'Expense claims', module: 'hr', doc: 'Expense Claim', dateField: 'date',
+    fields: [F('no', 'Claim'), F('employee', 'Employee'), F('date', 'Date', 'date'), F('month', 'Month'), F('expenses', 'Expenses'), F('vat', 'VAT', 'aed'), F('total', 'Total', 'aed'), F('status', 'Status')],
+    defaults: ['no', 'employee', 'date', 'expenses', 'total', 'status'],
+    rows: idx => (idx.data.claims ?? []).map(c => ({ _id: c.id, _open: { kind: 'claim', id: c.id }, no: c.no, employee: idx.data.employees.find(e => e.id === c.empId)?.name ?? c.empId, date: c.date, month: month(c.date),
+      expenses: c.lines.map(l => l.description).join('; '), vat: round2(c.lines.reduce((s, l) => s + l.vat, 0)), total: round2(c.lines.reduce((s, l) => s + l.amount + l.vat, 0)), status: c.status })),
+  },
+  {
     id: 'payments', label: 'Payments and receipts', module: 'finance', doc: 'Payment Entry', dateField: 'date',
     fields: [F('no', 'Payment'), F('date', 'Date', 'date'), F('month', 'Month'), F('kind', 'Type'), F('party', 'Party'), F('bank', 'Bank or cash account'), F('ref', 'Reference'), F('amount', 'Amount', 'aed'), F('docs', 'Documents settled', 'num')],
     defaults: ['no', 'date', 'kind', 'party', 'bank', 'amount'],
@@ -286,10 +301,11 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Post-Dated Cheques', erp: 'PDC report', what: 'Cheques received and issued by date and status.', target: P('cheques', ['no', 'direction', 'party', 'chequeNo', 'bank', 'chequeDate', 'status', 'amount']) },
     { name: 'Cheque Maturity by Month', what: 'Cheques landing in or leaving the bank, month by month.', target: P('cheques', ['month', 'direction', 'amount'], { groupBy: 'month', chart: 'bar', conds: [{ field: 'status', op: '!=', value: 'Cleared' }] }) },
     { name: 'Bank Reconciliation Statement', what: 'Book balance against the bank statement.', target: { page: ['finance', 'bank'] } },
-    { name: 'Cash Flow', what: 'Operating, investing and financing cash.', target: { later: 'Phase 3' } },
-    { name: 'Budget Variance Report', what: 'Actual against budget per cost centre.', target: { later: 'Phase 5' } },
-    { name: 'Asset Depreciation Ledger', what: 'Fixed assets and depreciation.', target: { later: 'Phase 5' } },
-    { name: 'Post-dated Cheques', what: 'PDCs received and issued by due date.', target: { later: 'Phase 3' } },
+    { name: 'Cash Flow', what: 'Operating, investing and financing cash.', target: { page: ['finance', 'cash-flow'] } },
+    { name: 'Budget Variance Report', what: 'Actual against budget per cost centre.', target: { page: ['finance', 'budgets'] } },
+    { name: 'Profit and Loss by Cost Centre', erp: 'Accounting dimensions', what: 'Income, costs and profit for each branch and Head Office.', target: { page: ['finance', 'cost-centres'] } },
+    { name: 'Fixed Asset Register', what: 'Cost, depreciation and book value of every asset.', target: P('assets', ['no', 'name', 'category', 'branch', 'cost', 'accumulated', 'bookValue', 'status']) },
+    { name: 'Asset Depreciation Ledger', what: 'Fixed assets and depreciation.', target: P('assets', ['category', 'cost', 'accumulated', 'bookValue'], { groupBy: 'category', chart: 'bar' }) },
   ] },
   { area: 'Selling', module: 'sales', reports: [
     { name: 'Sales Analytics', what: 'Sales by month.', target: P('sales-invoices', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
@@ -330,9 +346,9 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Stock Value and Valuation', erp: 'Stock and Account Value Comparison', what: 'Quantity and value at a date.', target: { page: ['reports', 'stock-valuation'] } },
     { name: 'Stock in Transit', what: 'Transfers dispatched but not received.', target: { page: ['reports', 'in-transit'] } },
     { name: 'Item Prices', erp: 'Item Prices', what: 'Cost, selling price and margin per item.', target: P('items', ['sku', 'name', 'category', 'cost', 'price', 'markup']) },
-    { name: 'Batch-wise Balance History', what: 'Stock per batch and expiry.', target: { later: 'Phase 4' } },
-    { name: 'Serial No Ledger', what: 'Where each serial number went.', target: { later: 'Phase 4' } },
-    { name: 'Landed Cost Report', what: 'Freight and duty added to item cost.', target: { later: 'Phase 4' } },
+    { name: 'Batch-wise Balance History', what: 'Stock per batch and expiry.', target: { page: ['inventory', 'batches'] } },
+    { name: 'Serial No Ledger', what: 'Where each serial number went.', target: { page: ['inventory', 'serials'] } },
+    { name: 'Landed Cost Report', what: 'Freight and duty added to item cost.', target: { page: ['procurement', 'landed-costs'] } },
   ] },
   { area: 'HR and payroll', module: 'hr', reports: [
     { name: 'Employee Analytics', what: 'Headcount per department.', target: P('employees', ['department', 'gross'], { groupBy: 'department', chart: 'bar' }) },
@@ -344,7 +360,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Payroll Cost by Department', erp: 'Salary Payments Based On Payment Mode', what: 'Net pay per department.', target: P('salary', ['department', 'gross', 'net'], { groupBy: 'department', chart: 'pie' }) },
     { name: 'End of Service Gratuity', what: 'Accrued gratuity per employee.', target: { page: ['hr', 'gratuity'] } },
     { name: 'Employee Advance Summary', what: 'Advances still to recover.', target: P('employees', ['no', 'name', 'advance'], { conds: [{ field: 'advance', op: '>', value: '0' }] }) },
-    { name: 'Expense Claim Summary', what: 'Claims by employee and type.', target: { later: 'Phase 5' } },
+    { name: 'Expense Claim Summary', what: 'Claims by employee and status.', target: P('claims', ['employee', 'total'], { groupBy: 'employee', chart: 'bar' }) },
   ] },
 ]
 

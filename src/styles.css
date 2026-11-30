@@ -1147,3 +1147,17 @@ a.btn { text-decoration: none; }
 .row-warn td { background: #fff8eb; }
 html.dark .row-warn td, [data-theme="dark"] .row-warn td { background: #33280f; }
 .serial-search input { min-width: 260px; }
+
+/* period close checklist, budget bars */
+.checklist { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 6px; }
+.check-row { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--line, #e3e7ee); border-radius: 8px; }
+.check-row.bad { border-color: #f2b8b5; background: rgba(220, 38, 38, .04); }
+.check-row.soft { border-color: #f5d9a8; }
+.warn-text { color: #b45309; }
+.bar-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 90px; }
+.bar-cell .bar-fill { display: inline-block; height: 6px; border-radius: 3px; background: var(--teal, #0f766e); max-width: 60px; }
+.bar-cell .bar-fill.bar-red { background: #dc2626; }
+h4.mt { margin-top: 14px; }
+.kpi.kpi-static { cursor: default; }
+.checklist li.check-row { margin: 0; }
+.checklist { margin-left: 0; padding-left: 0; }

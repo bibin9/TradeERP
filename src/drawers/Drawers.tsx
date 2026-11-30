@@ -1,4 +1,5 @@
 import { SRNNew, SRNView } from './Selling'
+import { AssetView, AssetNew, ClaimView, ClaimNew } from './Control'
 import { PDCView, PDCNew } from './Cheques'
 import { STEView, STENew, LCVView, LCVNew } from './StockDocs'
 import { useApp } from '../lib/store'
@@ -40,6 +41,10 @@ export function Drawers() {
     case 'lcv': return <LCVView key={k} id={d.id} />
     case 'lcv-new': return <LCVNew key={k} receiptNo={d.receiptNo} />
     case 'pdc': return <PDCView key={k} id={d.id} />
+    case 'asset': return <AssetView key={k} id={d.id} />
+    case 'asset-new': return <AssetNew key={k} />
+    case 'claim': return <ClaimView key={k} id={d.id} />
+    case 'claim-new': return <ClaimNew key={k} />
     case 'pdc-new': return <PDCNew key={k} direction={d.direction} partyId={d.partyId} />
     case 'srn': return <SRNView key={k} id={d.id} />
     case 'srn-new': return <SRNNew key={k} invoiceId={d.invoiceId} />

@@ -12,6 +12,7 @@ const fail = (msg: string): never => { throw new PostingError(msg) }
 /* ---------------- numbering & low-level posting ---------------- */
 /** A filed VAT return locks its period: nothing new can be dated inside it. */
 export function assertVatOpen(d: Data, date: string, what = 'This document') {
+  if (d.company.lockDate && date <= d.company.lockDate) throw new PostingError(`${what} is dated ${date}, but the books are closed through ${d.company.lockDate}. Date it after that, or ask Finance to reopen the period.`)
   const r = (d.vatReturns ?? []).find(v => date >= v.from && date <= v.to)
   if (r) throw new PostingError(`${what} is dated ${date}, inside ${r.label}, which was filed with the FTA on ${r.filedOn}. Date it in an open period.`)
 }

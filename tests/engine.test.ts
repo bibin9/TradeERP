@@ -229,7 +229,7 @@ test('VAT 201: reverse charge on imports, zero-rated exports, filing locks the p
   assert.equal(inv.vat, 0); assert.ok(inv.zeroRated)
   // the last ended quarter is filed in the seed: nothing can be dated inside it
   const filed = d.vatReturns![d.vatReturns!.length - 1]
-  assert.throws(() => createExpenseBill(d, { supplierId: 's4', supplierRef: 'X-9', account: '6200', net: 10, memo: 'late', date: filed.to }), /filed with the FTA/)
+  assert.throws(() => createExpenseBill(d, { supplierId: 's4', supplierRef: 'X-9', account: '6200', net: 10, memo: 'late', date: filed.to }), /filed with the FTA|books are closed/)
   assert.throws(() => fileVatReturn(d, filed.period, 'u2'), /already filed/)
   assert.throws(() => fileVatReturn(d, q.id, 'u2'), /not ended/)
 })
@@ -283,4 +283,62 @@ test('stock depth: material issue and receipt, count differences, landed cost ra
   d.company.valuation = 'fifo'
   const f = buildIndex(d)
   assert.ok(trialBalance(f, journalFor(f), t).balanced, 'books balance (FIFO)')
+})
+
+test('financial control: cost centres, budgets, period lock, assets with depreciation and disposal, expense claims; books balance', async () => {
+  const { pnlByCostCentre, budgetVsActual, lockBooks, reopenBooks, addAsset, postDepreciation, disposeAsset, bookValue, accumulated, submitClaim, decideClaim, payClaim, claimTotal, closeChecklist, HO } = await import('../src/lib/control')
+  const { journalFor, trialBalance, addJournal, balances } = await import('../src/lib/accounting')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData(), t = today()
+  let idx = buildIndex(d), entries = journalFor(idx)
+  // cost centres: per-branch profits add up to the company P&L
+  const fy = t.slice(0, 4) + '-01-01'
+  const cc = pnlByCostCentre(idx, entries, fy, t)
+  const b = balances(idx, entries, fy, t)
+  const companyProfit = d.accounts.filter(a => a.type === 'Income').reduce((s, a) => s - (b.get(a.code)?.net ?? 0), 0) - d.accounts.filter(a => a.type === 'Expense').reduce((s, a) => s + (b.get(a.code)?.net ?? 0), 0)
+  assert.ok(Math.abs(Object.values(cc.profit).reduce((s, x) => s + x, 0) - companyProfit) < 0.05, 'cost centres sum to the company profit')
+  assert.ok(cc.ccs.some(c => c.id === HO) && cc.ccs.length === d.branches.length + 1)
+  assert.ok(Object.entries(cc.income).filter(([k, v]) => k !== HO && v > 0).length >= 2, 'sales land on more than one branch')
+  // budgets: seeded freight is over budget
+  const bva = budgetVsActual(idx, entries, t.slice(0, 4), 'all', t)
+  assert.ok(bva.find(r => r.code === '6200')?.over, 'freight flagged over budget')
+  // seeded assets have depreciation to last month; posting again for the same month is refused
+  assert.ok((d.assets ?? []).length >= 2 && d.assets!.every(a => a.depreciated.length > 0))
+  const last = addDays(`${t.slice(0, 7)}-01`, -1).slice(0, 7)
+  assert.throws(() => postDepreciation(d, last, 'u2'), /Nothing to depreciate/)
+  // new asset: depreciates next month, then disposed at a loss
+  const a = addAsset(d, { name: 'Laptop', category: 'IT equipment', account: '1500', branchId: d.branches[0].id, purchaseDate: addDays(t, -70), cost: 3600, salvage: 0, lifeMonths: 36 }, 'u2')
+  const m1 = addDays(`${a.purchaseDate.slice(0, 7)}-28`, 5).slice(0, 7)
+  if (m1 <= last) { postDepreciation(d, m1, 'u2'); assert.equal(accumulated(a), 100) }
+  const nbv = bookValue(a)
+  disposeAsset(d, a.id, { date: t, proceeds: 1000, bankAccount: '1110' }, 'u2')
+  assert.equal(a.disposed!.gainLoss, Math.round((1000 - nbv) * 100) / 100)
+  // expense claim: approve books expense + VAT, pay clears 2310
+  const c = submitClaim(d, { empId: d.employees[0].id, lines: [{ account: '6700', description: 'Toner', amount: 200, withVat: true }] }, 'u5')
+  assert.equal(claimTotal(c), 210)
+  assert.throws(() => payClaim(d, c.id, '1120', 'u2'), /approved before/)
+  assert.throws(() => decideClaim(d, c.id, false, 'u2'), /Say why/)
+  decideClaim(d, c.id, true, 'u2'); payClaim(d, c.id, '1120', 'u2')
+  assert.equal(c.status, 'Paid')
+  idx = buildIndex(d); entries = journalFor(idx)
+  assert.ok(trialBalance(idx, entries, t).balanced, 'books balance')
+  // period lock: posting into a closed month is refused until reopened
+  assert.ok(closeChecklist(idx, addDays(t, -1)).length >= 5)
+  lockBooks(d, addDays(t, -1), 'u2')
+  assert.throws(() => addJournal(d, { date: addDays(t, -2), memo: 'late accrual', lines: [{ account: '6700', debit: 10, credit: 0 }, { account: '1110', debit: 0, credit: 10 }] }), /books are closed/)
+  assert.throws(() => lockBooks(d, addDays(t, -40), 'u2'), /already closed/)
+  assert.throws(() => reopenBooks(d, undefined, 'u2', ''), /Say why/)
+  reopenBooks(d, undefined, 'u2', 'late bill')
+  addJournal(d, { date: addDays(t, -2), memo: 'late accrual', lines: [{ account: '6700', debit: 10, credit: 0 }, { account: '1110', debit: 0, credit: 10 }] })
+})
+
+test('cash flow: opening plus net movement equals the bank and cash balance', async () => {
+  const { cashFlow } = await import('../src/lib/control')
+  const { journalFor, balances } = await import('../src/lib/accounting')
+  const d = seedData(), t = today(), idx = buildIndex(d), entries = journalFor(idx)
+  const cf = cashFlow(idx, entries, t.slice(0, 4) + '-01-01', t)
+  const b = balances(idx, entries, null, t)
+  const cash = d.accounts.filter(a => a.bank).reduce((s, a) => s + (b.get(a.code)?.net ?? 0), 0)
+  assert.ok(Math.abs(cf.closing - cash) < 0.05, `closing ${cf.closing} vs ledger ${cash}`)
+  assert.ok(cf.sections.Operating !== 0 && cf.rows.some(r => r.label === 'Received from customers'))
 })

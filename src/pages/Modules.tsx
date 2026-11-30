@@ -11,6 +11,7 @@ import { invoiceStatus } from '../lib/selling'
 import { quoteStatus } from '../drawers/Quotes'
 import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash } from './Finance'
 import { StockEntries, StockCountPage, BatchesPage, SerialsPage, LandedCostsPage } from './Stock'
+import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
 import { ChequesPage, StatementsPage, Vat201Page, CorporateTaxPage, OpeningBalancesPage } from './Tax'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
 import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
@@ -326,6 +327,12 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/statements': return <StatementsPage />
     case 'finance/corporate-tax': return <CorporateTaxPage />
     case 'finance/opening': return <OpeningBalancesPage />
+    case 'finance/cost-centres': return <CostCentresPage />
+    case 'finance/cash-flow': return <CashFlowPage />
+    case 'finance/budgets': return <BudgetsPage />
+    case 'finance/assets': return <AssetsPage />
+    case 'finance/period-close': return <PeriodClosePage />
+    case 'hr/claims': return <ClaimsPage />
     case 'hr/employees': return <Employees />
     case 'hr/documents': return <Documents />
     case 'hr/attendance': return <AttendancePage />

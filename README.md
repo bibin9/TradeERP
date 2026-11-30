@@ -212,18 +212,36 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   Manufacturing, Contracting) and pick an edition. **Starter** (1 to 5 users) has no approval steps and leaves out
   supplier quote comparison, the pipeline, payroll, attendance, gratuity and the audit log; **Business** has everything;
   **Enterprise** is where multi-company, workflows and the API will go. Change it later in Settings › Company Profile.
+- **Financial control (Finance and HR):** ideas from ERPNext's accounting dimensions, budgets, asset and expense claim
+  modules, written from scratch.
+  - *Cost centres:* every branch is a cost centre and the rest falls to Head Office. Sales, purchases, stock, payroll
+    (split by where each employee works) and journals are tagged automatically; a manual journal can name one.
+    Finance › P&L by Cost Centre shows income, costs and profit side by side, with CSV export.
+  - *Budget vs Actual:* a yearly figure per account and cost centre, spread evenly over the year. Spend more than 5%
+    above its share to date is flagged; budgets are edited in the table. Sales has a target too.
+  - *Fixed assets:* register with cost, salvage and useful life; Post depreciation books one month straight-line for
+    every asset that owes it (Dr 6950, Cr 1590, by cost centre); disposal books proceeds and the gain (4200) or
+    loss (6960) against book value.
+  - *Expense claims (HR):* staff claim taxis, parking and small purchases; approval books the cost to the employee's
+    branch and recovers 5% VAT on tax invoices, crediting 2310 Expense Claims Payable; Reimburse pays it from bank
+    or petty cash.
+  - *Period close:* a checklist (bank reconciled, VAT returns filed, receipts billed, depreciation posted, claims
+    decided, no draft transfers) and Close the books through a date. Nothing can then be dated on or before it,
+    including bills, receipts, payments and journals, until Finance reopens with a reason kept in the audit log.
+  - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
+    the account on the other side; transfers between own accounts are left out.
 - **Module home pages:** Sales, Procurement, Inventory, Finance, CRM and HR open on a home page modelled on ERPNext
   workspaces: shortcuts with live counts, four number cards that open the screen behind them, a six-month trend, and
   links to every screen, create action and report of the module.
-- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (20 of them: sales and
+- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (22 of them: sales and
   purchase invoices, order lines, quotations, stock balance and ledger, GL entries, payments, customers, employees,
-  salary register and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
+  salary register, fixed assets, expense claims and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
   pie chart, click a group to drill in, then save it for the company, export to Excel (CSV), print to PDF or email.
 - **All reports:** Reports › All Reports lists ERPNext's standard reports by area (Accounts, Selling, Buying, Stock,
-  HR) with a search. 66 of 74 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
-  Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). The rest
-  show the roadmap phase. Saved reports appear at the top.
-- **Demo checklist with scripts:** seven short scripts (Stock, Sell, Buy, Money, UAE tax, People, Reports & setup), 46 steps
+  HR) with a search. all 75 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
+  Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
+  at the top.
+- **Demo checklist with scripts:** eight short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, People, Reports & setup), 51 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

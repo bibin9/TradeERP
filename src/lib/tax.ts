@@ -400,5 +400,8 @@ export function seedFinance(d: Data, T: string) {
   const cleared = lines.filter(l => l.date <= addDays(T, -6)).map(l => l.key)
   const stmt = round2(lines.filter(l => l.date <= addDays(T, -1)).reduce((s, l) => s + l.debit - l.credit, 0))
   d.bankRecs = { ...d.bankRecs, [ACC.bank]: { statementDate: addDays(T, -1), statementBalance: stmt, cleared } }
+  // last quarter is filed and the books are closed through the end of it
+  const lastFiled = [...d.vatReturns].sort((a, b) => b.to.localeCompare(a.to))[0]
+  if (lastFiled) d.company.lockDate = lastFiled.to
 }
 export { EMIRATES }

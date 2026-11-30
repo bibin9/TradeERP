@@ -33,15 +33,15 @@ export function Delta({ value, good = true, points, label = 'vs previous' }: { v
 }
 
 export function Kpi({ label, value, sub, icon, onClick, tone = 'teal', testid, delta, spark }: {
-  label: string; value: string; sub: string; icon: React.ReactNode; onClick: () => void; tone?: Tone; testid: string
+  label: string; value: string; sub: string; icon: React.ReactNode; onClick?: () => void; tone?: Tone; testid?: string
   delta?: React.ReactNode; spark?: number[]
 }) {
   return (
-    <button className={`kpi kpi-${tone}`} onClick={onClick} data-testid={testid}>
+    <button className={`kpi kpi-${tone}${onClick ? '' : ' kpi-static'}`} onClick={onClick} data-testid={testid} tabIndex={onClick ? undefined : -1}>
       <span className="kpi-top"><span className="kpi-icon" aria-hidden>{icon}</span><span className="kpi-label">{t(label)}</span>{spark && <Spark values={spark} tone={tone} />}</span>
       <span className="kpi-value"><CountUp value={value} /></span>
       {delta && <span className="kpi-delta">{delta}</span>}
-      <span className="kpi-sub">{sub} <ArrowRight size={14} aria-hidden /></span>
+      <span className="kpi-sub">{sub} {onClick && <ArrowRight size={14} aria-hidden />}</span>
     </button>
   )
 }

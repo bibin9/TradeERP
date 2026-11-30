@@ -145,6 +145,7 @@ export interface Data {
   salesReturns?: SalesReturn[]; priceLists?: PriceList[]
   pdcs?: PDC[]; vatReturns?: VatReturn[]; ct?: CtSettings; openingBatches?: OpeningBatch[]
   stockEntries?: StockEntry[]; landedCosts?: LandedCost[]
+  budgets?: Budget[]; assets?: Asset[]; claims?: ExpenseClaim[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
 export interface Cond { field: string; op: Op; value: string }
@@ -203,7 +204,19 @@ export interface CtSettings { entertainment: number; fines: number; exemptIncome
 export interface OpeningBatch { id: string; no: string; date: string; by: string; postedOn: string; journalId: string; invoiceIds: string[]; billIds: string[] }
 export type PaymentKind = 'receipt' | 'supplier' | 'payroll' | 'refund'
 export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[] }
-export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number }[]; auto?: boolean }
+export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number; cc?: string }[]; auto?: boolean; costCentre?: string }
+/** Budget for one expense or income account for a fiscal year, for the whole company or one branch (cost centre). */
+export interface Budget { id: string; year: string; account: string; cc: string; amount: number }
+/** Fixed asset with straight-line depreciation. */
+export interface Asset {
+  id: string; no: string; name: string; category: string; account: string; branchId: string; purchaseDate: string; cost: number; salvage: number; lifeMonths: number
+  depreciated: { month: string; amount: number; journalId: string }[]; disposed?: { date: string; proceeds: number; journalId: string; gainLoss: number }
+}
+/** Employee expense claim: petty spends paid personally, approved and reimbursed. */
+export interface ExpenseClaim {
+  id: string; no: string; empId: string; date: string; lines: { account: string; description: string; amount: number; vat: number }[]
+  status: 'Submitted' | 'Approved' | 'Rejected' | 'Paid'; decidedBy?: string; decidedOn?: string; note?: string; paidOn?: string; bankAccount?: string; journalId?: string
+}
 export interface BankRec { statementDate: string; statementBalance: number; cleared: string[] }
 
 export interface NavSection { id: string; label: string; modules: ModuleId[] }
@@ -245,6 +258,8 @@ export interface CompanyProfile {
   industries?: ('trading' | 'retail' | 'services' | 'manufacturing' | 'contracting')[]; hiddenModules?: ModuleId[]; hiddenPages?: string[]; edition?: 'starter' | 'business' | 'enterprise'
   /** Stock valuation: moving average (default) or first in, first out. */
   valuation?: 'average' | 'fifo'
+  /** Books are closed through this date: nothing can be posted on or before it. */
+  lockDate?: string
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }

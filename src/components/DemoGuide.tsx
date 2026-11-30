@@ -17,6 +17,7 @@ const snap = (d: Data): Base => ({
   leavesDecided: d.leaves.filter(l => l.status !== 'Requested').length, payrolls: d.payrolls.length, payrollsPaid: d.payrolls.filter(p => p.status === 'Paid').length,
   reports: (d.customReports ?? []).length, journals: d.journals.length,
   pdcs: (d.pdcs ?? []).length, pdcMoves: (d.pdcs ?? []).reduce((s, c) => s + c.history.length, 0), salesReturns: (d.salesReturns ?? []).length, openings: (d.openingBatches ?? []).length, counts: (d.stockEntries ?? []).filter(e => e.purpose === 'Stock Count').length, landed: (d.landedCosts ?? []).length,
+  assets: (d.assets ?? []).length, deps: (d.assets ?? []).reduce((s, a) => s + a.depreciated.length, 0), claims: (d.claims ?? []).length, claimsDecided: (d.claims ?? []).filter(c => c.status !== 'Submitted').length, budgets: (d.budgets ?? []).reduce((s, b) => s + b.amount, 0), lock: d.company.lockDate ? 1 : 0,
 })
 const KEY = 'qanat.demo.base'
 interface Step { label: string; done: boolean; go?: Route }
@@ -82,6 +83,13 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'VAT 201: reverse charge on imports, the filed quarter is locked, FTA audit file', done: seen('finance', 'vat'), go: R('finance', 'vat') },
       { label: 'Corporate tax: 9% above AED 375,000, book the provision', done: seen('finance', 'corporate-tax'), go: R('finance', 'corporate-tax') },
       { label: 'Opening balances for a company moving from another system', done: grew('openings') || seen('finance', 'opening'), go: R('finance', 'opening') },
+    ] },
+    { id: 'control', title: 'Financial control', minutes: 4, steps: [
+      { label: 'Profit and loss for each branch (cost centres)', done: seen('finance', 'cost-centres'), go: R('finance', 'cost-centres') },
+      { label: 'Budget vs actual: spot the account over budget, change a budget', done: now.budgets !== base.budgets || seen('finance', 'budgets'), go: R('finance', 'budgets') },
+      { label: 'Fixed assets: post a month of depreciation or dispose of one', done: now.deps > base.deps || grew('assets'), go: R('finance', 'assets') },
+      { label: 'Expense claim: submit, approve, reimburse', done: now.claimsDecided > base.claimsDecided, go: R('hr', 'claims') },
+      { label: 'Period close: checklist, then lock the month', done: seen('finance', 'period-close'), go: R('finance', 'period-close') },
     ] },
     { id: 'people', title: 'People', minutes: 3, steps: [
       { label: 'HR home: headcount, payroll, expiring documents', done: seen('hr', 'home'), go: R('hr', 'home') },

@@ -25,12 +25,14 @@ export const CHART: Account[] = [
   { code: '1410', name: 'VAT Input (Recoverable)', type: 'Asset', system: true },
   { code: '1500', name: 'Furniture & Warehouse Equipment', type: 'Asset' },
   { code: '1510', name: 'Delivery Vehicles', type: 'Asset' },
+  { code: '1590', name: 'Accumulated Depreciation', type: 'Asset', system: true },
   { code: '2100', name: 'Accounts Payable', type: 'Liability', system: true },
   { code: '2150', name: 'Goods Received Not Invoiced', type: 'Liability', system: true },
   { code: '2160', name: 'Post-Dated Cheques Issued', type: 'Liability', system: true },
   { code: '2200', name: 'VAT Output (Payable)', type: 'Liability', system: true },
   { code: '2210', name: 'VAT Due to FTA (filed returns)', type: 'Liability', system: true },
   { code: '2300', name: 'Salaries Payable', type: 'Liability', system: true },
+  { code: '2310', name: 'Employee Expense Claims Payable', type: 'Liability', system: true },
   { code: '2400', name: 'End-of-Service Provision', type: 'Liability', system: true },
   { code: '2500', name: 'Corporate Tax Payable', type: 'Liability', system: true },
   { code: '3000', name: 'Share Capital', type: 'Equity', system: true },
@@ -38,6 +40,7 @@ export const CHART: Account[] = [
   { code: '3200', name: 'Retained Earnings', type: 'Equity', system: true },
   { code: '4000', name: 'Sales – Electrical Goods', type: 'Income', system: true },
   { code: '4100', name: 'Other Income', type: 'Income' },
+  { code: '4200', name: 'Gain on Sale of Assets', type: 'Income', system: true },
   { code: '5000', name: 'Cost of Goods Sold', type: 'Expense', system: true },
   { code: '5100', name: 'Stock Adjustments (count differences)', type: 'Expense', system: true },
   { code: '6100', name: 'Warehouse Rent', type: 'Expense' },
@@ -51,11 +54,13 @@ export const CHART: Account[] = [
   { code: '6750', name: 'Materials Consumed (site and showroom)', type: 'Expense' },
   { code: '6800', name: 'Entertainment', type: 'Expense' },
   { code: '6900', name: 'Corporate Tax (9%)', type: 'Expense', system: true },
+  { code: '6950', name: 'Depreciation', type: 'Expense', system: true },
+  { code: '6960', name: 'Loss on Sale of Assets', type: 'Expense', system: true },
 ]
 
 export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste'
-export interface JournalLine { account: string; debit: number; credit: number }
-export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean }
+export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
+export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
 const L = (account: string, debit: number, credit = 0): JournalLine => ({ account, debit: round2(debit), credit: round2(credit) })
 
@@ -132,13 +137,30 @@ export function journalFor(idx: Index): JournalEntry[] {
     if (r.status === 'Draft' || !r.approvedOn) continue
     const gross = round2(r.lines.reduce((s, l) => s + l.gross, 0)), net = round2(r.lines.reduce((s, l) => s + l.net, 0))
     const adv = round2(r.lines.reduce((s, l) => s + l.advanceDeduction, 0)), eosb = round2(r.lines.reduce((s, l) => s + l.gratuityAccrual, 0))
-    const lines = [L(ACC.payroll, gross), L(ACC.salaries, 0, net)]
+    // salary cost is split by the branch each employee works at, so each cost centre carries its own people
+    const byBranch = new Map<string, { gross: number; eosb: number }>()
+    for (const l of r.lines) { const b = d.employees.find(e => e.id === l.empId)?.branchId ?? 'HO'; const x = byBranch.get(b) ?? { gross: 0, eosb: 0 }; x.gross += l.gross; x.eosb += l.gratuityAccrual; byBranch.set(b, x) }
+    const lines: JournalLine[] = [...byBranch].map(([b, x]) => ({ ...L(ACC.payroll, x.gross), cc: b }))
+    lines.push(L(ACC.salaries, 0, net))
     if (adv) lines.push(L(ACC.advances, 0, adv))
     if (round2(gross - net - adv)) lines.push(L(ACC.salaries, 0, round2(gross - net - adv)))
-    if (eosb) lines.push(L(ACC.gratuity, eosb), L(ACC.eosb, 0, eosb))
+    if (eosb) { for (const [b, x] of byBranch) if (x.eosb) lines.push({ ...L(ACC.gratuity, x.eosb), cc: b }); lines.push(L(ACC.eosb, 0, eosb)) }
+    // keep the entry exactly balanced after splitting
+    const diff = round2(lines.reduce((s2, l) => s2 + l.debit - l.credit, 0)); if (diff) lines[0] = { ...lines[0], debit: round2(lines[0].debit - diff) }
     out.push({ id: r.id, date: r.approvedOn, docNo: r.no, ref: r.month, memo: `Payroll ${monthName(r.month)} · ${r.lines.length} employees`, source: { kind: 'payroll', id: r.id }, lines })
   }
-  for (const j of d.journals) out.push({ id: j.id, date: j.date, docNo: j.no, ref: j.no, memo: j.memo, source: { kind: 'journal', id: j.id }, lines: j.lines, manual: !j.auto })
+  for (const j of d.journals) out.push({ id: j.id, date: j.date, docNo: j.no, ref: j.no, memo: j.memo, source: { kind: 'journal', id: j.id }, lines: j.lines, manual: !j.auto, cc: j.costCentre })
+  // cost centre of each entry: the branch of the document behind it
+  const whBranch = (wh?: string) => d.warehouses.find(w => w.id === wh)?.branchId
+  for (const e of out) {
+    if (e.cc || !e.source) continue
+    const id = e.source.id
+    e.cc = e.source.kind === 'so' ? whBranch(d.salesOrders.find(x => x.id === id)?.wh)
+      : e.source.kind === 'srn' ? whBranch((d.salesReturns ?? []).find(x => x.id === id)?.wh)
+      : e.source.kind === 'bill' ? d.bills.find(x => x.id === id)?.branchId
+      : e.source.kind === 'po' ? whBranch(d.pos.find(x => x.id === id)?.wh)
+      : e.source.kind === 'ste' ? whBranch((d.stockEntries ?? []).find(x => x.id === id)?.wh) : undefined
+  }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id.localeCompare(a.id)))
 }
 
@@ -322,6 +344,7 @@ const bankOk = (d: Data, code: string) => d.accounts.find(a => a.code === code &
 /** Pay one or more bills of a supplier, oldest due first. */
 export function paySupplier(d: Data, p: { supplierId: string; amount: number; bankAccount: string; date?: string; ref?: string; billIds?: string[] }): Payment {
   bankOk(d, p.bankAccount)
+  assertVatOpen(d, p.date ?? today(), 'The payment')
   const held = d.bills.find(b => b.supplierId === p.supplierId && b.hold && p.billIds?.includes(b.id))
   if (held) fail(`${held.no} is on hold: ${held.hold}. Finance must release it before it can be paid.`)
   const open = d.bills.filter(b => b.supplierId === p.supplierId && !b.hold && billBalance(b) > 0 && (!p.billIds || p.billIds.includes(b.id))).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -337,6 +360,7 @@ export function paySupplier(d: Data, p: { supplierId: string; amount: number; ba
 /** Customer receipt against one invoice. */
 export function receiveCustomer(d: Data, invoiceId: string, amount: number, bankAccount: string = ACC.bank, date = today()): Payment {
   bankOk(d, bankAccount)
+  assertVatOpen(d, date, 'The receipt')
   const inv = d.invoices.find(i => i.id === invoiceId) ?? fail('Invoice not found.')
   const due = round2(inv.total - inv.paid)
   if (!(amount > 0)) fail('Enter a payment amount above zero.')
@@ -349,14 +373,15 @@ export function receiveCustomer(d: Data, invoiceId: string, amount: number, bank
 export const recordPayment = (d: Data, invoiceId: string, amount: number) => receiveCustomer(d, invoiceId, amount)
 
 /* ---------------- manual journals and bank reconciliation ---------------- */
-export function addJournal(d: Data, p: { date: string; memo: string; lines: { account: string; debit: number; credit: number }[] }, auto = false) {
-  const lines = p.lines.filter(l => l.account && (l.debit || l.credit)).map(l => ({ account: l.account, debit: round2(l.debit || 0), credit: round2(l.credit || 0) }))
+export function addJournal(d: Data, p: { date: string; memo: string; lines: { account: string; debit: number; credit: number }[]; costCentre?: string }, auto = false) {
+  const lines = p.lines.filter(l => l.account && (l.debit || l.credit)).map(l => ({ account: l.account, debit: round2(l.debit || 0), credit: round2(l.credit || 0), ...((l as { cc?: string }).cc ? { cc: (l as { cc?: string }).cc } : {}) }))
   if (lines.length < 2) fail('A journal needs at least two lines.')
   for (const l of lines) { if (!d.accounts.find(a => a.code === l.account)) fail(`Unknown account ${l.account}.`); if (l.debit < 0 || l.credit < 0) fail('Amounts cannot be negative.'); if (l.debit && l.credit) fail('Put each amount in either Debit or Credit, not both.') }
   const dr = round2(lines.reduce((s, l) => s + l.debit, 0)), cr = round2(lines.reduce((s, l) => s + l.credit, 0))
   if (Math.abs(dr - cr) > 0.001) fail(`Debits (AED ${dr.toFixed(2)}) and credits (AED ${cr.toFixed(2)}) must be equal.`)
   if (!p.memo.trim()) fail('Add a short description.')
-  const j = { id: uid('jv'), no: nextNo(d, 'JV'), date: p.date || today(), memo: p.memo.trim(), lines, auto }
+  assertVatOpen(d, p.date || today(), 'The journal')
+  const j = { id: uid('jv'), no: nextNo(d, 'JV'), date: p.date || today(), memo: p.memo.trim(), lines, auto, ...(p.costCentre ? { costCentre: p.costCentre } : {}) }
   d.journals.push(j)
   return j
 }

@@ -24,12 +24,13 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'accounts', label: 'Chart of Accounts' },
     { id: 'bills', label: 'Purchase Bills' }, { id: 'supplier-payments', label: 'Supplier Payments' }, { id: 'balances', label: 'Customer Balances' },
     { id: 'receipts', label: 'Customer Receipts' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'statements', label: 'Statements of Account' }, { id: 'bank', label: 'Bank & Cash' },
-    { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' }] },
+    { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
+    { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'period-close', label: 'Period Close' }] },
   { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }] },
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
     { id: 'home', label: 'HR Home' },
     { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },
-    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'gratuity', label: 'End of Service' }] },
+    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'gratuity', label: 'End of Service' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
   { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
@@ -77,6 +78,7 @@ export type DrawerSpec =
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
   | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
+  | { kind: 'asset'; id: string } | { kind: 'asset-new' } | { kind: 'claim'; id: string } | { kind: 'claim-new' }
   | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
 
 export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; columns: string[] | null; sort: SavedView['sort']; groupBy: string; viewId: string | null }
