@@ -379,6 +379,9 @@ test('industries are multi-select; a services-only company loses the stock scree
   await page.goto('/#/inventory/transfers')
   await expect(page.getByText('Switched off for this company')).toBeVisible()
   await page.goto('/#/inventory')
+  await expect(page.getByTestId('ws-inventory')).toBeVisible()
+  await expect(page.getByTestId('ws-short-transfers')).toHaveCount(0)
+  await page.getByTestId('ws-short-items').click()
   await expect(page.getByRole('heading', { name: 'Items' }).first()).toBeVisible()
   // switch one screen back on by hand
   await page.goto('/#/settings/company')
@@ -983,4 +986,19 @@ test('report builder: all reports library, presets, filters, group by with chart
   await expect(page.getByTestId('rb-source')).toHaveValue('customers')
   await page.getByTestId('rb-col-trn').check()
   await expect(page.getByTestId('rb-table').locator('th', { hasText: 'TRN' })).toBeVisible()
+})
+
+test('module home pages: shortcuts with counts, number cards, trend chart and links', async ({ page }, info) => {
+  for (const m of ['sales', 'procurement', 'inventory', 'finance', 'crm', 'hr']) {
+    await page.goto('/#/' + m)
+    await expect(page.getByTestId('ws-' + m)).toBeVisible()
+    await expect(page.locator('.ws-card')).toHaveCount(4)
+  }
+  await page.goto('/#/sales')
+  await shot(page, `95-sales-home-${info.project.name}`)
+  await page.getByTestId('ws-short-invoices').click()
+  await expect(page).toHaveURL(/#\/sales\/invoices/)
+  await page.goto('/#/procurement')
+  await page.getByTestId('ws-card-Material requests open').click()
+  await expect(page).toHaveURL(/#\/procurement\/requests/)
 })

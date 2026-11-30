@@ -10,6 +10,7 @@ import { Insights } from './reports/Insights'
 import { ReportView } from './reports/ReportView'
 import { reportById } from './reports/defs'
 import { ReportBuilder, ReportLibrary } from './reports/Builder'
+import { Workspace, WORKSPACE_MODULES } from './pages/Workspace'
 import { ApprovalsPage, AuditLog } from './pages/Approvals'
 import { ModulePage } from './pages/Modules'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
@@ -36,6 +37,7 @@ function Main() {
       : rp === 'approvals' ? <ApprovalsPage /> : rp === 'library' ? <ReportLibrary /> : rp === 'builder' ? <ReportBuilder /> : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
   }
   else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : <CompanySettings />
+  else if (WORKSPACE_MODULES.includes(route.module) && (route.page ?? defaultPage(route.module)) === 'home') page = <Workspace module={route.module} />
   else page = <ModulePage key={route.module + route.page} route={route} />
   return (
     <div className={cx('app', mobile ? 'mobile-layout' : prefs.navLayout === 'top' ? 'top-layout' : (prefs.sidebarCollapsed || prefs.presentation) && 'sb-collapsed', prefs.density === 'compact' && 'dense')}>

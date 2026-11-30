@@ -1067,3 +1067,29 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 .rb-cols .check input { flex: none; width: auto; }
 .rb-cond { grid-template-columns: 70px 1fr 26px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; }
 .rb-cond > select:first-child { grid-column: 1 / -1; }
+/* module home (workspace) */
+.ws-shorts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ws-short { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; color: var(--text); }
+.ws-short:hover { border-color: var(--teal); box-shadow: 0 6px 16px rgba(15, 27, 45, .08); }
+.ws-short svg { color: var(--muted); }
+.ws-count { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+.ws-count.warn { background: #fff4e5; color: #b45309; }
+.ws-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.ws-card { display: flex; flex-direction: column; gap: 4px; text-align: start; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; color: var(--text); border-top: 3px solid var(--teal); }
+.ws-card:disabled { cursor: default; }
+.ws-card:hover:not(:disabled) { box-shadow: 0 8px 20px rgba(15, 27, 45, .08); }
+.ws-card.warn { border-top-color: #d97706; }
+.ws-card-label { font-size: 13px; color: var(--text-2); font-weight: 500; }
+.ws-card-value { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.ws-body { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: start; }
+.ws-links { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ws-linkcard { padding: 14px 16px; }
+.ws-linkcard h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 0 0 8px; }
+.ws-linkcard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ws-linkcard li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ws-linkcard .link { text-align: start; }
+.ws-linkcard .icon-btn { width: 22px; height: 22px; }
+@media (max-width: 1100px) { .ws-cards { grid-template-columns: 1fr 1fr; } .ws-body { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .ws-cards, .ws-links { grid-template-columns: 1fr; } }
+.ws-links .ws-linkcard:last-child:nth-child(3) { grid-column: 1 / -1; }
+.ws-links .ws-linkcard:last-child:nth-child(3) ul { grid-template-columns: 1fr 1fr; }
