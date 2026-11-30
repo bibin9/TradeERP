@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FileScan, Upload, CheckCircle2, AlertTriangle, Ruler, Landmark, LineChart } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { classify, readBill, readDelivery, readEid, samples, postBillDraft, postDeliveryDraft, addEmployeeFromEid, type BillDraft, type DeliveryDraft, type EidDraft } from '../lib/docread'
 import { parseDxf, takeoff, addTakeoffToEstimate, sampleDxf, RULES, type DxfModel } from '../lib/takeoff'
-import { suggestMatches, acceptMatch, acceptSure, importStatement, cashForecast } from '../lib/cashai'
+import { suggestMatches, acceptMatch, acceptSure, importLines, sampleStatementLines, cashForecast } from '../lib/cashai'
+import { ACCEPT, STATEMENT_FORMATS, readStatement, writeCamt, writeCsv, writeMt94x, writePdf, writeXlsx, type ParsedStatement, type StatementLine } from '../lib/bankformats'
 import { buildIndex, PostingError } from '../lib/engine'
 import { industriesOf, INDUSTRIES } from '../lib/industry'
 import { DataTable } from '../components/DataTable'
@@ -145,20 +146,44 @@ export function BankMatch({ account = '1110' }: { account?: string }) {
   const done = (idx.data.bankFeed ?? []).filter(f => f.matched && (f.account ?? '1110') === account)
   const sure = list.filter(x => x.best?.kind === 'ledger' && x.best.score >= 0.9).length
   const editable = can('finance', 'post')
-  const onFile = async (f?: File) => { if (!f) return; const text = await f.text(); act(dd => { const r = importStatement(dd, account, text, user.id); if (!r.added) throw new PostingError(`Nothing new: ${r.skipped} lines were blank or already imported.`) }, 'Statement imported. Suggestions are ready.') }
+  const { toast } = useApp()
+  const [sample, setSample] = useState<{ name: string; url: string } | null>(null)
+  // one set of sample lines per visit, so every format carries the same statement
+  const sampleLines = useRef<StatementLine[] | null>(null)
+  const bring = async (name: string, bytes: Uint8Array) => {
+    let st: ParsedStatement
+    try { st = await readStatement(name, bytes) } catch (e) { toast('err', (e as Error).message); return }
+    let r = { added: 0, skipped: 0 }
+    act(dd => { r = importLines(dd, account, st.lines, st.format, user.id, st.skipped); if (!r.added) throw new PostingError(`${st.format} statement read, but nothing new: ${r.skipped} line${r.skipped === 1 ? ' was' : 's were'} blank or already imported.`) },
+      () => `${st.format} statement read${st.account ? ` for ${st.account}` : ''}: ${r.added} new line${r.added === 1 ? '' : 's'}${r.skipped ? `, ${r.skipped} skipped` : ''}. Suggestions are ready.`)
+  }
+  const onFile = async (f?: File) => { if (f) await bring(f.name, new Uint8Array(await f.arrayBuffer())) }
+  const trySample = async (fmt: string) => {
+    const fm = STATEMENT_FORMATS.find(x => x.id === fmt); if (!fm) return
+    const lines = (sampleLines.current ??= sampleStatementLines(idx, account)), iban = 'AE070331234567890123456', opening = idx.data.bankRecs[account]?.statementBalance ?? 0
+    const bytes = fm.id === 'MT940' || fm.id === 'MT950' ? new TextEncoder().encode(writeMt94x(fm.id, lines, iban, opening))
+      : fm.id.startsWith('camt') ? new TextEncoder().encode(writeCamt(fm.id as 'camt.053', lines, iban, opening))
+      : fm.id === 'Excel' ? writeXlsx(lines, iban, opening) : fm.id === 'PDF' ? writePdf(lines, iban, opening) : new TextEncoder().encode(writeCsv(lines, opening))
+    const name = `sample-statement-${fm.id.replace(".", "")}.${fm.ext}`
+    if (sample) URL.revokeObjectURL(sample.url)
+    setSample({ name, url: URL.createObjectURL(new Blob([bytes as BlobPart])) })
+    await bring(name, bytes)
+  }
   return (
     <Section className="bank-ai" title={<span id="ai-bank"><Landmark size={16} aria-hidden /> Statement lines and suggested matches <AiBadge /></span>}
       actions={editable && <>
-        <label className="btn btn-sm"><Upload size={14} aria-hidden /> Import statement (CSV)<input type="file" accept=".csv,.txt" hidden onChange={e => onFile(e.target.files?.[0])} data-testid="bank-import" /></label>
+        <label className="btn btn-sm"><Upload size={14} aria-hidden /> Import bank statement<input type="file" accept={ACCEPT} hidden onChange={e => { void onFile(e.target.files?.[0]); e.target.value = '' }} data-testid="bank-import" /></label>
+        <select className="btn btn-sm" value="" onChange={e => void trySample(e.target.value)} aria-label="Try a sample statement" data-testid="bm-sample"><option value="">Try a sample file…</option>{STATEMENT_FORMATS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select>
         {sure > 0 && <Btn size="sm" variant="primary" disabled={busy} onClick={() => { if (act(dd => acceptSure(dd, buildIndex(dd), account, user.id), `${sure} sure matches accepted and ticked.`)) markDemo('ai:bank') }} data-testid="bm-accept-sure">Accept {sure} sure matches</Btn>}
       </>}>
       <p className="small muted">Each line from the bank is paired with a book entry by amount, date and the words in the narrative. A line with nothing in the books gets a proposed entry: record the customer's transfer against the invoice it quotes, or book the bank charge. Accepting ticks the entry as cleared in the reconciliation above.</p>
+      <p className="small muted" data-testid="bm-formats">Reads the file the bank gives you and works out the format itself: <b>CSV</b>, <b>Excel (.xlsx)</b>, <b>PDF</b> statements, <b>SWIFT MT940 and MT950</b>, and <b>ISO 20022 camt.053, camt.052 and camt.054</b> (MX). PDFs that hold real text are read here; a scanned or photographed PDF needs the AI document reader, which runs in production, not in this demo.{sample && <> Sample used: <a href={sample.url} download={sample.name} data-testid="bm-sample-download">{sample.name}</a>.</>}</p>
       <div data-testid="bank-match"><DataTable compact cols={[
         { key: 'narrative', label: 'Bank narrative' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'amount', label: 'Amount', type: 'aed' },
         { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; tick the book entry below by hand</span> },
         { key: 'score', label: 'Confidence', render: r => r.kind ? `${Math.round(Number(r.score) * 100)}%` : '' },
         { key: 'go', label: '', noSort: true, render: r => r.kind && editable ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; if (act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), x.best!.kind === 'ledger' ? 'Matched and ticked as cleared.' : x.best!.kind === 'receipt' ? 'Receipt recorded and ticked as cleared.' : 'Bank charge booked and ticked as cleared.')) markDemo('ai:bank') }} data-testid={`bm-accept-${r.i}`}>{r.kind === 'ledger' ? 'Accept' : 'Record and match'}</button> : null },
-      ]} rows={list.map((x, i) => ({ _id: x.line.id, i, date: x.line.date, narrative: x.line.narrative, amount: x.line.amount, kind: x.best?.kind ?? '', doc: x.best?.docNo ?? '', why: x.best?.why ?? '', score: x.best?.score ?? 0 }))} empty={(idx.data.bankFeed ?? []).some(f => (f.account ?? '1110') === account) ? 'Every statement line is matched.' : 'No statement lines yet for this account. Import the bank statement as CSV.'} /></div>
+      ]} rows={list.map((x, i) => ({ _id: x.line.id, i, date: x.line.date, narrative: x.line.narrative, amount: x.line.amount, kind: x.best?.kind ?? '', doc: x.best?.docNo ?? '', why: x.best?.why ?? '', score: x.best?.score ?? 0 }))} empty={(idx.data.bankFeed ?? []).some(f => (f.account ?? '1110') === account) ? 'Every statement line is matched.' : 'No statement lines yet for this account. Import the bank statement file.'} /></div>
       {done.length > 0 && <p className="small muted"><CheckCircle2 size={13} aria-hidden /> {done.length} matched: {done.map(f => f.matched!.docNo).join(', ')}</p>}
     </Section>
   )

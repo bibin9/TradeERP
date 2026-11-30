@@ -1870,3 +1870,31 @@ test('help: a Help button on every screen, and the user manual with workflows, s
     await page.getByTestId('help-close').click()
   }
 })
+
+test('bank statements: SWIFT MT940/MT950, ISO 20022 camt, Excel and PDF are recognised and matched', async ({ page }, info) => {
+  await page.goto('/#/finance/bank')
+  const bm = page.getByTestId('bank-match')
+  await expect(page.getByTestId('bm-formats')).toContainText('MT940')
+  await expect(page.getByTestId('bm-formats')).toContainText('scanned')
+  await page.getByTestId('bm-sample').selectOption('PDF')
+  await expect(page.locator('.toasts')).toContainText(/PDF statement read: \d+ new lines?/)
+  await expect(page.getByTestId('bm-sample-download')).toHaveAttribute('download', 'sample-statement-PDF.pdf')
+  const row = bm.getByRole('row', { name: /INWARD REMITTANCE/ })
+  await expect(row).toContainText('Record receipt')
+  await expect(bm.getByRole('row', { name: /OUTWARD TT CHARGES/ })).toContainText('Book charge')
+  await bm.scrollIntoViewIfNeeded()
+  await shot(page, `169-bank-statement-formats-${info.project.name}`)
+  // the same lines in every other format are recognised, and not brought in twice
+  for (const [fmt, label] of [['MT940', 'MT940'], ['MT950', 'MT950'], ['camt.053', 'camt.053'], ['camt.052', 'camt.052'], ['camt.054', 'camt.054'], ['Excel', 'Excel'], ['CSV', 'CSV']]) {
+    await page.getByTestId('bm-sample').selectOption(fmt)
+    await expect(page.locator('.toast', { hasText: `${label} statement read` }).last()).toContainText('nothing new')
+  }
+  await expect(bm.getByRole('row', { name: /INWARD REMITTANCE/ })).toHaveCount(1)
+  // a PDF with no text (a scan) is explained, not silently ignored
+  const scan = '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF'
+  await page.getByTestId('bank-import').setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(scan) })
+  await expect(page.locator('.toast', { hasText: 'probably a scan' })).toBeVisible()
+  // matching works the same whatever the file was
+  await row.getByRole('button', { name: 'Record and match' }).click()
+  await expect(bm.getByRole('row', { name: /INWARD REMITTANCE/ })).toHaveCount(0)
+})

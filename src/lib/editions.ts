@@ -21,6 +21,7 @@ export function editionGroups(): EdGroup[] {
     { label: 'Custom fields on customers, items and orders', ed: all() },
     { label: 'Users, roles and branch access', ed: all() },
     { label: 'Arabic and English, right to left', ed: all() },
+    { label: 'Bank statements: Excel, PDF, CSV, SWIFT MT940/MT950, ISO 20022 camt.052/053/054', ed: all() },
     { label: 'Pick screens by industry, hide what you do not use', ed: all() },
   ] }
   const ai: EdGroup = { id: 'ai', label: 'AI built in', rows: [

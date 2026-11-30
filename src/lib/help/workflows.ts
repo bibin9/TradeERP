@@ -201,6 +201,7 @@ export const WORKFLOWS: Workflow[] = [
     intro: 'Once a month, agree the bank, check the numbers and lock the month so nothing changes behind you.',
     steps: [
       { title: 'Reconcile the bank', screen: 'finance:bank', clicks: [
+        { do: 'Click Import bank statement and choose the file from your bank: Excel, PDF, CSV, SWIFT MT940 or MT950, or ISO 20022 camt.053.', see: 'The format is recognised by itself and the lines appear with a suggested match each.' },
         { do: 'Choose the bank account. Click Accept on each suggested match, or Accept sure matches (the button shows how many) to take all the certain ones at once.' },
         { do: 'For a bank line with no match, such as a bank charge, click Record and match.', see: 'The difference to the statement goes down to zero.' },
       ] },

@@ -329,13 +329,19 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ] },
   ], terms: ['Statement of account', 'Aging'] },
   'finance:bank': { purpose: 'Bank and cash balances, and bank reconciliation: matching your records to the bank statement. The AI suggests matches for you.', steps: [
+    { title: 'Bring in the bank statement', clicks: [
+      { do: 'Download the statement from your online banking in whatever format it offers: Excel, PDF, CSV, SWIFT MT940 or MT950, or ISO 20022 camt.053 (also camt.052 and camt.054).' },
+      { do: 'Click Import bank statement and choose the file. You do not pick the format; it is worked out from the file.', see: 'A message says which format was read and how many new lines came in. Lines already brought in are skipped, so importing twice is safe.' },
+      { do: 'To practise, choose a format under Try a sample file. A download link for the sample appears so you can open it.' },
+    ] },
     { title: 'Reconcile the bank', clicks: [
       { do: 'Choose the bank account.' },
       { do: 'Click Accept on a suggested match, or Accept sure matches to take all the certain ones.' },
       { do: 'For bank lines with no match, such as charges, click Record and match.', see: 'The difference to the statement goes down to zero.' },
       { do: 'Under Not yet cleared, tick items that appear on the statement.' },
     ] },
-  ], flows: ['month-end'], terms: ['Bank reconciliation'] },
+  ], tips: ['A PDF statement works when its text can be selected. A scanned or photographed PDF needs the AI document reader, which is part of production, not this demo.', 'Ask your bank for MT940 or camt.053: the lines then carry the payer and invoice number exactly as sent, which gives better matches.'],
+  flows: ['month-end'], terms: ['Bank reconciliation', 'Bank statement formats', 'MT940', 'camt.053'] },
   'finance:vat': { purpose: 'The UAE VAT return (VAT 201), with the FTA\'s boxes filled from your invoices, credit notes and bills.', steps: [
     { title: 'File the return', clicks: [
       { do: 'Choose the quarter. Click any box to see the invoices and bills in it.' },

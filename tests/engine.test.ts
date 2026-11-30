@@ -866,3 +866,17 @@ test('AI actions, drawing take-off, bank matching and cash forecast', async () =
   assert.equal(f.end, Math.round((f.opening + f.totalIn - f.totalOut) * 100) / 100)
   assert.ok(f.weeks.some(w => w.items.some(i => /Salaries/.test(i.label))))
 })
+
+test('bank statement formats: SWIFT MT940 and MT950 read back what was written', async () => {
+  const B = await import('../src/lib/bankformats')
+  const lines = [{ date: '2026-11-28', amount: 4200.5, narrative: 'INWARD REMITTANCE GULF STAR INV SI-0042' }, { date: '2026-11-29', amount: -26.25, narrative: 'OUTWARD TT CHARGES INCL VAT' }]
+  for (const fmt of ['MT940', 'MT950'] as const) {
+    const r = await B.readStatement('stmt.sta', new TextEncoder().encode(B.writeMt94x(fmt, lines, 'AE070331234567890123456', 1000)))
+    assert.equal(r.format, fmt)
+    assert.deepEqual(r.lines.map(l => [l.date, l.amount]), [['2026-11-28', 4200.5], ['2026-11-29', -26.25]])
+    assert.equal(r.opening, 1000); assert.equal(r.closing, 5174.25)
+    assert.match(r.lines[0].narrative, fmt === 'MT940' ? /SI-0042/ : /INWARD/)
+  }
+  const csv = await B.readStatement('s.csv', new TextEncoder().encode(B.writeCsv(lines, 1000)))
+  assert.equal(csv.format, 'CSV'); assert.deepEqual(csv.lines, lines)
+})
