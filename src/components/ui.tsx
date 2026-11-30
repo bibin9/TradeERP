@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
-import { X, ChevronLeft, ChevronRight, CheckCircle2, AlertTriangle, Info, MapPin } from 'lucide-react'
+import { BarChart3, X, ChevronLeft, ChevronRight, CheckCircle2, AlertTriangle, Info, MapPin } from 'lucide-react'
 import { useApp, useScope } from '../lib/store'
 import { cx } from '../lib/util'
 import { t } from '../lib/i18n'
 import { Art, type ArtName } from './Art'
 import type { ModuleId, PermAction } from '../lib/types'
+import { LIST_SOURCE, openListAsReport } from '../reports/builder'
 
 export function Btn({ variant = 'default', size, icon, children, className, perm, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'default' | 'primary' | 'ghost' | 'danger' | 'link'; size?: 'sm'; icon?: ReactNode; perm?: [ModuleId, PermAction] }) {
   const { can, role } = useApp()
@@ -38,6 +39,9 @@ export function ScopeBadge() {
 }
 
 export function PageHeader({ title, subtitle, actions, crumbs }: { title: string; subtitle?: ReactNode; actions?: ReactNode; crumbs?: ReactNode }) {
+  const { route, can, defaultPage } = useApp()
+  const lk = `${route.module}:${route.page ?? defaultPage(route.module)}`
+  const asReport = LIST_SOURCE[lk] && can('reports', 'view') ? <button className="btn btn-ghost" onClick={() => openListAsReport(lk)} title="Open this list in the report builder: pick columns, filter, group, chart and save" data-testid="as-report"><BarChart3 size={16} /> {t('Report view')}</button> : null
   return (
     <div className="page-header">
       <div>
@@ -45,7 +49,7 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: string
         <h1>{t(title)}</h1>
         {subtitle && <div className="page-sub">{subtitle}</div>}
       </div>
-      <div className="page-actions">{actions}</div>
+      <div className="page-actions">{asReport}{actions}</div>
     </div>
   )
 }

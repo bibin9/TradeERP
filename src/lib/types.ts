@@ -105,6 +105,15 @@ export interface Data {
   movements: Movement[]; counters: Record<string, number>; seq: number
   employees: Employee[]; leaves: LeaveRequest[]; attendance: Attendance[]; payrolls: PayrollRun[]
   bills: Bill[]; payments: Payment[]; journals: ManualJournal[]; bankRecs: Record<string, BankRec>
+  /** Reports saved from the report builder, shared by everyone in the company. */
+  customReports?: BuilderSpec[]
+}
+export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
+export interface Cond { field: string; op: Op; value: string }
+export interface BuilderSpec {
+  id: string; name: string; source: string; columns: string[]; conds: Cond[]
+  from?: string; to?: string; groupBy: string; chart: 'none' | 'bar' | 'line' | 'pie'; sort?: { key: string; dir: 'asc' | 'desc' } | null
+  createdBy?: string; createdAt?: string
 }
 
 /* ---------- HR and payroll (demo scope) ---------- */
