@@ -1,5 +1,6 @@
 import { applyTheme, resolveTheme } from './theme'
 import { setLang } from './i18n'
+import { companyHidesModule, companyHidesPage } from './industry'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Data, Filters, ModuleId, Prefs, SavedView } from './types'
 import { buildIndex, PostingError, type Index } from './engine'
@@ -213,9 +214,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const role = roleOf(data, user)
   const can = useCallback((m: ModuleId, a: PermAction) => canFn(data, prefs.currentUser, m, a), [data, prefs.currentUser])
   const branchesAllowed = allowedBranches(data, prefs.currentUser)
-  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && can(m, 'view'), [prefs.hidden, can])
-  const pagesOf = useCallback((m: ModuleId) => moduleById(m).pages.filter(p => !(m === 'reports' && p.id === 'insights' && !can('finance', 'view'))), [can])
-  const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') ? 'insights' : 'overview') : moduleById(m).pages[0].id), [role.id, can])
+  const co = data.company
+  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && !companyHidesModule(co, m) && can(m, 'view'), [prefs.hidden, can, co])
+  const pagesOf = useCallback((m: ModuleId) => moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view'))), [can, co])
+  const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') ? 'insights' : 'overview') : (pagesOf(m)[0] ?? moduleById(m).pages[0]).id), [role.id, can, pagesOf])
   // keep the active branch inside the signed-in user's scope
   useEffect(() => {
     if (branchesAllowed !== 'all' && !branchesAllowed.includes(prefs.branch)) setPrefsState(p => ({ ...p, branch: branchesAllowed[0] ?? 'all', warehouse: 'all' }))

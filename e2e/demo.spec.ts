@@ -362,6 +362,32 @@ test('company profile drives branding and modules can be switched off', async ({
   await expect(page.getByTestId('nav-procurement')).toHaveCount(0)
 })
 
+test('industry setting hides stock screens for a services company', async ({ page }, info) => {
+  await page.goto('/#/settings/company')
+  await page.getByTestId('layout-toggle').click()
+  await expect(page.getByTestId('industry-trading')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('industry-services').click()
+  await expect(page.getByTestId('industry-services')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-testid=features] summary').click()
+  await expect(page.getByTestId('feature-inventory-transfers')).not.toBeChecked()
+  await expect(page.getByTestId('feature-inventory-items')).toBeChecked()
+  await shot(page, `85-industry-${info.project.name}`)
+  await page.goto('/#/inventory/transfers')
+  await expect(page.getByText('Switched off for this company')).toBeVisible()
+  await page.goto('/#/inventory')
+  await expect(page.getByRole('heading', { name: 'Items' }).first()).toBeVisible()
+  // switch one screen back on by hand
+  await page.goto('/#/settings/company')
+  await page.locator('[data-testid=features] summary').click()
+  await page.getByTestId('feature-inventory-transfers').check()
+  await page.goto('/#/inventory/transfers')
+  await expect(page.getByText('Switched off for this company')).toHaveCount(0)
+  await page.goto('/#/settings/company')
+  await page.getByTestId('industry-trading').click()
+  await page.goto('/#/reports/low-stock')
+  await expect(page.getByText('Switched off for this company')).toHaveCount(0)
+})
+
 test('role dashboards follow the signed-in user and hide what the role cannot see', async ({ page }, info) => {
   const as = async (r: string) => { await page.getByTestId('user-menu').click(); await page.getByTestId('as-' + r).click(); await page.goto('/#/reports') }
   await page.goto('/')

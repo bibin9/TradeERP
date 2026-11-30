@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, ListChecks, Check, X, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard } from 'lucide-react'
 import { Notifications } from './components/Notifications'
+import { companyHidesPage } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
 import type { ModuleId } from './lib/types'
 import { cx } from './lib/util'
@@ -157,7 +158,8 @@ function GlobalSearch() {
 
 const QC_MODULE: Record<string, ModuleId> = { transfer: 'inventory', po: 'procurement', so: 'sales', enquiry: 'sales', item: 'inventory', customer: 'crm', supplier: 'crm', warehouse: 'branches', deal: 'crm' }
 function QuickCreate() {
-  const { prefs, openDrawer, can } = useApp()
+  const app = useApp()
+  const { prefs, openDrawer, can } = app
   const [open, setOpen] = useState(false)
   const run = (id: string) => {
     setOpen(false)
@@ -170,7 +172,7 @@ function QuickCreate() {
       {open && <>
         <div className="click-away" onClick={() => setOpen(false)} />
         <div className="popover menu right" role="menu">
-          {prefs.quickCreate.filter(id => can(QC_MODULE[id], 'create')).map(id => <button key={id} role="menuitem" onClick={() => run(id)}>{t(QUICK_ACTIONS.find(q => q.id === id)?.label ?? '')}</button>)}
+          {prefs.quickCreate.filter(id => can(QC_MODULE[id], 'create') && app.shown(QC_MODULE[id]) && !(id === 'transfer' && companyHidesPage(app.data.company, 'inventory', 'transfers'))).map(id => <button key={id} role="menuitem" onClick={() => run(id)}>{t(QUICK_ACTIONS.find(q => q.id === id)?.label ?? '')}</button>)}
           {!prefs.quickCreate.length && <div className="muted small pad-s">No actions chosen. Pick them in Settings › Navigation.</div>}
         </div>
       </>}

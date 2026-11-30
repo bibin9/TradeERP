@@ -957,3 +957,14 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 .history .h-when { color: var(--muted); font-variant-numeric: tabular-nums; } .history .h-who { text-align: end; }
 .q-disc { font-size: .8em; } .q-disc.over { color: var(--red); font-weight: 600; }
 .inline-reason { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; min-width: 200px; }
+
+/* Industry and features */
+.industries { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.industry-card { display: flex; flex-direction: column; gap: 4px; text-align: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.industry-card:hover:not(:disabled) { border-color: var(--accent); }
+.industry-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.industry-card:disabled { cursor: default; opacity: .75; }
+.features summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--accent); }
+.features-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 18px; margin-top: 10px; }
+.feature-mod { display: flex; flex-direction: column; gap: 2px; }
+.check.sub { padding-inline-start: 22px; font-size: 12.5px; }

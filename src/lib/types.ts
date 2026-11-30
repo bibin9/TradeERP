@@ -149,6 +149,8 @@ export interface CompanyProfile {
   currency: 'AED'; vatRate: number; fiscalYearStart: string; docFooter: string
   theme?: string; brandColor?: string
   approvals?: ApprovalRules
+  /** Industry preset and the modules / screens (`module:page`) switched off for the whole company. */
+  industry?: 'trading' | 'services' | 'mixed'; hiddenModules?: ModuleId[]; hiddenPages?: string[]
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }

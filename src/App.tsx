@@ -14,18 +14,20 @@ import { ModulePage } from './pages/Modules'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
 import { UsersRoles } from './pages/Users'
 import { cx } from './lib/util'
+import { companyHidesPage, industryOf } from './lib/industry'
 
 function Gate() {
   const { signedIn } = useApp()
   return signedIn ? <Main /> : <><Login /><Toasts /></>
 }
 function Main() {
-  const { route, prefs, shown, role, defaultPage, can } = useApp()
+  const { route, prefs, shown, role, defaultPage, can, data } = useApp()
   const mobile = useMedia('(max-width: 760px)')
   const [menu, setMenu] = useState(false)
   useScanner()
   let page: React.ReactNode
-  if (!shown(route.module) && route.module !== 'reports') page = <EmptyState art="lock" title="No access">The {role.name} role cannot open this module, or it is switched off. Ask an Owner to change it in Settings › Users & Roles.</EmptyState>
+  if (route.page && companyHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Switched off for this company">This screen is not used by a {industryOf(data.company).name.toLowerCase()} company. An Owner can switch it back on in Settings › Company Profile › Industry and features.</EmptyState>
+  else if (!shown(route.module) && route.module !== 'reports') page = <EmptyState art="lock" title="No access">The {role.name} role cannot open this module, or it is switched off. Ask an Owner to change it in Settings › Users & Roles.</EmptyState>
   else if (route.module === 'reports') {
     const rp = route.page ?? defaultPage('reports')
     page = rp === 'insights' ? (can('finance', 'view') ? <Insights /> : <EmptyState art="lock" title="No access">Company Insights includes receivables, payables and margin, so it needs view access to Finance. Your role ({role.name}) has its own dashboard under Reports.</EmptyState>)

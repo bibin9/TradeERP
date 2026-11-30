@@ -8,6 +8,7 @@ import type { ModuleId, QuickActionId } from '../lib/types'
 import { Btn, Modal, PageHeader, Section, Field } from '../components/ui'
 import { MODULE_ICON } from '../Shell'
 import { DEMO } from '../lib/seed'
+import { INDUSTRIES, industryOf, presetFor, pageKey } from '../lib/industry'
 
 const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const j = i + d; if (j < 0 || j >= b.length) return a; [b[i], b[j]] = [b[j], b[i]]; return b }
 
@@ -160,9 +161,10 @@ export function CompanySettings() {
           <p className="muted small">Currency is AED and VAT is shown at {Math.round(data.company.vatRate * 100)}% for illustration. Tax configuration is outside the prototype's scope.</p>
         </Section>
         <ThemePicker />
-        <Section title="Modules in use">
-          <p className="muted small">Switch off modules your company does not use. They disappear from both menu layouts; data is kept.</p>
-          {enabled.map(m => (
+        <IndustryFeatures />
+        <Section title="Modules in my menu">
+          <p className="muted small">Hide modules from your own menu only. Other users are not affected; data is kept.</p>
+          {enabled.filter(m => !(data.company.hiddenModules ?? []).includes(m.id)).map(m => (
             <label key={m.id} className="check"><input type="checkbox" checked={!prefs.hidden.includes(m.id)} data-testid={`module-${m.id}`}
               onChange={e => setPrefs(p => ({ ...p, hidden: e.target.checked ? p.hidden.filter(x => x !== m.id) : [...p.hidden, m.id], landing: !e.target.checked && p.landing === m.id ? 'reports' : p.landing }))} /> {m.label}</label>
           ))}
@@ -172,6 +174,49 @@ export function CompanySettings() {
         </Section>
       </div>
     </div>
+  )
+}
+
+function IndustryFeatures() {
+  const { data, act, role } = useApp()
+  const c = data.company
+  const cur = industryOf(c)
+  const owner = role.id === 'owner'
+  const hm = c.hiddenModules ?? [], hp = c.hiddenPages ?? []
+  const toggleModule = (id: ModuleId, on: boolean) => act(d => updateCompany(d, { hiddenModules: on ? hm.filter(x => x !== id) : [...hm, id] }), `${moduleById(id).label} switched ${on ? 'on' : 'off'} for the company.`)
+  const togglePage = (k: string, label: string, on: boolean) => act(d => updateCompany(d, { hiddenPages: on ? hp.filter(x => x !== k) : [...hp, k] }), `${label} switched ${on ? 'on' : 'off'} for the company.`)
+  return (
+    <Section title="Industry and features" className="span-2">
+      <p className="muted small">Pick what kind of business this is. It sets which modules and screens the whole company sees; you can then switch single screens on or off. Data is never deleted.{!owner && ' Only an Owner can change this.'}</p>
+      <div className="industries">
+        {INDUSTRIES.map(i => (
+          <button key={i.id} className={cx('industry-card', cur.id === i.id && 'on')} aria-pressed={cur.id === i.id} disabled={!owner} data-testid={`industry-${i.id}`}
+            onClick={() => act(d => updateCompany(d, presetFor(i.id)), `Set up for a ${i.name.toLowerCase()} company.`)}>
+            <b>{i.name}</b><span className="small muted">{i.blurb}</span>
+          </button>
+        ))}
+      </div>
+      <details className="features" data-testid="features">
+        <summary>Fine-tune modules and screens</summary>
+        <div className="features-grid">
+          {MODULES.filter(m => m.optional).map(m => {
+            const mOn = !hm.includes(m.id)
+            return (
+              <div key={m.id} className="feature-mod">
+                <label className="check"><input type="checkbox" disabled={!owner} checked={mOn} onChange={e => toggleModule(m.id, e.target.checked)} data-testid={`feature-${m.id}`} /> <b>{m.label}</b></label>
+                {m.pages.length > 1 && mOn && m.pages.map(p => { const k = pageKey(m.id, p.id); return (
+                  <label key={k} className="check sub"><input type="checkbox" disabled={!owner} checked={!hp.includes(k)} onChange={e => togglePage(k, p.label, e.target.checked)} data-testid={`feature-${m.id}-${p.id}`} /> {p.label}</label>) })}
+              </div>
+            )
+          })}
+          <div className="feature-mod">
+            <b className="small">Reports</b>
+            {moduleById('reports').pages.filter(p => !['insights', 'overview', 'approvals'].includes(p.id)).map(p => { const k = pageKey('reports', p.id); return (
+              <label key={k} className="check sub"><input type="checkbox" disabled={!owner} checked={!hp.includes(k)} onChange={e => togglePage(k, p.label, e.target.checked)} data-testid={`feature-reports-${p.id}`} /> {p.label}</label>) })}
+          </div>
+        </div>
+      </details>
+    </Section>
   )
 }
 
