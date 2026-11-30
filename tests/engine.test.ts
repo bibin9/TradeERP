@@ -376,3 +376,53 @@ test('multi-currency: documents keep their rate, paying at a new rate books a re
   const net = entries.filter(e => e.source.id === rec.journalId || e.source.id === rec.reversalId).flatMap(e => e.lines).filter(l => l.account === '4310').reduce((s, l) => s + l.credit - l.debit, 0)
   assert.ok(Math.abs(net) < 0.01, 'revaluation and reversal net to zero')
 })
+
+test('projects: tasks, timesheet limits, costing, billing by hours and by stage; shifts; service calls with warranty; books balance', async () => {
+  const P = await import('../src/lib/projects')
+  const { tracking } = await import('../src/lib/stock')
+  const { journalFor, trialBalance, vatSummary } = await import('../src/lib/accounting')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData(), t = today()
+  assert.equal(d.projects!.length, 3)
+  // a new time and materials project
+  const pr = P.createProject(d, { name: 'Test office relight', customerId: 'c1', branchId: 'BR-DXB', manager: 'e6', start: addDays(t, -10), end: addDays(t, 20), billing: 'time', rate: 200, contractValue: 0, budgetCost: 5000 }, 'u1')
+  const task = P.addTask(d, { projectId: pr.id, title: 'Relamp floor 3', empId: 'e8', due: addDays(t, 5), estHours: 10 }, 'u1')
+  P.logTime(d, { empId: 'e8', projectId: pr.id, taskId: task.id, date: addDays(t, -1), hours: 6, billable: true, note: '' }, 'u1')
+  P.logTime(d, { empId: 'e8', projectId: pr.id, taskId: task.id, date: addDays(t, -1), hours: 4, billable: false, note: '' }, 'u1')
+  assert.throws(() => P.logTime(d, { empId: 'e8', projectId: pr.id, date: addDays(t, -1), hours: 7, billable: true, note: '' }, 'u1'), /cannot exceed 16/)
+  assert.throws(() => P.logTime(d, { empId: 'e8', projectId: pr.id, date: addDays(t, 2), hours: 2, billable: true, note: '' }, 'u1'), /future/)
+  assert.equal(task.status, 'In progress', 'logging time starts the task')
+  let s = P.projectSummary(buildIndex(d), pr.id)
+  assert.equal(s.hours, 10); assert.equal(s.unbilledHours, 6); assert.equal(s.toBill, 1200)
+  assert.ok(Math.abs(s.labour - 10 * P.hourlyCost(d.employees.find(e => e.id === 'e8'))) < 0.05)
+  const inv = P.billProject(d, pr.id, {}, 'u2')
+  assert.equal(inv.net, 1200); assert.equal(inv.vat, 60)
+  assert.throws(() => P.billProject(d, pr.id, {}, 'u2'), /no unbilled/)
+  s = P.projectSummary(buildIndex(d), pr.id)
+  assert.equal(s.billed, 1200); assert.equal(s.unbilledHours, 0)
+  assert.throws(() => P.setProjectStatus(d, pr.id, 'Completed', 'u1'), /open tasks/)
+  // fixed price: cannot bill more than the contract
+  const villa = d.projects!.find(p => p.billing === 'fixed' && p.status === 'Open')!
+  assert.throws(() => P.billProject(d, villa.id, { percent: 100 }, 'u2'), /left to bill/)
+  // shifts: one per person per day, not on leave; copy a week
+  const ws = P.weekStart(t)
+  assert.ok(d.shifts!.some(x => x.date >= ws), 'this week rostered')
+  const n = P.copyWeek(d, ws, 'u5'); assert.ok(n > 10)
+  // service: warranty from the serial's delivery date; no charge under warranty; charged visit is invoiced
+  const units = tracking(buildIndex(d)).units
+  const sold = units.find(u => u.out?.kind === 'ISSUE')!
+  const w = P.warrantyFor(units, sold.serial); assert.ok(w.covered && w.sku === sold.sku)
+  assert.equal(P.warrantyFor(units, 'NOPE-1').covered, false)
+  const c = P.openServiceCall(d, { customerId: 'c1', issue: 'Board hums', serial: sold.serial, priority: 'High', warranty: w.covered }, 'u4')
+  assert.throws(() => P.resolveCall(d, c.id, { resolution: 'Fixed', charge: 100 }, 'u1'), /under warranty/)
+  P.resolveCall(d, c.id, { resolution: 'Tightened terminals', charge: 0 }, 'u1')
+  assert.equal(c.invoiceId, undefined)
+  const c2 = P.openServiceCall(d, { customerId: 'c4', issue: 'Flicker', priority: 'Low' }, 'u4')
+  P.resolveCall(d, c2.id, { resolution: 'Replaced driver', charge: 300 }, 'u1')
+  assert.ok(d.invoices.find(i => i.id === c2.invoiceId)?.total === 315)
+  // ledger: project and service income to 4050, VAT counted, books balance
+  const idx = buildIndex(d), entries = journalFor(idx)
+  assert.ok(trialBalance(idx, entries, t).balanced, 'books balance')
+  assert.ok(entries.some(e => e.source.id === inv.id && e.lines.some(l => l.account === '4050' && l.credit === 1200)))
+  void vatSummary
+})

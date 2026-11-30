@@ -476,7 +476,7 @@ export function InvoiceView({ id }: { id: string }) {
   const returns = (idx.data.salesReturns ?? []).filter(r => r.invoiceId === inv.id)
   const canReturn = returnableOnInvoice(idx.data, inv.id).some(l => l.left > 0) && !!inv.soId
   const so = idx.data.salesOrders.find(s => s.id === inv.soId)
-  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines, meta: [...(inv.fx ? [[`Total in ${inv.fx.currency}`, `${fmtFx(Math.round(inv.total / inv.fx.rate * 100) / 100, inv.fx.currency)} at ${inv.fx.rate}`] as [string, string]] : []), ['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? '']], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.${inv.zeroRated ? ' Zero-rated export: goods exported outside the UAE.' : ''}`, rate: inv.zeroRated ? 0 : undefined })
+  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines: inv.serviceLines ? inv.serviceLines.map(l => ({ sku: l.description, qty: l.qty, price: l.price })) : lines, meta: [...(inv.fx ? [[`Total in ${inv.fx.currency}`, `${fmtFx(Math.round(inv.total / inv.fx.rate * 100) / 100, inv.fx.currency)} at ${inv.fx.rate}`] as [string, string]] : []), ['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? '']], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.${inv.zeroRated ? ' Zero-rated export: goods exported outside the UAE.' : ''}`, rate: inv.zeroRated ? 0 : undefined })
   return (
     <Drawer wide nav={nav} title={<>{inv.no} <StatusBadge status={invoiceStatus(inv)} /></>}
       head={<DocStepper steps={[
@@ -491,6 +491,12 @@ export function InvoiceView({ id }: { id: string }) {
       </Actions>}>
       <KV items={[['Invoice date', fmtDate(inv.date)], ['Due date', `${fmtDate(inv.dueDate)}${late && bal > 0 ? ` (${late} days overdue)` : ''}`], ['Net', fmtAED(inv.net)], ['VAT 5% (demo)', fmtAED(inv.vat)], ['Total', fmtAED(inv.total)], ['Paid', fmtAED(inv.paid)],
         ...(inv.credits ? [['Credit notes', fmtAED(inv.credits)] as [string, React.ReactNode]] : []), [bal < 0 ? 'Credit due to customer' : 'Balance due', <b key="b" data-testid="inv-balance">{fmtAED(Math.abs(bal))}</b>]]} />
+      {inv.serviceLines && <Section title="Lines">
+        <table className="dt" data-testid="inv-service-lines"><thead><tr><th>Description</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Net</th></tr></thead>
+          <tbody>{inv.serviceLines.map((l, i) => <tr key={i}><td>{l.description}</td><td className="num">{l.qty}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+        {inv.projectId && <p className="small"><button className="link" onClick={() => openDrawer({ kind: 'project', id: inv.projectId! })}>Open the project</button></p>}
+        {inv.serviceId && <p className="small"><button className="link" onClick={() => openDrawer({ kind: 'service', id: inv.serviceId! })}>Open the service call</button></p>}
+      </Section>}
       {lines.length > 0 && <Section title="Lines">
         <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Net</th></tr></thead>
           <tbody>{lines.map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>

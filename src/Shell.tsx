@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine } from 'lucide-react'
+import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
@@ -13,7 +13,7 @@ export { DemoGuide }
 
 export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
   reports: <BarChart3 size={19} />, inventory: <Boxes size={19} />, procurement: <ShoppingCart size={19} />, sales: <BadgeDollarSign size={19} />,
-  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
+  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
 }
 export function Logo({ small }: { small?: boolean }) {
   const { data } = useApp()

@@ -1,6 +1,6 @@
 export type ModuleId =
   | 'reports' | 'inventory' | 'procurement' | 'sales'
-  | 'finance' | 'crm' | 'hr' | 'branches' | 'settings'
+  | 'finance' | 'crm' | 'hr' | 'projects' | 'branches' | 'settings'
 
 export interface Branch { id: string; code: string; name: string; city: string }
 export interface Warehouse { id: string; code: string; name: string; branchId: string }
@@ -88,6 +88,8 @@ export interface Invoice {
   zeroRated?: boolean; opening?: boolean
   /** Foreign-currency invoice: currency and the AED rate on the invoice date (amounts stay in AED). */
   fx?: { currency: string; rate: number }
+  /** Invoice raised from a project (hours or a contract stage) or a chargeable service call, not from a delivery. */
+  projectId?: string; serviceId?: string; serviceLines?: { description: string; qty: number; price: number }[]
 }
 /** Goods a customer sends back against an invoice, with the credit note that reverses the sale. */
 export interface SalesReturn {
@@ -123,7 +125,7 @@ export interface OpeningDoc { id: string; no: string; date: string }
 /** Stock entry: goods taken out for use (material issue), brought in without a purchase (material receipt), or a physical count. */
 export type StockPurpose = 'Material Issue' | 'Material Receipt' | 'Stock Count'
 export interface StockEntry {
-  id: string; no: string; date: string; purpose: StockPurpose; wh: string; account: string; reason: string; by: string
+  id: string; no: string; date: string; purpose: StockPurpose; wh: string; account: string; reason: string; by: string; projectId?: string
   lines: { sku: string; qty: number; cost?: number; book?: number; counted?: number }[]
 }
 /** Landed cost: freight, duty and clearing added to the cost of the goods on one receipt. */
@@ -150,6 +152,7 @@ export interface Data {
   pdcs?: PDC[]; vatReturns?: VatReturn[]; ct?: CtSettings; openingBatches?: OpeningBatch[]
   stockEntries?: StockEntry[]; landedCosts?: LandedCost[]
   budgets?: Budget[]; assets?: Asset[]; claims?: ExpenseClaim[]
+  projects?: Project[]; tasks?: ProjectTask[]; timesheets?: TimeEntry[]; shiftTypes?: ShiftType[]; shifts?: ShiftAssignment[]; serviceCalls?: ServiceCall[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
@@ -214,6 +217,25 @@ export interface Payment { id: string; no: string; date: string; kind: PaymentKi
   fx?: { currency: string; rate: number; amount: number; diff: number; journalId?: string } }
 export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number; cc?: string }[]; auto?: boolean; costCentre?: string }
 /** Budget for one expense or income account for a fiscal year, for the whole company or one branch (cost centre). */
+/* ---------- projects, timesheets, shifts and service (ERPNext Projects, HR Shift and Support ideas) ---------- */
+export type ProjectStatus = 'Open' | 'On hold' | 'Completed' | 'Cancelled'
+export interface Project {
+  id: string; no: string; name: string; customerId: string; branchId: string; manager: string; start: string; end: string; status: ProjectStatus
+  /** Time and materials bills logged hours at the rate; fixed price bills stages of the contract value. */
+  billing: 'time' | 'fixed'; rate: number; contractValue: number; budgetCost: number
+}
+export type TaskStatus = 'To do' | 'In progress' | 'Done'
+export interface ProjectTask { id: string; no: string; projectId: string; title: string; empId?: string; due: string; estHours: number; status: TaskStatus }
+export interface TimeEntry { id: string; empId: string; projectId: string; taskId?: string; date: string; hours: number; billable: boolean; note: string; invoiceId?: string }
+export interface ShiftType { id: string; name: string; start: string; end: string; color: string }
+/** Who works which shift on which day (a weekly roster). */
+export interface ShiftAssignment { id: string; empId: string; date: string; shiftId: string }
+export type ServicePriority = 'Low' | 'Medium' | 'High' | 'Urgent'
+export type ServiceStatus = 'Open' | 'Scheduled' | 'Resolved' | 'Closed'
+export interface ServiceCall {
+  id: string; no: string; customerId: string; opened: string; issue: string; sku?: string; serial?: string; priority: ServicePriority; status: ServiceStatus
+  empId?: string; visitDate?: string; resolution?: string; resolvedOn?: string; charge?: number; invoiceId?: string; warranty?: boolean
+}
 export interface FxRate { id: string; date: string; currency: string; rate: number }
 export interface Budget { id: string; year: string; account: string; cc: string; amount: number }
 /** Fixed asset with straight-line depreciation. */

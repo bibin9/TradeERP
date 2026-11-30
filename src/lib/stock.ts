@@ -11,7 +11,7 @@ const fail = (msg: string): never => { throw new PostingError(msg) }
 export const STOCK_ACC = { adjust: '5100', consumed: '6750', received: '4100' } as const
 
 /* ---------------- material issue and receipt ---------------- */
-export function createStockEntry(d: Data, p: { purpose: Exclude<StockPurpose, 'Stock Count'>; wh: string; lines: { sku: string; qty: number; cost?: number }[]; account?: string; reason: string; date?: string }, by: string): StockEntry {
+export function createStockEntry(d: Data, p: { purpose: Exclude<StockPurpose, 'Stock Count'>; wh: string; lines: { sku: string; qty: number; cost?: number }[]; account?: string; reason: string; date?: string; projectId?: string }, by: string): StockEntry {
   const wh = d.warehouses.find(w => w.id === p.wh) ?? fail('Choose a warehouse.')
   const lines = p.lines.filter(l => l.qty > 0)
   if (!lines.length) fail('Add at least one item with a quantity.')
@@ -28,7 +28,7 @@ export function createStockEntry(d: Data, p: { purpose: Exclude<StockPurpose, 'S
       if (l.qty > avail) fail(`Only ${Math.max(0, avail)} × ${l.sku} free in ${wh.name} (the rest is on hand for customer orders).`)
     } else if (!(Number(l.cost) > 0)) fail(`Enter the unit cost for ${l.sku}.`)
   }
-  const e: StockEntry = { id: uid('ste'), no: nextNo(d, 'STE'), date, purpose: p.purpose, wh: p.wh, account, reason: p.reason.trim(), by, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost ? round2(l.cost) : undefined })) }
+  const e: StockEntry = { id: uid('ste'), no: nextNo(d, 'STE'), date, purpose: p.purpose, wh: p.wh, account, reason: p.reason.trim(), by, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost ? round2(l.cost) : undefined })), ...(p.projectId ? { projectId: p.projectId } : {}) }
   for (const l of e.lines) post(d, { date, sku: l.sku, wh: p.wh, qty: p.purpose === 'Material Issue' ? -l.qty : l.qty, kind: p.purpose === 'Material Issue' ? 'ADJUST_OUT' : 'ADJUST_IN', docType: 'STE', docId: e.id, docNo: e.no, refNo: e.no, unitCost: l.cost, party: e.reason })
   d.stockEntries = [...(d.stockEntries ?? []), e]
   audit(d, by, e.id, e.no, p.purpose, `${wh.name} · ${e.lines.length} lines · ${e.reason}`)

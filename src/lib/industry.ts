@@ -9,7 +9,7 @@ export const INDUSTRIES: IndustryProfile[] = [
   { id: 'retail', name: 'Retail', blurb: 'Shops and showrooms selling from stock.', later: 'Point of sale is on the roadmap.' },
   { id: 'services', name: 'Services', blurb: 'Sell time, contracts or projects: quotations, invoices, bills, HR and finance. No stock screens.' },
   { id: 'manufacturing', name: 'Manufacturing', blurb: 'Buy raw materials, hold stock and sell finished goods.', later: 'Bills of materials and work orders are on the roadmap.' },
-  { id: 'contracting', name: 'Contracting', blurb: 'Fit-out and MEP contractors: material requests to site, purchasing and stock.', later: 'Projects and timesheets are on the roadmap.' },
+  { id: 'contracting', name: 'Contracting', blurb: 'Fit-out and MEP contractors: material requests to site, purchasing and stock.', },
 ]
 const STOCK: IndustryId[] = ['trading', 'retail', 'manufacturing', 'contracting']
 /** Screens that only some industries use. Everything not listed is used by all. Keys are `module:page`. */
@@ -32,7 +32,7 @@ export const EDITIONS: EditionProfile[] = [
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
-  starter: ['procurement:rfqs', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'settings:audit'],
+  starter: ['procurement:rfqs', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
   business: [], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'

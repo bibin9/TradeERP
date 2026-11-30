@@ -40,6 +40,7 @@ export const CHART: Account[] = [
   { code: '3100', name: 'Opening Balance Equity', type: 'Equity', system: true },
   { code: '3200', name: 'Retained Earnings', type: 'Equity', system: true },
   { code: '4000', name: 'Sales – Electrical Goods', type: 'Income', system: true },
+  { code: '4050', name: 'Project & Service Income', type: 'Income', system: true },
   { code: '4100', name: 'Other Income', type: 'Income' },
   { code: '4200', name: 'Gain on Sale of Assets', type: 'Income', system: true },
   { code: '4300', name: 'Exchange Gain / (Loss), Realised', type: 'Income', system: true },
@@ -61,7 +62,7 @@ export const CHART: Account[] = [
   { code: '6960', name: 'Loss on Sale of Assets', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice'
 export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
@@ -152,6 +153,10 @@ export function journalFor(idx: Index): JournalEntry[] {
     const diff = round2(lines.reduce((s2, l) => s2 + l.debit - l.credit, 0)); if (diff) lines[0] = { ...lines[0], debit: round2(lines[0].debit - diff) }
     out.push({ id: r.id, date: r.approvedOn, docNo: r.no, ref: r.month, memo: `Payroll ${monthName(r.month)} · ${r.lines.length} employees`, source: { kind: 'payroll', id: r.id }, lines })
   }
+  // invoices raised from projects and service calls: income without a delivery
+  for (const inv of d.invoices) if (!inv.soId && (inv.projectId || inv.serviceId))
+    out.push({ id: inv.id, date: inv.date, docNo: inv.no, ref: inv.no, memo: `${inv.projectId ? 'Project' : 'Service'} invoice to ${idx.customers.get(inv.customerId)?.name}`, source: { kind: 'invoice', id: inv.id }, cc: inv.branchId,
+      lines: [L(ACC.ar, inv.total), L('4050', 0, inv.net), ...(inv.vat ? [L(ACC.vatOut, 0, inv.vat)] : [])] })
   for (const j of d.journals) out.push({ id: j.id, date: j.date, docNo: j.no, ref: j.no, memo: j.memo, source: { kind: 'journal', id: j.id }, lines: j.lines, manual: !j.auto, cc: j.costCentre })
   // cost centre of each entry: the branch of the document behind it
   const whBranch = (wh?: string) => d.warehouses.find(w => w.id === wh)?.branchId

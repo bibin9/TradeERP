@@ -1,6 +1,7 @@
 // Module home pages, after ERPNext's "workspaces": shortcuts with live counts, number cards,
 // one trend chart, and link cards for every screen, report and create action of the module.
 import { useMemo, type ReactNode } from 'react'
+import { projectSummary, slaDue } from '../lib/projects'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowRight, BarChart3, FilePlus2, LayoutGrid, Wand2 } from 'lucide-react'
 import { useApp, moduleById, type DrawerSpec } from '../lib/store'
@@ -13,7 +14,7 @@ import { billBalance, cashPosition, journalFor, vatPeriods, vatSummary } from '.
 import { pdcMaturity } from '../lib/tax'
 import { LIBRARY, builderLink, LIST_SOURCE, sourceById } from '../reports/builder'
 
-export const WORKSPACE_MODULES: ModuleId[] = ['sales', 'procurement', 'inventory', 'finance', 'crm', 'hr']
+export const WORKSPACE_MODULES: ModuleId[] = ['sales', 'procurement', 'inventory', 'finance', 'crm', 'hr', 'projects']
 interface Card { label: string; value: string; sub?: string; tone?: 'warn' | 'good'; go?: [ModuleId, string] }
 interface Short { page: string; count?: string; tone?: 'warn' }
 interface WS { blurb: string; cards: Card[]; shorts: Short[]; chart: { title: string; aed: boolean; data: { name: string; value: number }[] }; create: { label: string; spec: DrawerSpec; perm: ModuleId }[] }
@@ -125,6 +126,25 @@ function build(m: ModuleId, idx: Index): WS {
         create: [{ label: 'Customer', spec: { kind: 'party-new', type: 'customers' }, perm: 'crm' }, { label: 'Supplier', spec: { kind: 'party-new', type: 'suppliers' }, perm: 'crm' }, { label: 'Deal', spec: { kind: 'deal-new' }, perm: 'crm' }],
       }
     }
+    case 'projects': {
+      const open = (d.projects ?? []).filter(p => p.status === 'Open')
+      const sums = open.map(p => projectSummary(idx, p.id))
+      const calls = (d.serviceCalls ?? []).filter(c => c.status === 'Open' || c.status === 'Scheduled')
+      const late = calls.filter(c => slaDue(c) < t)
+      const week = (d.timesheets ?? []).filter(x => x.date >= addDays(t, -7)).reduce((s, x) => s + x.hours, 0)
+      return {
+        blurb: 'Customer projects with tasks and timesheets, billed by the hour or by stage, and service calls with warranty checks.',
+        cards: [
+          { label: 'Open projects', value: n(open.length), sub: `${sums.reduce((s, x) => s + x.tasks - x.done, 0)} tasks to do`, go: ['projects', 'list'] },
+          { label: 'Ready to bill', value: fmtAEDShort(sums.reduce((s, x) => s + (x.pr.billing === 'time' ? x.toBill : 0), 0)), sub: 'Unbilled hours', go: ['projects', 'list'] },
+          { label: 'Hours last 7 days', value: n(Math.round(week)), sub: 'Logged on timesheets', go: ['projects', 'timesheets'] },
+          { label: 'Service calls open', value: n(calls.length), sub: late.length ? `${late.length} past response time` : 'All within response time', tone: late.length ? 'warn' : 'good', go: ['projects', 'service'] },
+        ],
+        shorts: [{ page: 'list', count: `${open.length} open` }, { page: 'tasks' }, { page: 'timesheets' }, { page: 'service', count: `${calls.length} open`, tone: late.length ? 'warn' : undefined }],
+        chart: { title: 'Hours logged by month', aed: false, data: byMonth(d.timesheets ?? [], x => x.date, x => x.hours) },
+        create: [{ label: 'Project', spec: { kind: 'project-new' }, perm: 'projects' }, { label: 'Log time', spec: { kind: 'time-new' }, perm: 'projects' }, { label: 'Service call', spec: { kind: 'service-new' }, perm: 'projects' }],
+      }
+    }
     default: {
       const active = d.employees.filter(e => e.status !== 'Left')
       const soon = addDays(t, 30)
@@ -138,7 +158,7 @@ function build(m: ModuleId, idx: Index): WS {
           { label: 'Documents expiring', value: n(exp.length), sub: 'Visa, Emirates ID or passport in 30 days', tone: exp.length ? 'warn' : 'good', go: ['hr', 'documents'] },
           { label: 'Leave requests', value: n(d.leaves.filter(l => l.status === 'Requested').length), sub: 'Waiting for a decision', go: ['hr', 'leave'] },
         ],
-        shorts: [{ page: 'employees' }, { page: 'documents', count: `${exp.length} expiring`, tone: exp.length ? 'warn' : undefined }, { page: 'attendance' }, { page: 'leave' }, { page: 'payroll' }, { page: 'claims', count: `${(d.claims ?? []).filter(c => c.status === 'Submitted').length} to approve` }, { page: 'gratuity' }],
+        shorts: [{ page: 'employees' }, { page: 'documents', count: `${exp.length} expiring`, tone: exp.length ? 'warn' : undefined }, { page: 'attendance' }, { page: 'leave' }, { page: 'payroll' }, { page: 'shifts' }, { page: 'claims', count: `${(d.claims ?? []).filter(c => c.status === 'Submitted').length} to approve` }, { page: 'gratuity' }],
         chart: { title: 'Net payroll by month', aed: true, data: byMonth(d.payrolls, p => p.month + '-01', p => p.lines.reduce((s, l) => s + l.net, 0)) },
         create: [{ label: 'Leave request', spec: { kind: 'leave-new' }, perm: 'hr' }],
       }

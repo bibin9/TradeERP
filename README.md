@@ -236,18 +236,30 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **Projects module (People › Projects):** ideas from ERPNext's Projects, HR shifts and Support, written from scratch.
+  - *Projects:* customer, manager, branch (cost centre), dates, cost budget and billing: time and materials at an
+    hourly rate, or fixed price billed in stages. Each project shows tasks done, hours, labour (each person's hourly
+    cost: monthly package over 208 hours), materials issued from stock to it, billed, still to bill, margin, and a
+    warning when cost runs ahead of progress. Invoice unbilled hours or a contract stage from the project; the
+    invoice posts to 4050 Project & Service Income with VAT and counts in the VAT 201.
+  - *Tasks:* a board with To do, In progress and Done; late tasks are marked. *Timesheets:* log hours per person,
+    task and day (no future days, no more than 16 hours a day), billable or internal.
+  - *Service calls:* type a serial number and the warranty is checked (24 months from its delivery); response time
+    by priority (urgent 4 hours to low 7 days) with late calls flagged; book a technician's visit; resolve, and a
+    visit outside warranty is invoiced. *Shift roster (HR):* morning, evening and office shifts per person per day,
+    leave respected, headcount per shift, and Copy this week to next week.
 - **Module home pages:** Sales, Procurement, Inventory, Finance, CRM and HR open on a home page modelled on ERPNext
   workspaces: shortcuts with live counts, four number cards that open the screen behind them, a six-month trend, and
   links to every screen, create action and report of the module.
-- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (22 of them: sales and
+- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (23 of them: sales and
   purchase invoices, order lines, quotations, stock balance and ledger, GL entries, payments, customers, employees,
-  salary register, fixed assets, expense claims and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
+  salary register, fixed assets, expense claims, timesheets and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
   pie chart, click a group to drill in, then save it for the company, export to Excel (CSV), print to PDF or email.
 - **All reports:** Reports › All Reports lists ERPNext's standard reports by area (Accounts, Selling, Buying, Stock,
-  HR) with a search. all 75 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
+  HR, Projects) with a search. All 82 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** eight short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, People, Reports & setup), 53 steps
+- **Demo checklist with scripts:** nine short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Projects and service, People, Reports & setup), 59 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

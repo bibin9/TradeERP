@@ -17,7 +17,7 @@ const snap = (d: Data): Base => ({
   leavesDecided: d.leaves.filter(l => l.status !== 'Requested').length, payrolls: d.payrolls.length, payrollsPaid: d.payrolls.filter(p => p.status === 'Paid').length,
   reports: (d.customReports ?? []).length, journals: d.journals.length,
   pdcs: (d.pdcs ?? []).length, pdcMoves: (d.pdcs ?? []).reduce((s, c) => s + c.history.length, 0), salesReturns: (d.salesReturns ?? []).length, openings: (d.openingBatches ?? []).length, counts: (d.stockEntries ?? []).filter(e => e.purpose === 'Stock Count').length, landed: (d.landedCosts ?? []).length,
-  assets: (d.assets ?? []).length, deps: (d.assets ?? []).reduce((s, a) => s + a.depreciated.length, 0), claims: (d.claims ?? []).length, claimsDecided: (d.claims ?? []).filter(c => c.status !== 'Submitted').length, budgets: (d.budgets ?? []).reduce((s, b) => s + b.amount, 0), lock: d.company.lockDate ? 1 : 0, fxPays: d.payments.filter(p => p.fx).length, revals: (d.fxRevaluations ?? []).length,
+  assets: (d.assets ?? []).length, deps: (d.assets ?? []).reduce((s, a) => s + a.depreciated.length, 0), claims: (d.claims ?? []).length, claimsDecided: (d.claims ?? []).filter(c => c.status !== 'Submitted').length, budgets: (d.budgets ?? []).reduce((s, b) => s + b.amount, 0), lock: d.company.lockDate ? 1 : 0, fxPays: d.payments.filter(p => p.fx).length, revals: (d.fxRevaluations ?? []).length, projects: (d.projects ?? []).length, time: (d.timesheets ?? []).length, projInv: d.invoices.filter(i => i.projectId).length, calls: (d.serviceCalls ?? []).length, resolved: (d.serviceCalls ?? []).filter(c => c.resolvedOn).length,
 })
 const KEY = 'qanat.demo.base'
 interface Step { label: string; done: boolean; go?: Route }
@@ -92,6 +92,14 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'Period close: checklist, then lock the month', done: seen('finance', 'period-close'), go: R('finance', 'period-close') },
       { label: 'Pay a yuan bill at today\'s rate: see the exchange gain or loss', done: grew('fxPays'), go: R('finance', 'currencies') },
       { label: 'Revalue open foreign balances at month end', done: grew('revals') || seen('finance', 'fx-revaluation'), go: R('finance', 'fx-revaluation') },
+    ] },
+    { id: 'projects', title: 'Projects and service', minutes: 4, steps: [
+      { label: 'Projects home: open jobs, hours to bill, service calls', done: seen('projects', 'home'), go: R('projects', 'home') },
+      { label: 'Open a project: cost, budget used, margin', done: seen('projects', 'list'), go: R('projects', 'list') },
+      { label: 'Log time against a task', done: grew('time'), go: R('projects', 'timesheets') },
+      { label: 'Invoice the unbilled hours or a contract stage', done: grew('projInv'), go: R('projects', 'list') },
+      { label: 'Service call: check the warranty by serial number, book a visit, resolve it', done: grew('calls') || grew('resolved'), go: R('projects', 'service') },
+      { label: 'Shift roster: change a shift, copy the week', done: seen('hr', 'shifts'), go: R('hr', 'shifts') },
     ] },
     { id: 'people', title: 'People', minutes: 3, steps: [
       { label: 'HR home: headcount, payroll, expiring documents', done: seen('hr', 'home'), go: R('hr', 'home') },

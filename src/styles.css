@@ -1164,3 +1164,21 @@ h4.mt { margin-top: 14px; }
 .fx-box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .fx-box > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line, #e3e7ee); border-radius: 8px; }
 .fx-box b { font-size: 16px; }
+
+/* task board */
+.kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.kanban-col { background: var(--surface-3, #eef1f5); border-radius: 12px; padding: 10px; min-height: 120px; }
+.kanban-col h4 { margin: 2px 4px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.kanban-card { display: flex; flex-direction: column; gap: 4px; background: var(--card, #fff); border: 1px solid var(--line, #e3e7ee); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.kanban-card.late { border-left: 3px solid #dc2626; }
+.kanban-card .link { text-align: left; }
+.kanban-move { display: flex; gap: 10px; margin-top: 4px; }
+.mobile-layout .kanban { grid-template-columns: 1fr; }
+@media (max-width: 1000px) { .kanban { grid-template-columns: 1fr; } }
+/* shift roster */
+.roster td.roster-cell { padding: 6px 8px; }
+.roster-cell select { width: 100%; min-width: 86px; }
+.roster-cell.shift-amber { background: rgba(245, 158, 11, .12); }
+.roster-cell.shift-blue { background: rgba(37, 99, 235, .10); }
+.roster-cell.shift-teal { background: rgba(13, 148, 136, .10); }
+

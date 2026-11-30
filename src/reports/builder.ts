@@ -144,6 +144,14 @@ export const SOURCES: Source[] = [
       chequeNo: c.chequeNo, bank: c.bankName, received: c.receivedOn, chequeDate: c.chequeDate, month: month(c.chequeDate), status: c.status, amount: c.amount, reason: c.reason ?? '' })),
   },
   {
+    id: 'timesheets', label: 'Timesheets', module: 'projects', doc: 'Timesheet', dateField: 'date',
+    fields: [F('date', 'Date', 'date'), F('month', 'Month'), F('employee', 'Person'), F('project', 'Project'), F('task', 'Task'), F('hours', 'Hours', 'num'), F('billable', 'Billable'), F('cost', 'Cost', 'aed'), F('invoice', 'Invoice')],
+    defaults: ['date', 'employee', 'project', 'task', 'hours', 'billable'],
+    rows: idx => (idx.data.timesheets ?? []).map(t => { const e = idx.data.employees.find(x => x.id === t.empId)
+      return { _id: t.id, _open: { kind: 'project', id: t.projectId }, date: t.date, month: month(t.date), employee: e?.name ?? t.empId, project: (idx.data.projects ?? []).find(p => p.id === t.projectId)?.name ?? t.projectId,
+        task: (idx.data.tasks ?? []).find(x => x.id === t.taskId)?.title ?? 'General', hours: t.hours, billable: t.billable ? 'Billable' : 'Internal', cost: e ? round2(t.hours * (e.basic + e.housing + e.transport + e.other) / 208) : 0, invoice: idx.data.invoices.find(i => i.id === t.invoiceId)?.no ?? '' } }),
+  },
+  {
     id: 'assets', label: 'Fixed assets', module: 'finance', doc: 'Asset', dateField: 'bought',
     fields: [F('no', 'Asset'), F('name', 'Name'), F('category', 'Category'), F('branch', 'Cost centre'), F('bought', 'Bought', 'date'), F('cost', 'Cost', 'aed'), F('monthly', 'Per month', 'aed'), F('accumulated', 'Depreciated', 'aed'), F('bookValue', 'Book value', 'aed'), F('status', 'Status')],
     defaults: ['no', 'name', 'category', 'cost', 'accumulated', 'bookValue', 'status'],
@@ -361,6 +369,15 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'End of Service Gratuity', what: 'Accrued gratuity per employee.', target: { page: ['hr', 'gratuity'] } },
     { name: 'Employee Advance Summary', what: 'Advances still to recover.', target: P('employees', ['no', 'name', 'advance'], { conds: [{ field: 'advance', op: '>', value: '0' }] }) },
     { name: 'Expense Claim Summary', what: 'Claims by employee and status.', target: P('claims', ['employee', 'total'], { groupBy: 'employee', chart: 'bar' }) },
+    { name: 'Shift Roster', erp: 'Shift Assignment', what: 'Who works which shift each day.', target: { page: ['hr', 'shifts'] } },
+  ] },
+  { area: 'Projects', module: 'projects', reports: [
+    { name: 'Project Summary', what: 'Hours, cost, billing and margin per project.', target: { page: ['projects', 'list'] } },
+    { name: 'Daily Timesheet Summary', what: 'Hours logged per person per day.', target: P('timesheets', ['date', 'employee', 'project', 'task', 'hours', 'billable']) },
+    { name: 'Timesheet Billing Summary', what: 'Billable hours per project, billed and not yet billed.', target: P('timesheets', ['project', 'hours', 'cost'], { groupBy: 'project', chart: 'bar', conds: [{ field: 'billable', op: '=', value: 'Billable' }] }) },
+    { name: 'Employee Hours Utilisation', erp: 'Employee Hours Utilization Based On Timesheet', what: 'Hours per person, billable against internal.', target: P('timesheets', ['employee', 'hours'], { groupBy: 'employee', chart: 'bar' }) },
+    { name: 'Project-wise Stock Tracking', what: 'Materials issued from stock to each project.', target: { page: ['inventory', 'entries'] } },
+    { name: 'Service Call Analysis', erp: 'Issue Summary', what: 'Calls by priority and status, with response times.', target: { page: ['projects', 'service'] } },
   ] },
 ]
 

@@ -31,7 +31,8 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
     { id: 'home', label: 'HR Home' },
     { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },
-    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'gratuity', label: 'End of Service' }] },
+    { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'shifts', label: 'Shift Roster' }, { id: 'gratuity', label: 'End of Service' }] },
+  { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
   { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
@@ -56,7 +57,7 @@ export function defaultPrefs(): Prefs {
       { id: 'insights', label: 'Insights', modules: ['reports'] },
       { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales'] },
       { id: 'money', label: 'Finance & Relationships', modules: ['finance', 'crm'] },
-      { id: 'people', label: 'People', modules: ['hr'] },
+      { id: 'people', label: 'People', modules: ['hr', 'projects'] },
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
     hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'enquiry', 'so', 'item'],
@@ -79,6 +80,7 @@ export type DrawerSpec =
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
   | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
+  | { kind: 'project'; id: string } | { kind: 'project-new' } | { kind: 'time-new'; projectId?: string } | { kind: 'service'; id: string } | { kind: 'service-new' }
   | { kind: 'asset'; id: string } | { kind: 'asset-new' } | { kind: 'claim'; id: string } | { kind: 'claim-new' }
   | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
 
@@ -131,6 +133,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // preferences saved by an older version: switch to the new default top menu once
     if ((saved.v ?? 1) < 2) { p.navLayout = 'top'; p.v = 2 }
     // HR & Payroll arrived in v3: give it its own menu group if no group holds it yet
+    if (!p.sections.some(x => x.modules.includes('projects'))) { const ppl = p.sections.find(x => x.modules.includes('hr')) ?? p.sections[p.sections.length - 1]; ppl.modules = [...ppl.modules, 'projects'] }
     if (!p.sections.some(x => x.modules.includes('hr'))) { const at = Math.max(0, p.sections.findIndex(x => x.id === 'setup')); p.sections = [...p.sections.slice(0, at), { id: 'people', label: 'People', modules: ['hr'] }, ...p.sections.slice(at)] }
     p.v = 3
     // A new browser session starts on the user's default branch; reloads keep the active one.
