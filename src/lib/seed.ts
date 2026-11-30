@@ -19,6 +19,8 @@ import { seedPortal } from './portal'
 import { seedApi } from './api'
 import { seedEstimates } from './estimate'
 import { seedWorkforce } from './eos'
+import { seedAssist } from './ai'
+import { createExpenseBill } from './accounting'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
@@ -268,6 +270,7 @@ export function seedData(): Data {
   seedApi(d, T)
   seedEstimates(d, T)
   seedWorkforce(d, T)
+  seedAssist(T, p => { createExpenseBill(d, p) })
   return d
 }
 

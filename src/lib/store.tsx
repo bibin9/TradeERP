@@ -12,7 +12,7 @@ import type { AppUser, PermAction, Role } from './types'
 
 export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: { id: string; label: string }[] }[] = [
   { id: 'reports', label: 'Reports', optional: false, pages: [
-    { id: 'insights', label: 'Company Insights' }, { id: 'overview', label: 'Dashboard' }, { id: 'approvals', label: 'Approvals' }, { id: 'library', label: 'All Reports' }, { id: 'builder', label: 'Report Builder' }, { id: 'stock-valuation', label: 'Stock on Hand & Valuation' },
+    { id: 'insights', label: 'Company Insights' }, { id: 'assist', label: 'Qanat Assist (AI)' }, { id: 'overview', label: 'Dashboard' }, { id: 'approvals', label: 'Approvals' }, { id: 'library', label: 'All Reports' }, { id: 'builder', label: 'Report Builder' }, { id: 'stock-valuation', label: 'Stock on Hand & Valuation' },
     { id: 'ledger', label: 'Stock Movement Ledger' }, { id: 'in-transit', label: 'Stock in Transit' }, { id: 'low-stock', label: 'Low Stock' },
     { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
     { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },

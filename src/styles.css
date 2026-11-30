@@ -1264,3 +1264,9 @@ h4.mt { margin-top: 14px; }
 .fs-preview { margin-top: 12px; display: grid; gap: 10px; max-width: 720px; } .fs-preview .num { text-align: right; white-space: nowrap; } .fs-net td { border-top: 2px solid var(--text); }
 .mv-form { flex-wrap: wrap; margin-top: 10px; }
 .fs-preview > .btn { justify-self: start; }
+.assist-ask form input { flex: 1 1 320px; }
+.assist-ask .login-chips { margin: 8px 0; }
+.assist-answer { border-left: 3px solid var(--teal); background: var(--teal-soft); padding: 8px 12px; border-radius: 6px; margin: 8px 0; } .assist-answer p { margin: 4px 0; }
+.assist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 12px; }
+.assist-anom { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.est-suggest { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }

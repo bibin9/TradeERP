@@ -246,6 +246,15 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   prepaid card through a WPS agent; the card account and the agent's routing code go into the same SIF file.
   *Mission visas* (HR › Visas & Documents): 90-day project permits tied to the project, renewable once, with
   days-left warnings.
+- **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
+  industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
+  which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,
+  retail, distribution, manufacturing): 12 weeks of sales weighted for the trend against stock and reorder level, with
+  a suggested order. *Late-payment risk*: a score from how late each customer has paid, how much is overdue and for how
+  long. *Project forecast* (contracting, services): earned value, cost to finish and an over-budget flag. *Checks*:
+  possible duplicate bills, unusual amounts, weekend and round-sum manual journals (a duplicate freight bill is seeded).
+  In Estimates, typing a BOQ description suggests material rates and labour hours from past estimates. It all runs in
+  the browser; production can send the same questions to Claude with these figures as context.
 - **Estimates & BOQ (Projects › Estimates & BOQ, contracting companies):** follows the White & Bright ERP
   estimation requirements, with ideas from ERPNext's Opportunity, Quotation and Project costing. A bill of quantities
   by section (MEP: electrical, plumbing, HVAC, fire; fit-out; steel fabrication) in m, m², No, Ton, Lot or Point.

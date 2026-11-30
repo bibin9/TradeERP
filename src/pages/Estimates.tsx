@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Plus, Calculator, Send, CheckCircle2, Copy, Trophy, XCircle, Printer, Trash2, Package } from 'lucide-react'
+import { Sparkles, Plus, Calculator, Send, CheckCircle2, Copy, Trophy, XCircle, Printer, Trash2, Package } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { TRADES, UNITS, CREW_RATES, estimateTotals, takeOff, bestOption, createEstimate, addLine, removeLine, setTerms, addBid, chooseSub, submitEstimate, approveEstimate, markSent, reviseEstimate, winEstimate, loseEstimate, type Estimate, type Trade } from '../lib/estimate'
 import { printHtml } from '../lib/printDoc'
+import { suggestRates } from '../lib/ai'
 import { DataTable, type Row } from '../components/DataTable'
 import { Btn, PageHeader, Section, Field, StatusBadge, EmptyState } from '../components/ui'
 import { Kpi } from '../components/Kpi'
@@ -138,6 +139,8 @@ function EstimateDetail({ e, onSelect }: { e: Estimate; onSelect: (id: string) =
             <input type="number" value={ln.labourHrs} onChange={x => setLn({ ...ln, labourHrs: x.target.value })} placeholder="Hrs / unit" aria-label="Labour hours per unit" data-testid="estl-hrs" />
             <select value={ln.crew} onChange={x => setLn({ ...ln, crew: x.target.value })} aria-label="Trade">{Object.entries(CREW_RATES).map(([k, v]) => <option key={k} value={k}>{k} {v}/h</option>)}</select>
             <Btn variant="primary" icon={<Plus size={15} />} disabled={busy} onClick={add} data-testid="estl-add">Add</Btn>
+            {ln.description.trim().length > 3 && (() => { const sg = suggestRates(d, ln.description, ln.unit).filter(x => x.score >= 0.3); return sg.length ? <div className="est-suggest" data-testid="est-suggest"><Sparkles size={14} aria-hidden /> From past estimates: {sg.map((x, i) =>
+              <button key={i} className="link small" onClick={() => setLn({ ...ln, unit: x.unit, matRate: String(x.matRate), labourHrs: String(x.labourHrs), crew: x.crew })} data-testid={`est-use-${i}`}>{x.description} ({x.est}): material {fmtNum(x.matRate)}, {x.labourHrs} h/{x.unit}</button>)}</div> : null })()}
           </div>}
         </div>
         <aside className="est-sum" data-testid="est-summary">
