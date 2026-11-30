@@ -7,18 +7,29 @@ export interface IndustryProfile { id: IndustryId; name: string; blurb: string; 
 /** Like ERPNext "domains": a company ticks one or more industries, and each screen shows when at least one ticked industry uses it. */
 export const INDUSTRIES: IndustryProfile[] = [
   { id: 'trading', name: 'Trading and distribution', blurb: 'Buy and sell goods from warehouses: stock, transfers, receipts, returns and stock reports.' },
-  { id: 'retail', name: 'Retail', blurb: 'Shops and showrooms selling from stock.', later: 'Point of sale is on the roadmap.' },
-  { id: 'services', name: 'Services', blurb: 'Sell time, contracts or projects: quotations, invoices, bills, HR and finance. No stock screens.' },
-  { id: 'manufacturing', name: 'Manufacturing', blurb: 'Buy raw materials, hold stock and sell finished goods.', },
-  { id: 'contracting', name: 'Contracting', blurb: 'Fit-out and MEP contractors: material requests to site, purchasing and stock.', },
+  { id: 'retail', name: 'Retail', blurb: 'Shops and showrooms selling from stock: price lists, shifts, stock and returns.' },
+  { id: 'services', name: 'Services', blurb: 'Sell time, contracts or projects: projects, timesheets, service calls, invoices, HR and finance. No stock screens.' },
+  { id: 'manufacturing', name: 'Manufacturing', blurb: 'Bills of materials, work orders and production plans; raw materials in, finished goods out.' },
+  { id: 'contracting', name: 'Contracting', blurb: 'MEP, fit-out and steel contractors: estimation and BOQ, projects, material requests to site, timesheets.' },
 ]
 const STOCK: IndustryId[] = ['trading', 'retail', 'manufacturing', 'contracting']
+const B2B: IndustryId[] = ['trading', 'services', 'manufacturing', 'contracting']
+const JOBS: IndustryId[] = ['services', 'contracting']
+/** Whole modules that only some industries use. */
+export const MODULE_NEEDS: Partial<Record<ModuleId, IndustryId[]>> = {
+  manufacturing: ['manufacturing'], projects: JOBS,
+}
 /** Screens that only some industries use. Everything not listed is used by all. Keys are `module:page`. */
 export const PAGE_NEEDS: Record<string, IndustryId[]> = {
   'reports:stock-valuation': STOCK, 'reports:ledger': STOCK, 'reports:in-transit': STOCK, 'reports:low-stock': STOCK, 'reports:stock-aging': STOCK,
   'inventory:stock': STOCK, 'inventory:transfers': STOCK,
-  'manufacturing:home': ['manufacturing', 'trading', 'contracting'], 'manufacturing:boms': ['manufacturing', 'trading', 'contracting'], 'manufacturing:work-orders': ['manufacturing', 'trading', 'contracting'], 'manufacturing:plan': ['manufacturing', 'trading', 'contracting'],
-  'procurement:receipts': STOCK, 'procurement:returns': STOCK, 'procurement:requests': ['trading', 'manufacturing', 'contracting', 'retail'],
+  'procurement:receipts': STOCK, 'procurement:returns': STOCK, 'procurement:landed-costs': ['trading', 'manufacturing', 'retail'],
+  'procurement:requests': ['manufacturing', 'contracting'], 'procurement:rfqs': B2B,
+  'sales:enquiries': B2B, 'sales:quotations': B2B, 'sales:returns': STOCK, 'sales:price-lists': ['trading', 'retail', 'manufacturing'], 'sales:portal': B2B,
+  'crm:pipeline': B2B,
+  'projects:estimates': ['contracting'], 'projects:tasks': JOBS, 'projects:timesheets': JOBS, 'projects:service': ['services', 'contracting'],
+  'hr:shifts': ['retail', 'manufacturing', 'services'],
+  'finance:currencies': ['trading', 'manufacturing'], 'finance:fx-revaluation': ['trading', 'manufacturing'],
 }
 export const pageKey = (m: ModuleId, p: string) => `${m}:${p}`
 export const industriesOf = (c: CompanyProfile): IndustryId[] => (c.industries?.length ? c.industries : ['trading'])
@@ -30,12 +41,12 @@ export interface EditionProfile { id: EditionId; name: string; who: string; blur
 export const EDITIONS: EditionProfile[] = [
   { id: 'starter', name: 'Starter', who: '1 to 5 users', blurb: 'The essentials. No approval steps, no supplier quote comparison, no payroll screens.' },
   { id: 'business', name: 'Business', who: '5 to 50 users', blurb: 'Everything in Starter, plus approvals, supplier quote comparison, CRM pipeline and payroll.' },
-  { id: 'enterprise', name: 'Enterprise', who: '50+ users, groups', blurb: 'Everything in Business. Multi-company, workflow builder, custom fields and API are on the roadmap.' },
+  { id: 'enterprise', name: 'Enterprise', who: '50+ users, groups', blurb: 'Everything in Business, plus group companies, the workflow builder and the API.' },
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
   starter: ['procurement:rfqs', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
-  business: [], enterprise: [],
+  business: ['finance:group', 'settings:api', 'settings:workflows'], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'
 export const editionName = (c: CompanyProfile) => EDITIONS.find(e => e.id === editionOf(c))!.name
@@ -43,12 +54,14 @@ export const editionName = (c: CompanyProfile) => EDITIONS.find(e => e.id === ed
 export const approvalsOn = (c: CompanyProfile) => editionOf(c) !== 'starter'
 export const editionHidesPage = (c: CompanyProfile, m: ModuleId, p: string) => EDITION_HIDES[editionOf(c)].includes(pageKey(m, p))
 export const companyHidesPage = (c: CompanyProfile, m: ModuleId, p: string) => (c.hiddenPages ?? []).includes(pageKey(m, p)) || editionHidesPage(c, m, p) || countryHidesPage(c, pageKey(m, p))
-/** Screens to switch off for a set of industries. */
+/** Screens and modules to switch off for a set of industries. */
 export const hiddenFor = (ids: IndustryId[]) => Object.entries(PAGE_NEEDS).filter(([, need]) => !need.some(n => ids.includes(n))).map(([k]) => k)
+export const modulesHiddenFor = (ids: IndustryId[]) => (Object.entries(MODULE_NEEDS) as [ModuleId, IndustryId[]][]).filter(([, need]) => !need.some(n => ids.includes(n))).map(([m]) => m)
+/** A company set up for these industries: only the screens they use. */
+export const industryDefaults = (ids: IndustryId[]) => ({ industries: INDUSTRIES.map(i => i.id).filter(i => ids.includes(i)), hiddenPages: hiddenFor(ids), hiddenModules: modulesHiddenFor(ids) })
 /** Tick or untick an industry. At least one stays ticked. Replaces the company's switched-off screens with that mix's defaults. */
-export function toggleIndustry(c: CompanyProfile, id: IndustryId): Pick<CompanyProfile, 'industries' | 'hiddenPages'> {
+export function toggleIndustry(c: CompanyProfile, id: IndustryId): Pick<CompanyProfile, 'industries' | 'hiddenPages' | 'hiddenModules'> {
   const cur = industriesOf(c)
   const next = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]
-  const ids = next.length ? next : cur
-  return { industries: INDUSTRIES.map(i => i.id).filter(i => ids.includes(i)), hiddenPages: hiddenFor(ids) }
+  return industryDefaults(next.length ? next : cur)
 }

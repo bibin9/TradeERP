@@ -34,7 +34,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },
     { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'shifts', label: 'Shift Roster' }, { id: 'gratuity', label: 'End of Service' }] },
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }] },
-  { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
+  { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'estimates', label: 'Estimates & BOQ' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
   { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
@@ -57,9 +57,9 @@ export function defaultPrefs(): Prefs {
   return {
     sections: [
       { id: 'insights', label: 'Insights', modules: ['reports'] },
-      { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales', 'manufacturing'] },
+      { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales', 'projects', 'manufacturing'] },
       { id: 'money', label: 'Finance & Relationships', modules: ['finance', 'crm'] },
-      { id: 'people', label: 'People', modules: ['hr', 'projects'] },
+      { id: 'people', label: 'People', modules: ['hr'] },
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
     hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'enquiry', 'so', 'item'],

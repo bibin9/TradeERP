@@ -1248,3 +1248,16 @@ h4.mt { margin-top: 14px; }
 .country-flag { font-size: 22px; }
 .country-on { list-style: none; padding: 0; display: grid; gap: 4px; } .country-on li { display: flex; gap: 6px; align-items: center; } .country-on svg { color: var(--teal); }
 .login-country { width: 100%; padding: 7px 8px; border-radius: 8px; }
+.est-grid { display: grid; grid-template-columns: 1fr 280px; gap: 14px; align-items: start; }
+@media (max-width: 1200px) { .est-grid { grid-template-columns: 1fr; } }
+.est-terms { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; } .est-terms label { display: grid; gap: 3px; } .est-terms input { width: 90px; }
+.est-boq { width: 100%; font-size: 12.5px; } .est-boq td, .est-boq th { padding: 5px 6px; } .est-boq .num { text-align: right; white-space: nowrap; }
+.est-boq select { max-width: 170px; font-size: 12px; }
+.est-sec td { background: var(--surface-3); font-weight: 600; }
+.est-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.est-add input[type=number] { width: 90px; } .est-add input:not([type]) { flex: 1 1 220px; }
+.est-sum { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--card); position: sticky; top: 80px; }
+.est-sum h4 { margin: 4px 0 8px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.est-sum dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin: 0 0 12px; font-size: 13px; } .est-sum dd { margin: 0; text-align: right; } .est-sum .b { font-weight: 700; }
+.est-mto { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; font-size: 13px; }
+.est-win, .est-bidform { flex-wrap: wrap; margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--teal-soft); }

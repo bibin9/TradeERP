@@ -1,3 +1,4 @@
+import { industryDefaults } from './industry'
 import type { Data, Item, Party, EnquirySource } from './types'
 import { ENQUIRY_SOURCES } from './types'
 import { seedRoles, seedUsers } from './access'
@@ -16,10 +17,11 @@ import { seedCustomize } from './customize'
 import { seedGroup } from './group'
 import { seedPortal } from './portal'
 import { seedApi } from './api'
+import { seedEstimates } from './estimate'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 20
+export const DATA_VERSION = 21
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -70,7 +72,7 @@ export function emptyData(): Data {
   return {
     version: DATA_VERSION, seededOn: today(),
     company: { name: 'Marwa Coast Trading', legalName: 'Marwa Coast Trading LLC', trn: '100458270300003', address: 'Warehouse 14, Al Qusais Industrial Area 2, Dubai, UAE',
-      phone: '+971 4 555 0100', email: 'accounts@marwacoast.example', currency: 'AED', vatRate: 0.05, fiscalYearStart: '01-01', docFooter: 'Thank you for your business.', approvals: defaultApprovalRules() },
+      phone: '+971 4 555 0100', email: 'accounts@marwacoast.example', currency: 'AED', vatRate: 0.05, fiscalYearStart: '01-01', docFooter: 'Thank you for your business.', approvals: defaultApprovalRules(), country: 'ae', ...industryDefaults(['trading', 'contracting']) },
     branches: [
       { id: 'BR-DXB', code: 'DXB', name: 'Dubai', city: 'Dubai' },
       { id: 'BR-SHJ', code: 'SHJ', name: 'Sharjah', city: 'Sharjah' },
@@ -263,6 +265,7 @@ export function seedData(): Data {
   seedGroup(d, T)
   seedPortal(d)
   seedApi(d, T)
+  seedEstimates(d, T)
   return d
 }
 

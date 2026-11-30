@@ -104,7 +104,7 @@ export function statementHtml(d: Data, kind: 'customer' | 'supplier', partyId: s
   <div class="foot">${esc(c.docFooter)} · Prepared in Qanat ERP · demo document · amounts in UAE dirhams</div></body></html>`
 }
 
-function printHtml(html: string, kind: string) {
+export function printHtml(html: string, kind: string) {
   const f = document.createElement('iframe')
   f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
   f.setAttribute('data-testid', 'print-frame'); f.setAttribute('data-doc', kind)

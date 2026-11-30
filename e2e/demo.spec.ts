@@ -13,6 +13,12 @@ async function menu(page: Page, group: string, item: string) {
 test.beforeEach(async ({ page }, info) => {
   if (!info.title.includes('sign-in')) await page.addInitScript(() => { try { sessionStorage.setItem('qanat.auth', 'u1') } catch { /* ignore */ } })
 })
+/** Tick extra industries and pick an edition, as the owner would in Settings › Company Profile. */
+async function setup(page: Page, o: { add?: string[]; edition?: string }) {
+  await page.goto('/#/settings/company')
+  for (const i of o.add ?? []) { const b = page.getByTestId(`industry-${i}`); if (await b.getAttribute('aria-pressed') !== 'true') await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true') }
+  if (o.edition) { await page.getByTestId(`edition-${o.edition}`).click(); await expect(page.getByTestId(`edition-${o.edition}`)).toHaveAttribute('aria-pressed', 'true') }
+}
 async function selectBranch(page: Page, label: string) { await page.getByTestId('branch-select').selectOption({ label }) }
 
 test('three-minute client demo: LED-12 low stock to resolved transfer', async ({ page }, info) => {
@@ -365,6 +371,7 @@ test('company profile drives branding and modules can be switched off', async ({
 test('industries are multi-select; a services-only company loses the stock screens', async ({ page }, info) => {
   await page.goto('/#/settings/company')
   await page.getByTestId('layout-toggle').click()
+  await page.getByTestId('industry-contracting').click()
   await expect(page.getByTestId('industry-trading')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('industry-trading')).toBeDisabled() // at least one industry stays ticked
   await page.getByTestId('industry-services').click()
@@ -400,6 +407,7 @@ test('sign-in screen sets up the company: industries and edition before signing 
   await expect(page.getByTestId('login-setup')).toBeVisible()
   await expect(page.getByTestId('login-industry-trading')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('login-edition-business')).toHaveAttribute('aria-checked', 'true')
+  await page.getByTestId('login-industry-contracting').click()
   await page.getByTestId('login-industry-services').click()
   await page.getByTestId('login-industry-trading').click()
   await expect(page.getByTestId('login-industry-services')).toBeDisabled()
@@ -1286,6 +1294,7 @@ test('multi-currency: rates, party currency, pay a yuan bill at today\'s rate wi
 })
 
 test('projects and service: project costing and billing, log time, task board, service call with warranty check, shift roster', async ({ page }, info) => {
+  await setup(page, { add: ['services'] })
   await page.goto('/#/projects/home')
   await expect(page.getByTestId('ws-projects')).toBeVisible()
   await expect(page.locator('.ws-card')).toHaveCount(4)
@@ -1328,6 +1337,7 @@ test('projects and service: project costing and billing, log time, task board, s
 })
 
 test('manufacturing: BOM cost, work order shortage request, book production with QC, production plan', async ({ page }, info) => {
+  await setup(page, { add: ['manufacturing'] })
   await page.goto('/#/manufacturing/home')
   await expect(page.locator('.ws-card')).toHaveCount(4)
   await page.goto('/#/manufacturing/boms')
@@ -1355,6 +1365,7 @@ test('manufacturing: BOM cost, work order shortage request, book production with
 })
 
 test('customisation: add a custom field and fill it, workflow builder, big sales order needs finance then owner before delivery', async ({ page }, info) => {
+  await setup(page, { edition: 'enterprise' })
   await page.goto('/#/settings/custom-fields')
   await expect(page.getByRole('row', { name: /Account manager/ })).toContainText('In list')
   await page.getByTestId('cfn-label').fill('Payment terms')
@@ -1414,6 +1425,7 @@ test('customisation: add a custom field and fill it, workflow builder, big sales
 })
 
 test('group companies: consolidated P&L with eliminations, raise an inter-company charge, invoice shows the link', async ({ page }, info) => {
+  await setup(page, { edition: 'enterprise' })
   await page.goto('/#/finance/group')
   await expect(page.locator('.grp-card')).toHaveCount(2)
   await expect(page.getByTestId('grp-pnl')).toContainText('Inter-company Income')
@@ -1462,6 +1474,7 @@ test('customer portal: preview as the customer, pay an invoice by card, accept a
 })
 
 test('API: create a key with permissions, call items and get 403 on invoices, post a sales order, webhook log', async ({ page }, info) => {
+  await setup(page, { edition: 'enterprise' })
   await page.goto('/#/settings/api')
   await expect(page.getByRole('row', { name: /Web shop/ })).toContainText('Active')
   await page.getByTestId('key-new').click()
@@ -1498,4 +1511,32 @@ test('country packs: switch to Saudi Arabia, rules and currency follow, back to 
   await page.goto('/#/settings/country')
   await page.getByTestId('country-ae').click()
   await expect(page.getByTestId('country-pack')).toContainText('Corporate Tax')
+})
+
+test('estimation: BOQ build-up, subcontract choice, margin gate needs the owner, proposal, award makes the project', async ({ page }, info) => {
+  await page.goto('/#/projects/estimates')
+  await page.getByRole('row', { name: /G\+1 villa/ }).click()
+  await expect(page.getByTestId('est-boq')).toContainText('Ducted split units')
+  await expect(page.getByTestId('est-margin-warn')).toBeVisible()
+  await shot(page, `138-estimate-boq-${info.project.name}`)
+  await page.getByTestId('est-approve').click() // owner may approve under the minimum
+  await page.getByTestId('est-send').click()
+  await expect(page.locator('[data-testid=print-frame][data-doc=proposal]')).toHaveCount(1)
+  await page.getByTestId('est-win').click()
+  await page.getByTestId('estw-po').fill('PGPM/LOA/118')
+  await page.getByTestId('estw-save').click()
+  await expect(page.locator('.est-detail')).toContainText('Won')
+  // a new estimate from scratch
+  await page.getByTestId('est-new').click()
+  await page.getByTestId('estf-customer').selectOption('c1')
+  await page.getByTestId('estf-title').fill('Warehouse floodlighting')
+  await page.getByTestId('estf-save').click()
+  await page.getByTestId('estl-desc').fill('Floodlight 50W on high bay bracket')
+  await page.getByTestId('estl-qty').fill('40')
+  await page.getByTestId('estl-sku').selectOption('FLD-50')
+  await page.getByTestId('estl-hrs').fill('1.5')
+  await page.getByTestId('estl-add').click()
+  await expect(page.getByTestId('est-summary')).toContainText('Material take-off')
+  await expect(page.getByTestId('est-sell')).not.toHaveText('AED 0.00')
+  await shot(page, `139-estimate-new-${info.project.name}`)
 })

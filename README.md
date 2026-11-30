@@ -236,6 +236,20 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **Estimates & BOQ (Projects › Estimates & BOQ, contracting companies):** follows the White & Bright ERP
+  estimation requirements, with ideas from ERPNext's Opportunity, Quotation and Project costing. A bill of quantities
+  by section (MEP: electrical, plumbing, HVAC, fire; fit-out; steel fabrication) in m, m², No, Ton, Lot or Point.
+  Each line builds its cost from material (stock item or a rate, with wastage), labour hours at the trade's hourly
+  rate, plant hours, or a subcontractor's bid; bids are compared with doing it ourselves. Then overheads,
+  contingency and markup give the selling rate per line, the price and the margin. Turnkey or free-issue materials.
+  Under the company's minimum margin only the owner can approve. Print the commercial proposal, revise with full
+  history (the old revision is kept as superseded), mark lost with a reason, or record the award: a fixed-price
+  project with the estimate as its budget, one task per section with the estimated hours, and a material request
+  for what the material take-off shows is short in stock.
+- **Lean menus by industry and edition:** each company sees only the screens its industries use (for example
+  manufacturing only for manufacturers, projects for services and contracting, estimation for contracting, shifts
+  for retail, manufacturing and services); group companies, the workflow builder and the API are Enterprise. The
+  demo company is set up as trading and contracting on the Business edition; tick more on the opening screen.
 - **Country packs (Settings › Country & Compliance, and step 3 on the opening screen):** the same product for any
   country. A pack sets the currency, sales tax name and rate, tax number format, corporate tax rule, e-invoicing
   note, wage file, social security and end-of-service rule, and switches off screens that belong to another
@@ -310,7 +324,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   HR, Projects, Manufacturing) with a search. All 86 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 71 steps
+- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 72 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu
