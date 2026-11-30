@@ -28,7 +28,7 @@ export const PAGE_NEEDS: Record<string, IndustryId[]> = {
   'procurement:receipts': STOCK, 'procurement:returns': STOCK, 'procurement:landed-costs': ['trading', 'manufacturing', 'retail'],
   'procurement:requests': ['manufacturing', 'contracting'], 'procurement:rfqs': B2B,
   'sales:enquiries': B2B, 'sales:quotations': B2B, 'sales:returns': STOCK, 'sales:price-lists': ['trading', 'retail', 'manufacturing'], 'sales:portal': B2B,
-  'crm:pipeline': B2B,
+  'crm:pipeline': B2B, 'procurement:advances': B2B,
   'projects:estimates': ['contracting'], 'projects:tasks': JOBS, 'projects:timesheets': JOBS, 'projects:service': ['services', 'contracting'],
   'hr:shifts': ['retail', 'manufacturing', 'services'],
   'finance:currencies': ['trading', 'manufacturing'], 'finance:fx-revaluation': ['trading', 'manufacturing'],
@@ -47,7 +47,7 @@ export const EDITIONS: EditionProfile[] = [
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
-  starter: ['hr:recruitment', 'hr:appraisals', 'crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
+  starter: ['hr:checkins', 'procurement:advances', 'finance:payment-terms', 'hr:recruitment', 'hr:appraisals', 'crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
   business: ['finance:group', 'settings:api', 'settings:workflows'], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'
@@ -75,7 +75,7 @@ export const ADVANCED = new Set<string>([
   'procurement:landed-costs', 'procurement:scorecards',
   'sales:portal', 'sales:price-lists', 'sales:commissions',
   'finance:trial-balance', 'finance:ledger', 'finance:journal', 'finance:accounts', 'finance:opening', 'finance:cash-flow', 'finance:cost-centres',
-  'finance:budgets', 'finance:period-close', 'finance:currencies', 'finance:fx-revaluation', 'finance:assets',
+  'finance:budgets', 'finance:period-close', 'finance:payment-terms', 'finance:currencies', 'finance:fx-revaluation', 'finance:assets',
   'hr:shifts', 'hr:appraisals', 'settings:navigation', 'settings:custom-fields', 'settings:audit', 'settings:api', 'settings:workflows',
 ])
 export const isAdvanced = (m: ModuleId, p: string) => ADVANCED.has(pageKey(m, p))

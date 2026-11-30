@@ -29,6 +29,8 @@ export interface Party {
   email: string; city: string; trn: string; creditDays: number; stage?: LeadStage
   /** Customers only: AED credit limit (0 or blank = no limit) and the selling price list they buy on. */
   creditLimit?: number; priceListId?: string
+  /** Default payment terms (instalments) for their invoices or bills. */
+  paymentTermsId?: string
   /** VAT treatment: standard 5% in the UAE, zero-rated (export customer) or overseas supplier (reverse charge). */
   vatTreatment?: 'standard' | 'zero' | 'overseas'; country?: string
   /** A company of the same group (inter-company customer / supplier). */
@@ -99,6 +101,8 @@ export interface Invoice {
   lines?: { sku: string; qty: number; price: number }[]; deliveryNo?: string
   /** Credit notes set off against this invoice. */
   credits?: number
+  /** Payment terms splitting it into instalments. */
+  termsId?: string
   /** Zero-rated supply (export), and an invoice brought in by the opening balances tool. */
   zeroRated?: boolean; opening?: boolean
   /** Foreign-currency invoice: currency and the AED rate on the invoice date (amounts stay in AED). */
@@ -179,6 +183,8 @@ export interface Data {
   contacts?: import('./crm').Contact[]; campaigns?: import('./crm').Campaign[]
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
+  checkins?: import('./checkin').Checkin[]
+  supplierAdvances?: import('./terms').SupplierAdvance[]; paymentTerms?: import('./terms').PaymentTerms[]
   jobOpenings?: import('./talent').JobOpening[]; applicants?: import('./talent').Applicant[]
   appraisalCycles?: import('./talent').AppraisalCycle[]; appraisals?: import('./talent').Appraisal[]
   commissionPlans?: import('./commissions').CommissionPlan[]; commissionRuns?: import('./commissions').CommissionRun[]
@@ -230,6 +236,8 @@ export interface Bill {
   poId?: string; interco?: string; receiptIds: string[]; expenseAccount?: string; memo: string; net: number; vat: number; total: number; paid: number
   /** Debit notes set off against this bill. */
   credits?: number
+  /** Payment terms splitting it into instalments, and supplier advance set off against it. */
+  termsId?: string; advanceRecovered?: number
   /** Three-way match: the supplier's own invoice total, and why the bill is held for Finance. */
   supplierTotal?: number; hold?: string; releasedBy?: string
   /** Reverse charge: an overseas supplier charged no VAT, so we account for it ourselves (goods imported or services received). */

@@ -217,6 +217,33 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'Click Close report once the fix is done.' },
       ] },
     ] },
+  { id: 'advance', area: 'Buying', title: 'Pay a supplier advance and recover it from bills', who: 'Finance', minEdition: 'business',
+    intro: 'A mobilisation advance to a subcontractor or a deposit on an import order, recovered from their bills so nothing is paid twice.',
+    steps: [
+      { title: 'Pay', screen: 'procurement:advances', clicks: [
+        { do: 'Click Pay an advance, choose the supplier, the amount and how much of each bill recovers it.' },
+      ] },
+      { title: 'Book their bill', screen: 'finance:bills', clicks: [
+        { do: 'Book the supplier\'s bill as usual when it arrives.' },
+      ] },
+      { title: 'Recover, then pay the rest', screen: 'procurement:advances', clicks: [
+        { do: 'Open the advance and click Recover on the bill.', see: 'The bill needs that much less cash.' },
+        { do: 'Pay what is left from Supplier Payments.' },
+      ] },
+    ] },
+  { id: 'instalments', area: 'Money', title: 'Invoice and get paid in instalments', who: 'Finance', minEdition: 'business',
+    intro: 'Stage payments and retention for contracts: each instalment has its own due date and is followed up on its own.',
+    steps: [
+      { title: 'Terms', screen: 'finance:payment-terms', clicks: [
+        { do: 'Create the payment terms and give them to the customer or supplier.' },
+      ] },
+      { title: 'Invoice', screen: 'sales:orders', clicks: [
+        { do: 'Deliver and invoice as usual.', see: 'The invoice follows the customer\'s terms.' },
+      ] },
+      { title: 'Collect each instalment', screen: 'finance:payment-terms', clicks: [
+        { do: 'Instalments not yet paid shows what is due and overdue. Record receipts as usual; they settle the earliest instalment first.' },
+      ] },
+    ] },
   { id: 'reminders', area: 'Money', title: 'Chase late payers: friendly, firm, final notice', who: 'Finance',
     intro: 'When invoices go past their due date, remind the customer in three steps that get firmer each time. After the final notice you can hold their new orders until they pay.',
     steps: [
@@ -293,6 +320,19 @@ export const WORKFLOWS: Workflow[] = [
       ] },
       { title: 'Pay it', screen: 'hr:payroll', clicks: [
         { do: 'Run that month\'s payroll as usual.', see: 'The Commission column shows each salesperson\'s amount; the journal books it to Sales Commissions.' },
+      ] },
+    ] },
+  { id: 'checkin', area: 'People', title: 'Daily check-in to payroll and timesheets', who: 'Staff, then HR', minEdition: 'business',
+    intro: 'Clock in and out every day; at month end the late arrivals, absences and overtime go to payroll, and site hours go to project timesheets.',
+    steps: [
+      { title: 'Every day', screen: 'hr:checkins', clicks: [
+        { do: 'Each person checks in on arrival and checks out when they leave.' },
+      ] },
+      { title: 'Month end', screen: 'hr:checkins', clicks: [
+        { do: 'Click Update attendance for payroll, and Add to timesheet for site hours.' },
+      ] },
+      { title: 'Payroll', screen: 'hr:payroll', clicks: [
+        { do: 'Prepare the payroll run.', see: 'Unpaid absence is deducted and overtime paid from the check-ins.' },
       ] },
     ] },
   { id: 'hiring', area: 'People', title: 'Hire someone new', who: 'HR, with the hiring manager', minEdition: 'business',

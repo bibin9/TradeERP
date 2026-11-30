@@ -4,6 +4,7 @@ import { fxTag } from './currency'
 import type { Account, Bill, Data, Payment } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
+import { ADV_ACC, termsOnCreate } from './terms'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
 
@@ -22,6 +23,7 @@ export const CHART: Account[] = [
   { code: '1200', name: 'Accounts Receivable', type: 'Asset', system: true },
   { code: '1260', name: 'Staff Advances', type: 'Asset', system: true },
   { code: '1270', name: 'Post-Dated Cheques Received', type: 'Asset', system: true },
+  { code: '1280', name: 'Advances to Suppliers', type: 'Asset', system: true },
   { code: '1300', name: 'Inventory', type: 'Asset', system: true },
   { code: '1350', name: 'Goods in Transit', type: 'Asset', system: true },
   { code: '1410', name: 'VAT Input (Recoverable)', type: 'Asset', system: true },
@@ -69,7 +71,7 @@ export const CHART: Account[] = [
   { code: '6970', name: 'Inter-company Charges', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco' | 'advance'
 export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
@@ -161,6 +163,11 @@ export function journalFor(idx: Index): JournalEntry[] {
     const party = p.kind === 'receipt' || p.kind === 'refund' ? idx.customers.get(p.partyId)?.name : p.kind === 'supplier' ? idx.suppliers.get(p.partyId)?.name : 'Staff (WPS)'
     const lines = p.kind === 'receipt' ? [L(p.bankAccount, p.amount), L(ACC.ar, 0, p.amount)] : p.kind === 'refund' ? [L(ACC.ar, p.amount), L(p.bankAccount, 0, p.amount)] : p.kind === 'supplier' ? [L(ACC.ap, p.amount), L(p.bankAccount, 0, p.amount)] : [L(ACC.salaries, p.amount), L(p.bankAccount, 0, p.amount)]
     out.push({ id: p.id, date: p.date, docNo: p.no, ref: p.ref, memo: `${p.kind === 'receipt' ? 'Receipt from' : p.kind === 'refund' ? 'Refund to' : p.kind === 'supplier' ? 'Payment to' : 'Salary transfer:'} ${party}`, source: { kind: 'payment', id: p.id }, lines })
+  }
+  for (const a of d.supplierAdvances ?? []) {
+    const name = idx.suppliers.get(a.supplierId)?.name ?? a.supplierId
+    out.push({ id: a.id, date: a.date, docNo: a.no, ref: a.note, memo: `Advance paid to ${name}`, source: { kind: 'advance', id: a.id }, lines: [L(ADV_ACC, a.amount), L(a.bankAccount, 0, a.amount)] })
+    for (const r of a.recoveries) out.push({ id: r.id, date: r.date, docNo: a.no, ref: d.bills.find(b => b.id === r.billId)?.no ?? '', memo: `Advance recovered from bill: ${name}`, source: { kind: 'advance', id: a.id }, lines: [L(ACC.ap, r.amount), L(ADV_ACC, 0, r.amount)] })
   }
   for (const r of d.payrolls) {
     if (r.status === 'Draft' || !r.approvedOn) continue
@@ -351,6 +358,7 @@ export function createBillFromPO(d: Data, poId: string, p: { supplierRef: string
   const terms = sup?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: po.supplierId,
     branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no + (returned ? ` less returns ${prns.map(r => r.no).join(', ')}` : ''), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'goods' as const } : {}), ...fxTag(d, sup, date) }
+  termsOnCreate(d, bill, sup)
   for (const r of prns) { r.billId = bill.id; r.applied = 0 }
   // three-way match: compare the supplier's own invoice total with PO price × quantity received
   if (p.supplierTotal !== undefined && p.supplierTotal > 0) {
@@ -374,6 +382,7 @@ export function createExpenseBill(d: Data, p: { supplierId: string; supplierRef:
   const terms = sup?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: p.supplierId, branchId: p.branchId ?? 'BR-DXB',
     receiptIds: [], expenseAccount: p.account, memo: p.memo.trim(), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'services' as const } : {}), ...fxTag(d, sup, date) }
+  termsOnCreate(d, bill, sup)
   d.bills.push(bill)
   return bill
 }

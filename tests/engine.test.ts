@@ -1166,3 +1166,97 @@ test('appraisals: weights total 100, self then manager review, rating bands, pay
   assert.equal(c.status, 'Closed')
   assert.throws(() => R.setGoals(d, c.id, free.id, [{ title: 'X', weight: 100 }], 'L', 'u5'), /closed/)
 })
+
+test('supplier advances: paid to 1280, recovered at a share of each bill, never more than is left, books balance; payment terms split documents into instalments', async () => {
+  const R = await import('../src/lib/terms')
+  const A = await import('../src/lib/accounting')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData()
+  const T = today()
+  const sup = d.suppliers.find(s => !s.internal && s.vatTreatment !== 'overseas' && !R.advances(d).some(a => a.supplierId === s.id))!
+  assert.throws(() => R.payAdvance(d, { supplierId: sup.id, amount: 1000, bankAccount: '1110', recoveryPct: 0 }, 'u2'), /1% to 100%/)
+  const adv = R.payAdvance(d, { supplierId: sup.id, amount: 10000, bankAccount: '1110', recoveryPct: 25, date: addDays(T, -5) }, 'u2')
+  const bill = A.createExpenseBill(d, { supplierId: sup.id, supplierRef: 'ADV-T1', account: '6750', net: 20000, date: addDays(T, -2), memo: 'Progress 1' })
+  assert.equal(R.suggestedRecovery(adv, bill), 5250) // 25% of 21,000
+  assert.ok(R.recoverableBills(d, adv).some(b => b.id === bill.id))
+  assert.throws(() => R.recoverAdvance(d, adv.id, bill.id, 12000, 'u2'), /Only AED 10000.00/)
+  R.recoverAdvance(d, adv.id, bill.id, undefined, 'u2')
+  assert.equal(R.advLeft(adv), 4750)
+  assert.equal(A.billBalance(bill), 15750)
+  assert.throws(() => R.recoverAdvance(d, adv.id, bill.id, 100, 'u2'), /already recovered/)
+  const bill2 = A.createExpenseBill(d, { supplierId: sup.id, supplierRef: 'ADV-T2', account: '6750', net: 40000, date: addDays(T, -1), memo: 'Progress 2' })
+  assert.equal(R.suggestedRecovery(adv, bill2), 4750, 'capped by what is left of the advance')
+  R.recoverAdvance(d, adv.id, bill2.id, undefined, 'u2')
+  assert.equal(R.advLeft(adv), 0)
+  // the books: 1280 carries only what is left, and the trial balance still balances
+  const idx = buildIndex(d)
+  const tb = A.trialBalance(idx, A.journalFor(idx), '2099-12-31')
+  const dr = tb.rows.reduce((s, r) => s + r.debit, 0), cr = tb.rows.reduce((s, r) => s + r.credit, 0)
+  assert.ok(Math.abs(dr - cr) < 0.01)
+  const left = R.advances(d).reduce((s, a) => s + R.advLeft(a), 0)
+  const r1280 = tb.rows.find(r => r.code === '1280')
+  assert.ok(Math.abs((r1280 ? r1280.debit - r1280.credit : 0) - left) < 0.01)
+  // a PO advance cannot be more than the order is worth
+  const po = d.pos.find(p => p.status !== 'Awaiting approval')!
+  assert.throws(() => R.payAdvance(d, { supplierId: po.supplierId, poId: po.id, amount: 1e9, bankAccount: '1110', recoveryPct: 100 }, 'u2'), /more than the order is worth/)
+
+  // payment terms
+  assert.throws(() => R.saveTerms(d, { name: 'Bad', lines: [{ label: 'A', pct: 60, days: 0 }, { label: 'B', pct: 30, days: 30 }] }, 'u2'), /add up to 90%/)
+  assert.throws(() => R.saveTerms(d, { name: 'Order', lines: [{ label: 'A', pct: 50, days: 30 }, { label: 'B', pct: 50, days: 0 }] }, 'u2'), /date order/)
+  const terms = R.saveTerms(d, { name: 'Test 30/70', lines: [{ label: 'Deposit', pct: 30, days: 0 }, { label: 'Balance', pct: 70, days: 45 }] }, 'u2')
+  const sup2 = d.suppliers.find(s => !s.internal && s.id !== sup.id && s.vatTreatment !== 'overseas')!
+  R.assignTerms(d, 'supplier', sup2.id, terms.id, 'u2')
+  const b3 = A.createExpenseBill(d, { supplierId: sup2.id, supplierRef: 'PT-1', account: '6700', net: 1000, date: addDays(T, -10), memo: 'Terms test' })
+  assert.equal(b3.termsId, terms.id)
+  assert.equal(b3.dueDate, addDays(b3.date, 45))
+  let s = R.schedule(d, b3, T)
+  assert.deepEqual(s.map(i => i.amount), [315, 735])
+  assert.equal(s[0].status, 'Overdue'); assert.equal(s[1].status, 'Due')
+  A.paySupplier(d, { supplierId: sup2.id, amount: 400, bankAccount: '1110', billIds: [b3.id] })
+  s = R.schedule(d, b3, T)
+  assert.equal(s[0].status, 'Paid'); assert.equal(s[1].paid, 85); assert.equal(s[1].status, 'Part paid')
+  assert.ok(R.openInstalments(d, T).some(r => r.doc.id === b3.id && r.n === 2))
+  assert.throws(() => R.applyTermsTo(d, 'bill', b3.id, terms.id, 'u2'), /part paid/)
+})
+
+test('check-in: late against the shift, hours less a break, overtime; the month feeds attendance and payroll; site hours become timesheets', async () => {
+  const C = await import('../src/lib/checkin')
+  const H = await import('../src/lib/hr')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData()
+  const T = today()
+  assert.ok(C.checkins(d).length > 20, 'seeded check-ins this month')
+  const e = d.employees.find(x => x.status !== 'Left' && x.joinDate < addDays(T, -10) && !C.checkins(d).some(c => c.empId === x.id) && !d.leaves.some(l => l.empId === x.id && l.status === 'Approved' && l.from <= T && l.to >= addDays(T, -10)))!
+  // a weekday in the past ten days
+  let day = addDays(T, -3); while ([0, 6].includes(new Date(day + 'T00:00:00Z').getUTCDay())) day = addDays(day, -1)
+  assert.throws(() => C.checkIn(d, { empId: e.id, date: addDays(T, 1), time: '09:00' }, 'u5'), /future/)
+  assert.throws(() => C.checkIn(d, { empId: e.id, date: day, time: '9am' }, 'u5'), /HH:MM/)
+  const c = C.checkIn(d, { empId: e.id, date: day, time: '09:25' }, 'u5') // office shift 09:00 to 18:00
+  assert.throws(() => C.checkIn(d, { empId: e.id, date: day, time: '09:30' }, 'u5'), /already checked in/)
+  assert.throws(() => C.checkOut(d, c.id, '08:00', 'u5'), /after check-in/)
+  const f = C.checkOut(d, c.id, '20:25', 'u5')
+  assert.equal(f.late, true); assert.equal(f.lateBy, 25)
+  assert.equal(f.hours, 10) // 11 hours less a one-hour break
+  assert.equal(f.ot, 2) // shift is 8 working hours
+  const month = day.slice(0, 7)
+  const m = C.monthFromCheckins(d, e.id, month, T)
+  assert.equal(m.present, 1); assert.equal(m.late, 1); assert.equal(m.otHours, 2)
+  assert.ok(m.absent >= 1)
+  const n = C.syncAttendance(d, month, 'u5', T)
+  assert.ok(n >= 1)
+  const att = H.attendanceFor(d, e.id, month)!
+  assert.equal(att.late, 1); assert.equal(att.otHours, 2); assert.equal(att.absent, m.absent)
+  // payroll pays the overtime and deducts the absence
+  const line = H.computeLine(d, e, month)
+  assert.ok(line.overtime > 0 && line.absenceDeduction > 0)
+  // site hours on a project become a billable timesheet entry, once
+  const pr = (d.projects ?? []).find(p => p.status === 'Open' && p.start <= day)
+  if (pr) {
+    const e2 = d.employees.find(x => x.status !== 'Left' && x.id !== e.id && x.joinDate < day && !C.checkins(d).some(c2 => c2.empId === x.id && c2.date === day) && !H.onLeave(d, x.id, day))!
+    const s = C.checkIn(d, { empId: e2.id, date: day, time: '07:00', projectId: pr.id, source: 'Mobile' }, 'u5')
+    C.checkOut(d, s.id, '16:00', 'u5')
+    const ts = C.toTimesheet(d, s.id, 'u5')
+    assert.equal(ts.hours, 8); assert.equal(ts.billable, true); assert.equal(ts.projectId, pr.id)
+    assert.throws(() => C.toTimesheet(d, s.id, 'u5'), /Already on the timesheet/)
+  }
+})

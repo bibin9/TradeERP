@@ -1,3 +1,4 @@
+import { termsOnCreate } from './terms'
 import { fxTag } from './currency'
 import { wfGuard } from './customize'
 import type {
@@ -253,6 +254,7 @@ export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]
   const vat = round2(net * rate)
   const branchId = d.warehouses.find(w => w.id === so.wh)!.branchId
   const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliveryNo: no, ...(rate === 0 ? { zeroRated: true } : {}), ...fxTag(d, cust, date) }
+  termsOnCreate(d, inv, cust)
   d.invoices.push(inv)
   so.deliveries = [...deliveriesOf(so), { event, invoiceId: inv.id }]
   if (!so.delivery) { so.delivery = event; so.invoiceId = inv.id }

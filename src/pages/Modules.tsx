@@ -24,6 +24,8 @@ import { PickListsPage } from './Picking'
 import { SubcontractingPage } from './Subcontracting'
 import { ContactsPage, CampaignsPage } from './Crm'
 import { RecruitmentPage, AppraisalsPage } from './Talent'
+import { SupplierAdvancesPage, PaymentTermsPage } from './Terms'
+import { CheckinPage } from './Checkin'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -356,6 +358,9 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/period-close': return <PeriodClosePage />
     case 'hr/claims': return <ClaimsPage />
     case 'hr/shifts': return <ShiftsPage />
+    case 'procurement/advances': return <SupplierAdvancesPage />
+    case 'finance/payment-terms': return <PaymentTermsPage />
+    case 'hr/checkins': return <CheckinPage />
     case 'hr/recruitment': return <RecruitmentPage />
     case 'hr/appraisals': return <AppraisalsPage />
     case 'manufacturing/boms': return <BOMsPage />

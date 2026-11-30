@@ -356,6 +356,22 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   review, a manager review with comments, a rating band and a suggested pay rise (8%, 5%, 3% or none) applied once to
   basic salary. Seeded: a Sales Executive and a Storekeeper opening with six applicants, and this year's review cycle
   with three reviews complete, two waiting for the manager and three waiting for a self review.
+- **Supplier advances and payment instalments (Procurement › Supplier Advances, Finance › Payment Terms; Business and
+  Enterprise):** ideas from ERPNext's Advance Payment and Payment Terms Template, common in contracting. *Supplier
+  advances*: pay a supplier or subcontractor up front against a PO or project (Dr Advances to Suppliers 1280, Cr bank),
+  capped at the PO value. Each advance carries a recovery %, and the screen suggests how much to take back from each
+  new bill (Dr Payables, Cr 1280) until nothing is left. *Payment terms* (under More): templates that split a bill or
+  invoice into instalments by % and days (they must add up to 100%), set as a customer or supplier default so new
+  documents pick them up, or applied to one open document. The schedule shows each instalment as Due, Overdue, Part
+  paid or Paid, with payments counted against the earliest first. Seeded: Net 30, a contract 40/50/10 retention
+  template on one customer invoice, a 50/50 subcontractor template, a subcontractor advance part recovered on one progress bill with the next one waiting,
+  and a 30% advance on an open PO.
+- **Attendance check-in (HR › Check-in; Business and Enterprise):** ideas from ERPNext's Employee Checkin. Staff check
+  in and out from a device, a phone on site or by hand. Each day shows the shift from the roster, late arrival (over 10
+  minutes' grace), hours worked (less a one-hour break on long days) and overtime. **Update attendance** writes the
+  month's present, absent, leave and late days into Attendance, which payroll uses, and a site day can be added to the
+  project timesheet in one click. Seeded: four warehouse and logistics staff this month, one on mobile at a project
+  site, with today's check-ins still open.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

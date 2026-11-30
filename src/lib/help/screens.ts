@@ -229,6 +229,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Type each charge and how to spread it (by value or by quantity). Save.', see: 'The items\' average cost goes up by their share.' },
     ] },
   ], terms: ['Landed cost'] },
+  'procurement:advances': { purpose: 'Money you pay a supplier or subcontractor before their bill: a mobilisation advance on a contract, or a deposit before an import ships. The advance is kept as money they owe you back, and is recovered from their bills so you never pay twice.', steps: [
+    { title: 'Pay the advance', clicks: [
+      { do: 'Click Pay an advance. Choose the supplier and, for an import, the purchase order.' },
+      { do: 'Enter the amount and how much of each bill recovers it: 100% to take it all from the next bill, or a share such as 20% for a subcontractor\'s progress bills.', see: 'The bank goes down and Advances to Suppliers goes up.' },
+    ] },
+    { title: 'Recover it from their bills', clicks: [
+      { do: 'When their bill is booked, open the advance. Their open bills are listed with the amount to recover worked out.' },
+      { do: 'Check the amount and click Recover.', see: 'The bill needs that much less cash, and the advance shows what is left to recover.' },
+      { do: 'Pay the rest of the bill as usual from Supplier Payments.' },
+    ] },
+  ], mistakes: ['Paying the full bill before recovering the advance: the supplier is then paid twice. Recover first, then pay what is left.', 'Recovering 100% from a progress bill when the contract says 20%: the subcontractor runs short of cash and the account no longer matches the contract.'], flows: ['advance'], terms: ['Supplier advance', 'Advance recovery'] },
   'procurement:scorecards': { purpose: 'Each supplier scored out of 100: on time 40, quality 30, quantity filled 20 and price 10. Grades A to D help you pick suppliers.', steps: [
     { title: 'Read the scores', clicks: [{ do: 'Click a supplier to see their late orders, rejected goods and price history.' }] },
   ], terms: ['Supplier scorecard'] },
@@ -359,6 +370,20 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Set the dates and click Print statement, or email it.' },
     ] },
   ], terms: ['Statement of account', 'Aging'] },
+  'finance:payment-terms': { purpose: 'Split an invoice or bill into instalments with their own due dates, such as 40% on invoice, 50% at 60 days and 10% retention at 180 days. Common in contracting, where clients pay in stages and hold back retention.', steps: [
+    { title: 'Set up the terms', clicks: [
+      { do: 'Click New payment terms. Name them and add each instalment with its percentage and the days after the invoice date.', see: 'The percentages must add up to 100%.' },
+      { do: 'Click Save terms.' },
+    ] },
+    { title: 'Give them to a customer or supplier', clicks: [
+      { do: 'Under Terms, choose customer or supplier, the company and the terms, then click Save.', see: 'Their new invoices or bills follow the terms. The due date becomes the last instalment\'s.' },
+      { do: 'To change one invoice or bill that is not paid yet, click its row below, choose the terms and click Apply.' },
+    ] },
+    { title: 'Follow the instalments', clicks: [
+      { do: 'Instalments not yet paid lists every open instalment, earliest first. Overdue ones show in red.' },
+      { do: 'Click a row to see the whole schedule.', see: 'Money received or paid is applied to the earliest instalment first.' },
+    ] },
+  ], mistakes: ['Changing a customer\'s terms and expecting old invoices to change: only new ones follow. Apply the terms to an unpaid invoice here if needed.', 'Forgetting retention: the last 5 to 10% on a contract is often due months later, so it stays open on purpose.'], flows: ['instalments'], terms: ['Payment terms', 'Instalment', 'Retention'] },
   'finance:reminders': { purpose: 'Chase customers who are late paying, in three steps that get firmer each time: a friendly reminder, a firm reminder and a final notice. The screen works out who is due which step today.', steps: [
     { title: 'See who to chase', clicks: [
       { do: 'Read the Overdue customers list. Customers due a reminder today are at the top, with the step they are due in the Next step column.' },
@@ -508,6 +533,19 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'For mission visas, click Renew 90 days or Start mission visa.' },
     ] },
   ], flows: ['visas'], terms: ['Emirates ID', 'Mission visa'] },
+  'hr:checkins': { purpose: 'Staff clock in and out each day: on the warehouse device, the mobile app on site, or here by hand. Each day is checked against their shift, so late arrivals and overtime are counted for you and flow into payroll.', steps: [
+    { title: 'Clock in and out', clicks: [
+      { do: 'Under Today, type the time (it starts at the current time) and click Check in for the person.', see: 'The status shows In, or Late if they arrived more than 10 minutes after their shift started.' },
+      { do: 'At the end of the day, click Check out.', see: 'Hours worked appear, less a one-hour break on days over six hours.' },
+    ] },
+    { title: 'Send the month to payroll', clicks: [
+      { do: 'Under Month from check-ins, check the days absent, late arrivals and overtime for each person.' },
+      { do: 'Click Update attendance for payroll.', see: 'The Attendance screen and the next payroll run use these numbers: unpaid absence is deducted and overtime paid at 1.25×.' },
+    ] },
+    { title: 'Bill site hours', clicks: [
+      { do: 'Check-ins made on a project site are listed under Site hours. Click Add to timesheet.', see: 'The hours go on the project as billable time.' },
+    ] },
+  ], mistakes: ['Updating attendance after the month\'s payroll is approved: it is locked by then. Update it before Finance approves the run.', 'Checking someone in on a day of approved leave: it is refused, because they are on leave.'], flows: ['checkin'], terms: ['Check-in', 'Late arrival', 'Overtime'] },
   'hr:attendance': { purpose: 'A monthly summary per employee. Unpaid absences and overtime flow into payroll.', steps: [
     { title: 'Correct a number', clicks: [{ do: 'Double-click a number, type the right value and press Enter.' }] },
   ], flows: ['payroll'] },
