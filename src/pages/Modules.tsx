@@ -1,3 +1,5 @@
+import { compareRFQ } from '../lib/buying'
+import { userName } from '../lib/approvals'
 import { useMemo, useState } from 'react'
 import { Plus, Search, Eye, ArrowLeftRight, ShoppingCart } from 'lucide-react'
 import { InlineNumber, DensityToggle } from '../components/TableBits'
@@ -129,6 +131,47 @@ function GoodsReceipts() {
     cols={[{ key: 'no', label: 'GRN' }, { key: 'date', label: 'Received', type: 'date' }, { key: 'po', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'wh', label: 'Warehouse' }, { key: 'lines', label: 'Lines' }, { key: 'value', label: 'Net value', type: 'aed', total: true }]} />
 }
 
+function MaterialRequests() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('Open')
+  const open = (st: string) => ['Awaiting approval', 'Approved', 'Partly fulfilled'].includes(st)
+  const rows: Row[] = [...idx.data.materialRequests].reverse().filter(m => scope.has(m.wh) && (tab === 'All' || (tab === 'Open' ? open(m.status) : m.status === tab))).map(m => ({
+    _id: m.id, no: m.no, date: m.date, needed: m.neededBy, wh: idx.whs.get(m.wh)?.name, purpose: m.purpose, by: userName(idx.data, m.requestedBy),
+    lines: m.lines.map(l => `${l.qty} × ${l.sku}`).join(', '), status: m.status }))
+  return <ListPage title="Material Requests" sub="Branches and sites ask for items. Once approved, fill them from a warehouse with spare stock or request supplier quotes." rows={rows} onRow={r => openDrawer({ kind: 'mr', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['Open', 'Awaiting approval', 'Fulfilled', 'Rejected', 'All'] }}
+    actions={<Btn perm={['procurement', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'mr-new' })} data-testid="mr-new">New material request</Btn>}
+    cols={[{ key: 'no', label: 'Request' }, { key: 'date', label: 'Raised', type: 'date' }, { key: 'needed', label: 'Needed by', type: 'date' }, { key: 'wh', label: 'For' }, { key: 'purpose', label: 'Purpose' }, { key: 'lines', label: 'Items' }, { key: 'by', label: 'Requested by' },
+      { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
+function SupplierQuotes() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const [tab, setTab] = useState('Open')
+  const rows: Row[] = [...idx.data.rfqs].reverse().filter(r => scope.has(r.wh) && (tab === 'All' || r.status === tab)).map(r => {
+    const c = compareRFQ(idx.data, r)
+    return { _id: r.id, no: r.no, date: r.date, due: r.dueDate, wh: idx.whs.get(r.wh)?.name, items: r.lines.length, suppliers: r.supplierIds.length, quoted: new Set(r.offers.map(o => o.supplierId)).size,
+      best: c.best ? `${idx.suppliers.get(c.best)?.name}` : '', bestTotal: c.suppliers.find(s => s.supplierId === c.best)?.total ?? 0, awarded: r.award ? idx.suppliers.get(r.award.supplierId)?.name : '', status: r.status }
+  })
+  return <ListPage title="Supplier Quotes" sub="Requests for quotation sent to several suppliers, with their prices compared side by side." rows={rows} onRow={r => openDrawer({ kind: 'rfq', id: r._id })}
+    tabs={{ value: tab, set: setTab, options: ['Open', 'Awarded', 'Cancelled', 'All'] }}
+    actions={<Btn perm={['procurement', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'rfq-new' })} data-testid="rfq-new">New request for quotation</Btn>}
+    cols={[{ key: 'no', label: 'RFQ' }, { key: 'date', label: 'Sent', type: 'date' }, { key: 'due', label: 'Due', type: 'date' }, { key: 'wh', label: 'Deliver to' }, { key: 'items', label: 'Items', type: 'num' },
+      { key: 'quoted', label: 'Quotes in', render: r => `${r.quoted} of ${r.suppliers}` }, { key: 'best', label: 'Lowest offer' }, { key: 'bestTotal', label: 'Lowest total', type: 'aed' }, { key: 'awarded', label: 'Awarded to' },
+      { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
+}
+function PurchaseReturns() {
+  const { idx, openDrawer } = useApp()
+  const scope = useWhScope()
+  const rows: Row[] = [...idx.data.purchaseReturns].reverse().filter(r => scope.has(r.wh)).map(r => ({
+    _id: r.id, no: r.no, dn: r.debitNoteNo, date: r.date, po: idx.data.pos.find(p => p.id === r.poId)?.no, supplier: idx.suppliers.get(r.supplierId)?.name, reason: r.reason,
+    lines: r.lines.map(l => `${l.qty} × ${l.sku}`).join(', '), total: r.total, treatment: r.mode === 'debit-note' ? 'Set off against bill' : r.billId ? 'Deducted on bill' : 'Off next bill' }))
+  return <ListPage title="Purchase Returns" sub="Goods sent back to suppliers, each with a debit note. Start a return from the purchase order." rows={rows} onRow={r => openDrawer({ kind: 'prn', id: r._id })}
+    cols={[{ key: 'no', label: 'Return' }, { key: 'dn', label: 'Debit note' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'po', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'lines', label: 'Items' }, { key: 'reason', label: 'Reason' },
+      { key: 'total', label: 'Debit note total', type: 'aed', total: true }, { key: 'treatment', label: 'Treatment' }]} />
+}
+
 /* ---------------- Sales ---------------- */
 function Enquiries() {
   const { idx, openDrawer } = useApp()
@@ -249,6 +292,9 @@ export function ModulePage({ route }: { route: Route }) {
     case 'inventory/transfers': return <Transfers />
     case 'procurement/orders': return <PurchaseOrders />
     case 'procurement/receipts': return <GoodsReceipts />
+    case 'procurement/requests': return <MaterialRequests />
+    case 'procurement/rfqs': return <SupplierQuotes />
+    case 'procurement/returns': return <PurchaseReturns />
     case 'sales/enquiries': return <Enquiries />
     case 'sales/quotations': return <Quotations />
     case 'sales/orders': return <SalesOrders />

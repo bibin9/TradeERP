@@ -5,12 +5,16 @@ import { Drawer, Section, KV, StatusBadge, Field, DocStepper, AsideBlock, AsideR
 import { Btn, Postings, Actions } from './common'
 import { billBalance, createBillFromPO, createExpenseBill, paySupplier, unbilledReceipts, addJournal, ACC } from '../lib/accounting'
 import { fmtAED, fmtDate, today, round2 } from '../lib/util'
+import { releaseHold } from '../lib/buying'
+import { ShieldAlert } from 'lucide-react'
+import { History } from '../components/Approvals'
 import { VAT_RATE } from '../lib/engine'
 
 const banks = (accounts: { code: string; name: string; bank?: boolean }[]) => accounts.filter(a => a.bank)
 
 export function BillView({ id }: { id: string }) {
-  const { idx, openDrawer } = useApp()
+  const { idx, openDrawer, act, user, busy } = useApp()
+  const [note, setNote] = useState('')
   const b = idx.data.bills.find(x => x.id === id)
   if (!b) return <Drawer title="Bill not found"><p>This bill no longer exists.</p></Drawer>
   const bal = billBalance(b)
@@ -18,14 +22,19 @@ export function BillView({ id }: { id: string }) {
   const po = b.poId ? idx.data.pos.find(p => p.id === b.poId) : undefined
   const pays = idx.data.payments.filter(p => p.allocations.some(a => a.docId === b.id))
   return (
-    <Drawer wide title={<>{b.no} <StatusBadge status={bal <= 0 ? 'Paid' : late ? 'Overdue' : 'Open'} /></>} subtitle={<>{idx.suppliers.get(b.supplierId)?.name} · supplier invoice {b.supplierRef}</>}
+    <Drawer wide title={<>{b.no} <StatusBadge status={b.hold ? 'On hold' : bal <= 0 ? 'Paid' : late ? 'Overdue' : 'Open'} /></>} subtitle={<>{idx.suppliers.get(b.supplierId)?.name} · supplier invoice {b.supplierRef}</>}
       head={<DocStepper steps={[{ label: 'Goods received', sub: po ? po.no : 'Expense bill', state: 'done' }, { label: 'Billed', sub: fmtDate(b.date), state: 'done' }, { label: 'Due', sub: fmtDate(b.dueDate), state: bal <= 0 || late ? 'done' : 'current' }, { label: 'Paid', sub: bal <= 0 ? 'Settled' : `${fmtAED(bal)} open`, state: bal <= 0 ? 'done' : 'todo' }]} />}
-      aside={<AsideBlock title="Amounts"><AsideRow label="Net">{fmtAED(b.net)}</AsideRow><AsideRow label="VAT 5%">{fmtAED(b.vat)}</AsideRow><AsideRow label="Total">{fmtAED(b.total)}</AsideRow><AsideRow label="Paid">{fmtAED(b.paid)}</AsideRow><AsideRow label="Balance">{fmtAED(bal)}</AsideRow></AsideBlock>}
-      footer={bal > 0 ? <Actions><Btn perm={['finance', 'post']} variant="primary" onClick={() => openDrawer({ kind: 'supplier-pay', supplierId: b.supplierId, billId: b.id })} data-testid="bill-pay">Pay this bill</Btn></Actions> : undefined}>
+      aside={<AsideBlock title="Amounts"><AsideRow label="Net">{fmtAED(b.net)}</AsideRow><AsideRow label="VAT 5%">{fmtAED(b.vat)}</AsideRow><AsideRow label="Total">{fmtAED(b.total)}</AsideRow><AsideRow label="Paid">{fmtAED(b.paid)}</AsideRow>{b.credits ? <AsideRow label="Debit notes">{fmtAED(b.credits)}</AsideRow> : null}{b.supplierTotal ? <AsideRow label="Supplier's invoice">{fmtAED(b.supplierTotal)}</AsideRow> : null}<AsideRow label="Balance">{fmtAED(bal)}</AsideRow></AsideBlock>}
+      footer={bal > 0 && !b.hold ? <Actions><Btn perm={['finance', 'post']} variant="primary" onClick={() => openDrawer({ kind: 'supplier-pay', supplierId: b.supplierId, billId: b.id })} data-testid="bill-pay">Pay this bill</Btn></Actions> : undefined}>
+      {b.hold && <div className="approval-box pending" data-testid="bill-hold"><div className="ab-head"><ShieldAlert size={17} aria-hidden /><b>On hold: three-way match failed</b></div>
+        <p className="small">{b.hold}. It cannot be paid until Finance checks the supplier's invoice against the PO and the goods received.</p>
+        <div className="ab-actions"><input value={note} onChange={e => setNote(e.target.value)} placeholder="Why the difference is acceptable" aria-label="Release note" data-testid="hold-note" />
+          <Btn perm={['finance', 'post']} variant="primary" disabled={busy} onClick={() => act(d => releaseHold(d, b.id, user, note), `${b.no} released for payment.`)} data-testid="hold-release">Release for payment</Btn></div></div>}
       <KV items={[['Bill date', fmtDate(b.date)], ['Due date', fmtDate(b.dueDate)], ['Branch', idx.branches.get(b.branchId)?.name ?? ''], ['Description', b.memo || '—']]} />
       {po && <p><button className="link" onClick={() => openDrawer({ kind: 'po', id: po.id })}>Open {po.no}</button> · covers {b.receiptIds.length} goods receipt{b.receiptIds.length === 1 ? '' : 's'}</p>}
       {pays.length > 0 && <Section title="Payments">{pays.map(p => <div key={p.id} className="wh-row"><span><b>{p.no}</b> · {fmtDate(p.date)}</span><span>{fmtAED(p.allocations.find(a => a.docId === b.id)?.amount ?? 0)}</span></div>)}</Section>}
       <Section title="Finance posting"><Postings sourceId={b.id} /></Section>
+      <History docId={b.id} />
     </Drawer>
   )
 }
@@ -41,12 +50,14 @@ export function BillNew({ poId }: { poId?: string }) {
   const [account, setAccount] = useState('6200')
   const [net, setNet] = useState('')
   const [memo, setMemo] = useState('')
+  const [supTotal, setSupTotal] = useState('')
   const open = po ? unbilledReceipts(idx.data, po) : []
   const poDoc = idx.data.pos.find(p => p.id === po)
+  const returnedOff = round2(idx.data.purchaseReturns.filter(r => r.poId === po && r.mode === 'before-bill' && !r.billId).reduce((s, r) => s + r.net, 0))
   const poNet = round2(open.reduce((s, r) => s + r.lines.reduce((t, l) => t + l.qty * (poDoc?.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0), 0))
   const save = () => {
-    let id = ''
-    const ok = mode === 'po' ? act(d => { id = createBillFromPO(d, po, { supplierRef: ref, date }).id }, 'Bill recorded and matched to the goods receipts.')
+    let id = '', held = false
+    const ok = mode === 'po' ? act(d => { const b = createBillFromPO(d, po, { supplierRef: ref, date, supplierTotal: supTotal ? Number(supTotal) : undefined }); id = b.id; held = !!b.hold }, () => held ? "Bill recorded but put on hold: the supplier's total does not match the PO and goods received." : 'Bill recorded and matched against the PO and goods receipts.')
       : act(d => { id = createExpenseBill(d, { supplierId: sup, supplierRef: ref, account, net: Number(net), date, memo }).id }, 'Expense bill recorded.')
     if (ok) openDrawer({ kind: 'bill', id }, true)
   }
@@ -56,7 +67,8 @@ export function BillNew({ poId }: { poId?: string }) {
       <div className="form-grid">
         {mode === 'po' ? <>
           <Field label="Purchase order" wide><select value={po} onChange={e => setPo(e.target.value)} data-testid="bill-po">{!billable.length && <option value="">No unbilled receipts</option>}{billable.map(p => <option key={p.id} value={p.id}>{p.no} · {idx.suppliers.get(p.supplierId)?.name} · {unbilledReceipts(idx.data, p.id).length} receipt(s)</option>)}</select></Field>
-          <div className="field-wide muted small">Matches {open.length} unbilled goods receipt{open.length === 1 ? '' : 's'}: net {fmtAED(poNet)}, VAT {fmtAED(round2(poNet * VAT_RATE))}, total <b>{fmtAED(round2(poNet * (1 + VAT_RATE)))}</b>.</div>
+          <div className="field-wide muted small">Matches {open.length} unbilled goods receipt{open.length === 1 ? '' : 's'}: net {fmtAED(poNet)}, VAT {fmtAED(round2(poNet * VAT_RATE))}, total <b>{fmtAED(round2(poNet * (1 + VAT_RATE)))}</b>{returnedOff > 0 && <> less returns of {fmtAED(returnedOff)} net</>}.</div>
+          <Field label="Total on supplier's invoice" hint="Three-way match: a difference holds the bill for Finance"><input type="number" min={0} step="0.01" value={supTotal} onChange={e => setSupTotal(e.target.value)} placeholder={String(round2((poNet - returnedOff) * (1 + VAT_RATE)))} data-testid="bill-supplier-total" /></Field>
         </> : <>
           <Field label="Supplier"><select value={sup} onChange={e => setSup(e.target.value)}>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           <Field label="Expense account"><select value={account} onChange={e => setAccount(e.target.value)}>{idx.data.accounts.filter(a => a.type === 'Expense' && !a.system || ['1500', '1510'].includes(a.code)).map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></Field>

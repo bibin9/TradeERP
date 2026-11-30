@@ -13,7 +13,7 @@ export function nextNo(d: Data, prefix: string, width = 4): string {
   d.counters[prefix] = (d.counters[prefix] ?? 0) + 1
   return `${prefix}-${String(d.counters[prefix]).padStart(width, '0')}`
 }
-function post(d: Data, m: { date: string; sku: string; wh: string; qty: number; kind: MovementKind;
+export function post(d: Data, m: { date: string; sku: string; wh: string; qty: number; kind: MovementKind;
   docType: DocType; docId: string; docNo: string; refNo: string; unitCost?: number; party?: string }) {
   d.seq += 1
   const mv: Movement = { id: `mv_${d.seq}`, seq: d.seq, ...m }
@@ -254,6 +254,13 @@ export function buildIndex(data: Data): Index {
       const c = m.unitCost ?? st.avg
       st.avg = st.qty <= 0 ? c : (st.qty * st.avg + m.qty * c) / (st.qty + m.qty)
       st.qty += m.qty
+      movCost.set(m.id, c)
+    } else if (m.kind === 'RETURN_OUT') {
+      // goods sent back to the supplier leave at their purchase cost
+      const c = m.unitCost ?? st.avg
+      const left = st.qty + m.qty
+      st.avg = left > 0 ? (st.qty * st.avg + m.qty * c) / left : st.avg
+      st.qty = left
       movCost.set(m.id, c)
     } else {
       movCost.set(m.id, st.avg)

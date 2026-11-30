@@ -63,6 +63,12 @@ export function journalFor(idx: Index): JournalEntry[] {
     const net = round2(r.lines.reduce((s, l) => s + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0))
     out.push({ id: r.id, date: r.date, docNo: po.no, ref: r.no, memo: `Goods received from ${idx.suppliers.get(po.supplierId)?.name}`, source: { kind: 'po', id: po.id }, lines: [L(ACC.inventory, net), L(ACC.grni, 0, net)] })
   }
+  for (const r of d.purchaseReturns) {
+    const sup = idx.suppliers.get(r.supplierId)?.name
+    // billed: debit note reduces what we owe. Not billed yet: reduces goods received not invoiced.
+    const lines = r.mode === 'debit-note' ? [L(ACC.ap, r.total), L(ACC.inventory, 0, r.net), L(ACC.vatIn, 0, r.vat)] : [L(ACC.grni, r.net), L(ACC.inventory, 0, r.net)]
+    out.push({ id: r.id, date: r.date, docNo: r.no, ref: r.debitNoteNo, memo: `Returned to ${sup} · ${r.reason}`, source: { kind: 'po', id: r.poId }, lines })
+  }
   for (const t of d.transfers) {
     if (t.dispatch) { const v = round2(costOf(t.dispatch.no)); out.push({ id: t.dispatch.id, date: t.dispatch.date, docNo: t.no, ref: t.dispatch.no, memo: `Dispatched to ${idx.whs.get(t.toWh)?.name}`, source: { kind: 'transfer', id: t.id }, lines: [L(ACC.transit, v), L(ACC.inventory, 0, v)] }) }
     for (const r of t.receipts) { const v = round2(costOf(r.no)); out.push({ id: r.id, date: r.date, docNo: t.no, ref: r.no, memo: `Received at ${idx.whs.get(t.toWh)?.name}`, source: { kind: 'transfer', id: t.id }, lines: [L(ACC.inventory, v), L(ACC.transit, 0, v)] }) }
@@ -201,25 +207,36 @@ export function vatPeriods(asOf: string, n = 4) {
 }
 
 /* ---------------- AP: bills and supplier payments ---------------- */
-export const billBalance = (b: Bill) => round2(b.total - b.paid)
+export const billBalance = (b: Bill) => round2(b.total - b.paid - (b.credits ?? 0))
 /** Receipts on a PO that no bill covers yet. */
 export function unbilledReceipts(d: Data, poId: string) {
   const po = d.pos.find(p => p.id === poId); if (!po) return []
   const billed = new Set(d.bills.flatMap(b => b.receiptIds))
   return po.receipts.filter(r => !billed.has(r.id))
 }
-export function createBillFromPO(d: Data, poId: string, p: { supplierRef: string; date?: string; receiptIds?: string[] }): Bill {
+export function createBillFromPO(d: Data, poId: string, p: { supplierRef: string; date?: string; receiptIds?: string[]; supplierTotal?: number }): Bill {
   const po = d.pos.find(x => x.id === poId) ?? fail('Purchase order not found.')
   const open = unbilledReceipts(d, poId).filter(r => !p.receiptIds || p.receiptIds.includes(r.id))
   if (!open.length) fail(`Every goods receipt on ${po.no} is already billed.`)
   if (!p.supplierRef.trim()) fail("Enter the supplier's invoice number.")
   if (d.bills.some(b => b.supplierId === po.supplierId && b.supplierRef.trim().toLowerCase() === p.supplierRef.trim().toLowerCase())) fail(`Supplier invoice ${p.supplierRef} is already recorded. Duplicate bill blocked.`)
-  const net = round2(open.reduce((s, r) => s + r.lines.reduce((t, l) => t + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0), 0))
+  // goods already returned before billing are left off the bill
+  const prns = d.purchaseReturns.filter(r => r.poId === poId && r.mode === 'before-bill' && !r.billId)
+  const returned = round2(prns.reduce((s, r) => s + r.net, 0))
+  const net = round2(open.reduce((s, r) => s + r.lines.reduce((t, l) => t + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0), 0) - returned)
+  if (net <= 0) fail(`Everything received on ${po.no} has been returned. There is nothing to bill.`)
   const vat = round2(net * VAT_RATE)
   const date = p.date ?? today()
   const terms = d.suppliers.find(s => s.id === po.supplierId)?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: po.supplierId,
-    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no, net, vat, total: round2(net + vat), paid: 0 }
+    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no + (returned ? ` less returns ${prns.map(r => r.no).join(', ')}` : ''), net, vat, total: round2(net + vat), paid: 0 }
+  for (const r of prns) { r.billId = bill.id; r.applied = 0 }
+  // three-way match: compare the supplier's own invoice total with PO price × quantity received
+  if (p.supplierTotal !== undefined && p.supplierTotal > 0) {
+    bill.supplierTotal = round2(p.supplierTotal)
+    const diff = round2(bill.supplierTotal - bill.total)
+    if (Math.abs(diff) > Math.max(1, bill.total * 0.005)) bill.hold = `Supplier invoice AED ${bill.supplierTotal.toFixed(2)} does not match PO price × received quantity AED ${bill.total.toFixed(2)} (difference AED ${diff.toFixed(2)})`
+  }
   d.bills.push(bill)
   return bill
 }
@@ -240,7 +257,9 @@ const bankOk = (d: Data, code: string) => d.accounts.find(a => a.code === code &
 /** Pay one or more bills of a supplier, oldest due first. */
 export function paySupplier(d: Data, p: { supplierId: string; amount: number; bankAccount: string; date?: string; ref?: string; billIds?: string[] }): Payment {
   bankOk(d, p.bankAccount)
-  const open = d.bills.filter(b => b.supplierId === p.supplierId && billBalance(b) > 0 && (!p.billIds || p.billIds.includes(b.id))).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const held = d.bills.find(b => b.supplierId === p.supplierId && b.hold && p.billIds?.includes(b.id))
+  if (held) fail(`${held.no} is on hold: ${held.hold}. Finance must release it before it can be paid.`)
+  const open = d.bills.filter(b => b.supplierId === p.supplierId && !b.hold && billBalance(b) > 0 && (!p.billIds || p.billIds.includes(b.id))).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   const due = round2(open.reduce((s, b) => s + billBalance(b), 0))
   if (!(p.amount > 0)) fail('Enter a payment amount above zero.')
   if (p.amount > due + 0.001) fail(`Payment exceeds the open bills of AED ${due.toFixed(2)}.`)
@@ -302,6 +321,7 @@ export function payablesFromBills(idx: Index, asOf: string) {
   const billed = new Set(idx.data.bills.flatMap(b => b.receiptIds))
   let grni = 0
   for (const po of idx.data.pos) for (const r of po.receipts) if (!billed.has(r.id) && r.date <= asOf) grni += r.lines.reduce((s, l) => s + l.qty * (po.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0)
+  for (const r of idx.data.purchaseReturns) if (r.mode === 'before-bill' && !r.billId && r.date <= asOf) grni -= r.net
   return { total: round2(total), dueSoon: round2(dueSoon), overdue: round2(overdue), grni: round2(grni) }
 }
 export function cashPosition(idx: Index, entries: JournalEntry[], asOf: string) {

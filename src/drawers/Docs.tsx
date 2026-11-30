@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send } from 'lucide-react'
+import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send, Undo2 } from 'lucide-react'
 import { useApp, useScope, defaultFilters } from '../lib/store'
-import { recordPayment, unbilledReceipts } from '../lib/accounting'
+import { recordPayment, unbilledReceipts, billBalance } from '../lib/accounting'
 import { createTransfer, dispatchTransfer, receiveTransfer, receivePO, createSO, deliverSO, key, suggestQty, avgCostAsOf, invoiceBalance, VAT_RATE } from '../lib/engine'
 import { Drawer, StatusBadge, KV, Field, Section, Badge, DocStepper, AsideBlock, AsideRow, type DocNav } from '../components/ui'
 import type { DrawerSpec } from '../lib/store'
@@ -74,7 +74,7 @@ export function ItemDrawer({ sku }: { sku: string }) {
     setPrefs(p => ({ ...p, branch: 'all', warehouse: 'all' }))
     navigate({ module: 'reports', page: 'ledger' })
   }
-  const kindLabel: Record<string, string> = { OPENING: 'Opening', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer out', TRANSFER_IN: 'Transfer in' }
+  const kindLabel: Record<string, string> = { OPENING: 'Opening', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer out', TRANSFER_IN: 'Transfer in', RETURN_OUT: 'Purchase return' }
   const reserved = (wid: string) => idx.reserved.get(key(sku, wid)) ?? 0
   const totOn = rows.reduce((s, r) => s + r.onHand, 0), totRes = rows.reduce((s, r) => s + reserved(r.w.id), 0), totTransit = rows.reduce((s, r) => s + r.transit, 0)
   const maxOn = Math.max(1, ...rows.map(r => r.onHand))
@@ -329,7 +329,8 @@ export function POView({ id }: { id: string }) {
           <AsideRow label="Still to receive">{fmtAED(po.lines.reduce((a, l) => a + (l.qty - l.received) * l.cost, 0))}</AsideRow>
         </AsideBlock>
       </>} subtitle={<>{idx.suppliers.get(po.supplierId)?.name} · deliver to {idx.whs.get(po.wh)?.name} · ordered {fmtDate(po.date)} · expected {fmtDate(po.expected)}</>}
-      footer={canReceive ? <Actions><Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => { receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))); audit(d, user.id, po.id, po.no, 'Goods received', po.receipts.at(-1)?.no) }, `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn></Actions> : undefined}>
+      footer={canReceive || rcv > 0 ? <Actions>{canReceive && <Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => { receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))); audit(d, user.id, po.id, po.no, 'Goods received', po.receipts.at(-1)?.no) }, `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn>}
+        {rcv > 0 && <Btn perm={['procurement', 'post']} variant="ghost" icon={<Undo2 size={16} />} onClick={() => openDrawer({ kind: 'prn-new', poId: po.id })} data-testid="po-return">Return goods</Btn>}</Actions> : undefined}>
       {po.approvalId && <ApprovalBox approvalId={po.approvalId} />}
       <Section title="Lines">
         <table className="dt">
@@ -350,8 +351,11 @@ export function POView({ id }: { id: string }) {
       {po.receipts.length > 0 && <Section title="Goods receipts">
         <ul className="plain">{po.receipts.map(r => <li key={r.id}><b>{r.no}</b> · {fmtDate(r.date)} · {r.lines.map(l => `${l.qty} × ${l.sku}`).join(', ')}</li>)}</ul>
       </Section>}
+      {idx.data.purchaseReturns.some(r => r.poId === po.id) && <Section title="Returns and debit notes">
+        {idx.data.purchaseReturns.filter(r => r.poId === po.id).map(r => <div key={r.id} className="wh-row"><button className="link" onClick={() => openDrawer({ kind: 'prn', id: r.id })}>{r.no} · {r.debitNoteNo}</button><span>{r.lines.map(l => `${l.qty} × ${l.sku}`).join(', ')} · {fmtAED(r.total)}</span></div>)}
+      </Section>}
       <Section title="Supplier bills">
-        {idx.data.bills.filter(b => b.poId === po.id).map(b => <div key={b.id} className="wh-row"><button className="link" onClick={() => openDrawer({ kind: 'bill', id: b.id })}>{b.no} · {b.supplierRef}</button><span>{fmtAED(b.total)} · {b.total - b.paid <= 0 ? 'paid' : 'open'}</span></div>)}
+        {idx.data.bills.filter(b => b.poId === po.id).map(b => <div key={b.id} className="wh-row"><button className="link" onClick={() => openDrawer({ kind: 'bill', id: b.id })}>{b.no} · {b.supplierRef}</button><span>{fmtAED(b.total)} · {b.hold ? 'on hold' : billBalance(b) <= 0 ? 'paid' : 'open'}</span></div>)}
         {unbilledReceipts(idx.data, po.id).length > 0 ? <p className="muted small">{unbilledReceipts(idx.data, po.id).length} goods receipt(s) not yet billed. <Btn size="sm" perm={['finance', 'create']} onClick={() => openDrawer({ kind: 'bill-new', poId: po.id })} data-testid="po-bill">Record supplier bill</Btn></p>
           : !idx.data.bills.some(b => b.poId === po.id) && <p className="muted small">Bills can be recorded once goods are received.</p>}
       </Section>

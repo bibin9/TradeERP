@@ -96,6 +96,9 @@ export function decide(d: Data, approvalId: string, user: AppUser, approve: bool
   if (a.kind === 'quote') {
     const q = d.quotations.find(x => x.id === a.docId) as Quotation
     if (approve) { q.status = 'Sent'; q.date = date; q.validUntil = addDays(date, 14) } else q.status = 'Draft'
+  } else if (a.kind === 'mr') {
+    const mr = d.materialRequests.find(x => x.id === a.docId)
+    if (mr) mr.status = approve ? 'Approved' : 'Rejected'
   } else {
     const po = d.pos.find(x => x.id === a.docId) as PurchaseOrder
     if (approve) po.status = 'Open'

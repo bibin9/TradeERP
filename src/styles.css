@@ -968,3 +968,43 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 .features-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 18px; margin-top: 10px; }
 .feature-mod { display: flex; flex-direction: column; gap: 2px; }
 .check.sub { padding-inline-start: 22px; font-size: 12.5px; }
+.industry-head { display: flex; align-items: center; gap: 8px; }
+.industry-tick { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-strong); display: inline-grid; place-items: center; font-size: 12px; color: #fff; flex: none; }
+.industry-tick.on { background: var(--accent); border-color: var(--accent); }
+.industry-later { color: var(--accent); }
+
+/* Personal menu editing */
+.menu-eye { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; border: 0; background: transparent; color: inherit; opacity: .75; cursor: pointer; flex: none; }
+.menu-eye:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.menu-eye.off { opacity: 1; color: #e5a03a; }
+.sb-group { position: relative; }
+.sb-group > .menu-eye { position: absolute; inset-inline-end: 10px; top: 7px; z-index: 1; color: #cbd5e1; }
+.sb-subrow { display: flex; align-items: center; padding-inline-end: 10px; }
+.sb-subrow .sb-subitem { flex: 1; min-width: 0; }
+.sb-subrow .menu-eye { color: #cbd5e1; }
+.menu-off > .sb-item, .menu-off > .sb-subitem, .menu-off > .tn-page, .menu-off .tn-mod { opacity: .45; text-decoration: line-through; }
+.menu-editing .sb-item .sb-chevron { display: none; }
+.menu-edit-note { margin: 8px 14px 4px; padding: 8px 10px; border-radius: 8px; font-size: 12px; color: #e2e8f0; background: rgba(255,255,255,.08); }
+.menu-edit-btn { display: flex; align-items: center; gap: 8px; margin: 6px 12px; padding: 7px 10px; border-radius: 8px; border: 1px dashed rgba(255,255,255,.25); background: transparent; color: #cbd5e1; font-size: 12.5px; cursor: pointer; }
+.menu-edit-btn:hover, .menu-edit-btn.on { border-style: solid; color: #fff; background: rgba(255,255,255,.08); }
+.tn-edit { margin: 0 8px 0 0; }
+.tn-row { display: flex; align-items: center; gap: 4px; }
+.tn-row > button[role=menuitem] { flex: 1; min-width: 0; }
+.tn-row .menu-eye { color: var(--muted); }
+
+/* Buying */
+.chips { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.rfq-matrix td, .rfq-matrix th { vertical-align: middle; }
+.rfq-matrix .best-col { background: color-mix(in srgb, #16a34a 7%, transparent); }
+.rfq-matrix tfoot th { border-top: 1px solid var(--line-strong); }
+.offer { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 4px 6px; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; }
+.offer:hover:not(:disabled) { background: var(--surface-2); }
+.offer:disabled { cursor: default; }
+.offer-edit { display: inline-flex; gap: 4px; align-items: center; }
+.offer-edit input { width: 78px; }
+.offer-edit input + input { width: 48px; }
+.table-scroll { overflow-x: auto; }
+.rfq-matrix th { white-space: normal; min-width: 120px; }
+.rfq-matrix th:first-child { min-width: 170px; }
+.rfq-matrix .offer { flex-direction: column; align-items: flex-start; gap: 1px; }
+.rfq-matrix .offer .badge { font-size: 10.5px; }

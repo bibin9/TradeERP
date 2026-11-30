@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, ListChecks, Check, X, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard } from 'lucide-react'
+import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, ListChecks, Check, X, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
@@ -37,14 +37,17 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
   const { prefs, setPrefs, route, navigate, views } = app
   const collapsed = !mobile && (prefs.sidebarCollapsed || prefs.presentation)
   const toggleSection = (id: string) => setPrefs(p => { const c = p.sbClosed ?? []; return { ...p, sbClosed: c.includes(id) ? c.filter(x => x !== id) : [...c, id] } })
+  const me = useMenuEdit()
+  const editing = me.editing && !collapsed
   return (
-    <nav className={cx('sidebar', collapsed && 'collapsed', mobile && 'sb-mobile')} aria-label="Main menu">
+    <nav className={cx('sidebar', collapsed && 'collapsed', mobile && 'sb-mobile', editing && 'menu-editing')} aria-label="Main menu">
       <button className="sb-logo" onClick={() => navigate({ module: 'reports' })} title="Go to Reports"><Logo small={collapsed} /></button>
       <div className="sb-scroll">
+        {editing && <div className="menu-edit-note">Tap the eye to hide what you don't use. Only your menu changes.</div>}
         {prefs.sections.map(sec => {
-          const mods = sec.modules.filter(m => app.shown(m))
+          const mods = editing ? me.mods(sec.modules) : sec.modules.filter(m => app.shown(m))
           if (!mods.length) return null
-          const secClosed = !collapsed && (prefs.sbClosed ?? []).includes(sec.id)
+          const secClosed = !collapsed && !editing && (prefs.sbClosed ?? []).includes(sec.id)
           return (
             <div className={cx('sb-section', secClosed && 'closed')} key={sec.id}>
               {!collapsed && <button className="sb-heading" onClick={() => toggleSection(sec.id)} aria-expanded={!secClosed} data-testid={`sec-${sec.id}`}>
@@ -52,10 +55,13 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
               {(!secClosed || collapsed) && mods.map(id => {
                 const m = moduleById(id)
                 const active = route.module === id
-                const hasKids = app.pagesOf(id).length > 1 || (id === 'reports' && views.length > 0)
-                const open = hasKids && (prefs.sbOpen?.[id] ?? active)
+                const kids = editing ? me.pages(id) : app.pagesOf(id)
+                const hasKids = kids.length > 1 || (id === 'reports' && views.length > 0)
+                const modOff = editing && me.modHidden(id)
+                const open = hasKids && !modOff && (editing || (prefs.sbOpen?.[id] ?? active))
                 return (
-                  <div key={id} className="sb-group">
+                  <div key={id} className={cx('sb-group', modOff && 'menu-off')}>
+                    {editing && m.optional && <Eye_ hidden={modOff} label={m.label} onClick={() => me.toggleMod(id)} testid={`eye-${id}`} />}
                     <button className={cx('sb-item', active && 'active')} aria-current={active ? 'page' : undefined} title={collapsed ? t(m.label) : undefined} aria-expanded={!collapsed && hasKids ? open : undefined}
                       onClick={() => {
                         if (collapsed && !prefs.presentation) { setPrefs(p => ({ ...p, sidebarCollapsed: false, sbOpen: { ...p.sbOpen, [id]: true } })); if (!active) navigate({ module: id }); return }
@@ -67,9 +73,13 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
                     </button>
                     {open && !collapsed && (
                       <div className="sb-sub">
-                        {app.pagesOf(id).map(p => {
+                        {kids.map(p => {
                           const cur = route.module === id && (route.page ?? app.defaultPage(id)) === p.id
-                          return <button key={p.id} className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate({ module: id, page: p.id }); onNavigate?.() }}>{t(p.label)}</button>
+                          const off = editing && me.pageHidden(id, p.id)
+                          return <div key={p.id} className={cx('sb-subrow', off && 'menu-off')}>
+                            <button className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate({ module: id, page: p.id }); onNavigate?.() }}>{t(p.label)}</button>
+                            {editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}
+                          </div>
                         })}
                         {id === 'reports' && views.length > 0 && <>
                           <div className="sb-subhead"><Bookmark size={12} /> Saved views</div>
@@ -84,12 +94,37 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
           )
         })}
       </div>
+      {!collapsed && <button className={cx('menu-edit-btn', editing && 'on')} onClick={() => me.setEditing(!editing)} data-testid="menu-edit">
+        <PencilLine size={15} /><span>{editing ? 'Done editing menu' : me.hiddenCount ? `Edit menu · ${me.hiddenCount} hidden` : 'Edit menu'}</span></button>}
       {!mobile && <DemoGuide collapsed={collapsed} />}
       {!mobile && <button className="sb-collapse" onClick={() => setPrefs(p => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed }))} disabled={prefs.presentation} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}>
         {collapsed ? <ChevronsRight size={18} /> : <><ChevronsLeft size={18} /><span>Collapse menu</span></>}
       </button>}
     </nav>
   )
+}
+
+/** Personal menu editing: hide modules and screens you do not use, straight from the menu. */
+function useMenuEdit() {
+  const app = useApp()
+  const { prefs, setPrefs, toast } = app
+  const editing = !!prefs.menuEdit
+  const modHidden = (id: ModuleId) => prefs.hidden.includes(id)
+  const pageHidden = (id: ModuleId, p: string) => (prefs.hiddenPages ?? []).includes(`${id}:${p}`)
+  const toggleMod = (id: ModuleId) => setPrefs(p => ({ ...p, hidden: p.hidden.includes(id) ? p.hidden.filter(x => x !== id) : [...p.hidden, id], landing: p.landing === id ? 'reports' : p.landing }))
+  const togglePage = (id: ModuleId, pg: string) => {
+    const k = `${id}:${pg}`, cur = prefs.hiddenPages ?? []
+    if (!cur.includes(k) && app.pagesOf(id).length <= 1) { toast('info', 'Keep at least one screen. Hide the whole module instead.'); return }
+    setPrefs(p => ({ ...p, hiddenPages: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] }))
+  }
+  const mods = (list: ModuleId[]) => list.filter(m => (editing ? app.available(m) : app.shown(m)))
+  const pages = (id: ModuleId) => (editing ? app.allPagesOf(id) : app.pagesOf(id))
+  const hiddenCount = prefs.hidden.length + (prefs.hiddenPages ?? []).length
+  const setEditing = (on: boolean) => setPrefs(p => ({ ...p, menuEdit: on }))
+  return { editing, modHidden, pageHidden, toggleMod, togglePage, mods, pages, hiddenCount, setEditing }
+}
+function Eye_({ hidden, label, onClick, testid }: { hidden: boolean; label: string; onClick: () => void; testid?: string }) {
+  return <button className={cx('menu-eye', hidden && 'off')} onClick={e => { e.stopPropagation(); onClick() }} aria-pressed={!hidden} aria-label={`${hidden ? 'Show' : 'Hide'} ${label}`} title={`${hidden ? 'Show' : 'Hide'} ${label}`} data-testid={testid}>{hidden ? <EyeOff size={14} /> : <Eye size={14} />}</button>
 }
 
 interface Hit { group: string; label: string; sub: string; open: () => void }
@@ -156,14 +191,14 @@ function GlobalSearch() {
   )
 }
 
-const QC_MODULE: Record<string, ModuleId> = { transfer: 'inventory', po: 'procurement', so: 'sales', enquiry: 'sales', item: 'inventory', customer: 'crm', supplier: 'crm', warehouse: 'branches', deal: 'crm' }
+const QC_MODULE: Record<string, ModuleId> = { transfer: 'inventory', mr: 'procurement', po: 'procurement', so: 'sales', enquiry: 'sales', item: 'inventory', customer: 'crm', supplier: 'crm', warehouse: 'branches', deal: 'crm' }
 function QuickCreate() {
   const app = useApp()
   const { prefs, openDrawer, can } = app
   const [open, setOpen] = useState(false)
   const run = (id: string) => {
     setOpen(false)
-    const map: Record<string, DrawerSpec> = { transfer: { kind: 'transfer-new' }, po: { kind: 'po-new' }, so: { kind: 'so-new' }, enquiry: { kind: 'enquiry-new' }, item: { kind: 'item-new' }, customer: { kind: 'party-new', type: 'customers' }, deal: { kind: 'deal-new' }, supplier: { kind: 'party-new', type: 'suppliers' }, warehouse: { kind: 'warehouse-new' } }
+    const map: Record<string, DrawerSpec> = { transfer: { kind: 'transfer-new' }, mr: { kind: 'mr-new' }, po: { kind: 'po-new' }, so: { kind: 'so-new' }, enquiry: { kind: 'enquiry-new' }, item: { kind: 'item-new' }, customer: { kind: 'party-new', type: 'customers' }, deal: { kind: 'deal-new' }, supplier: { kind: 'party-new', type: 'suppliers' }, warehouse: { kind: 'warehouse-new' } }
     openDrawer(map[id])
   }
   return (
@@ -318,6 +353,7 @@ export { MODULES }
 export function TopNav() {
   const app = useApp()
   const { prefs, route, navigate, views } = app
+  const me = useMenuEdit()
   const [open, setOpen] = useState<string | null>(null)
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -332,7 +368,7 @@ export function TopNav() {
       <button className="tn-logo" onClick={() => go({ module: 'reports' })} title="Go to Reports"><Logo /></button>
       <div className="tn-items">
         {prefs.sections.map(sec => {
-          const mods = sec.modules.filter(m => app.shown(m))
+          const mods = me.mods(sec.modules)
           if (!mods.length) return null
           const single = mods.length === 1 ? moduleById(mods[0]) : null
           const label = t(single ? single.label : sec.label)
@@ -347,10 +383,14 @@ export function TopNav() {
                 <div className={cx('tn-menu', mods.length > 1 && 'multi')} role="menu">
                   {mods.map(id => {
                     const m = moduleById(id)
+                    const modOff = me.editing && me.modHidden(id)
                     return (
-                      <div key={id} className="tn-col">
-                        <button role="menuitem" className={cx('tn-mod', route.module === id && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
-                        {app.pagesOf(id).map(p => <button key={p.id} role="menuitem" className={cx('tn-page', route.module === id && (route.page ?? app.defaultPage(id)) === p.id && 'active')} onClick={() => go({ module: id, page: p.id })}>{t(p.label)}</button>)}
+                      <div key={id} className={cx('tn-col', modOff && 'menu-off')}>
+                        <div className="tn-row"><button role="menuitem" className={cx('tn-mod', route.module === id && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
+                          {me.editing && m.optional && <Eye_ hidden={modOff} label={m.label} onClick={() => me.toggleMod(id)} testid={`eye-${id}`} />}</div>
+                        {!modOff && me.pages(id).map(p => { const off = me.editing && me.pageHidden(id, p.id); return <div key={p.id} className={cx('tn-row', off && 'menu-off')}>
+                          <button role="menuitem" className={cx('tn-page', route.module === id && (route.page ?? app.defaultPage(id)) === p.id && 'active')} onClick={() => go({ module: id, page: p.id })}>{t(p.label)}</button>
+                          {me.editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}</div> })}
                         {id === 'reports' && views.length > 0 && <>
                           <div className="tn-sub"><Bookmark size={12} /> Saved views</div>
                           {views.map(v => <button key={v.id} role="menuitem" className="tn-page" onClick={() => { setOpen(null); openSavedView(app, v.id) }} data-testid={`view-${v.name}`}>{v.name}</button>)}
@@ -364,7 +404,10 @@ export function TopNav() {
           )
         })}
       </div>
-      <div className="tn-right"><DemoGuide collapsed={false} /></div>
+      <div className="tn-right">
+        <button className={cx('menu-edit-btn tn-edit', me.editing && 'on')} onClick={() => me.setEditing(!me.editing)} data-testid="menu-edit" title="Hide modules and screens you don't use">
+          <PencilLine size={15} /><span>{me.editing ? 'Done' : me.hiddenCount ? `Edit menu · ${me.hiddenCount} hidden` : 'Edit menu'}</span></button>
+        <DemoGuide collapsed={false} /></div>
     </nav>
   )
 }

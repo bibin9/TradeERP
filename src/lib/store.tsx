@@ -16,7 +16,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
     { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },
   { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }] },
-  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'orders', label: 'Purchase Orders' }, { id: 'receipts', label: 'Goods Receipts' }] },
+  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'orders', label: 'Purchase Orders' }, { id: 'requests', label: 'Material Requests' }, { id: 'rfqs', label: 'Supplier Quotes' }, { id: 'receipts', label: 'Goods Receipts' }, { id: 'returns', label: 'Purchase Returns' }] },
   { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'enquiries', label: 'Enquiries' }, { id: 'quotations', label: 'Quotations' }, { id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }] },
   { id: 'finance', label: 'Finance', optional: true, pages: [
     { id: 'pnl', label: 'Profit & Loss' }, { id: 'balance-sheet', label: 'Balance Sheet' }, { id: 'trial-balance', label: 'Trial Balance' },
@@ -41,7 +41,7 @@ export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
   { id: 'crm:pipeline', label: 'Sales Pipeline', route: { module: 'crm', page: 'pipeline' } },
 ]
 export const QUICK_ACTIONS = [
-  { id: 'transfer', label: 'Stock Transfer' }, { id: 'po', label: 'Purchase Order' }, { id: 'enquiry', label: 'Enquiry' }, { id: 'so', label: 'Sales Order' }, { id: 'deal', label: 'Pipeline Deal' },
+  { id: 'transfer', label: 'Stock Transfer' }, { id: 'mr', label: 'Material Request' }, { id: 'po', label: 'Purchase Order' }, { id: 'enquiry', label: 'Enquiry' }, { id: 'so', label: 'Sales Order' }, { id: 'deal', label: 'Pipeline Deal' },
   { id: 'item', label: 'Item' }, { id: 'customer', label: 'Customer' }, { id: 'supplier', label: 'Supplier' }, { id: 'warehouse', label: 'Warehouse' },
 ] as const
 
@@ -69,7 +69,7 @@ export type DrawerSpec =
   | { kind: 'transfer'; id: string } | { kind: 'transfer-new'; preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }
   | { kind: 'po'; id: string } | { kind: 'po-new'; preset?: { sku?: string; wh?: string; qty?: number } }
   | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string } }
-  | { kind: 'invoice'; id: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote'; id: string }
+  | { kind: 'invoice'; id: string } | { kind: 'mr'; id: string } | { kind: 'mr-new' } | { kind: 'rfq'; id: string } | { kind: 'rfq-new' } | { kind: 'prn'; id: string } | { kind: 'prn-new'; poId: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote'; id: string }
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers' } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
   | { kind: 'warehouse-new' } | { kind: 'branch-new' } | { kind: 'account-new' } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
@@ -101,6 +101,8 @@ interface Ctx {
   busy: boolean
   can: (m: ModuleId, a: PermAction) => boolean; user: AppUser; role: Role; branchesAllowed: string[] | 'all'; shown: (m: ModuleId) => boolean
   pagesOf: (m: ModuleId) => { id: string; label: string }[]; defaultPage: (m: ModuleId) => string
+  /** Module allowed for this company and role, even if the user hid it from their own menu. */
+  available: (m: ModuleId) => boolean; allPagesOf: (m: ModuleId) => { id: string; label: string }[]
   signedIn: boolean; signIn: (userId: string) => void; signOut: () => void
   tour: boolean; setTour: (on: boolean) => void
 }
@@ -216,8 +218,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const branchesAllowed = allowedBranches(data, prefs.currentUser)
   const co = data.company
   const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && !companyHidesModule(co, m) && can(m, 'view'), [prefs.hidden, can, co])
-  const pagesOf = useCallback((m: ModuleId) => moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view'))), [can, co])
-  const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') ? 'insights' : 'overview') : (pagesOf(m)[0] ?? moduleById(m).pages[0]).id), [role.id, can, pagesOf])
+  const available = useCallback((m: ModuleId) => !companyHidesModule(co, m) && can(m, 'view'), [can, co])
+  const allPagesOf = useCallback((m: ModuleId) => moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view'))), [can, co])
+  const pagesOf = useCallback((m: ModuleId) => allPagesOf(m).filter(p => !(prefs.hiddenPages ?? []).includes(`${m}:${p.id}`)), [allPagesOf, prefs.hiddenPages])
+  const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') && pagesOf('reports').some(p => p.id === 'insights') ? 'insights' : 'overview') : (pagesOf(m)[0] ?? moduleById(m).pages[0]).id), [role.id, can, pagesOf])
   // keep the active branch inside the signed-in user's scope
   useEffect(() => {
     if (branchesAllowed !== 'all' && !branchesAllowed.includes(prefs.branch)) setPrefsState(p => ({ ...p, branch: branchesAllowed[0] ?? 'all', warehouse: 'all' }))
@@ -235,7 +239,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     data, idx, prefs, views, route, navigate, drawers,
     openDrawer, closeDrawer, closeAllDrawers,
-    act, setPrefs, setViews, reportState, setReportState, toasts, toast, resetDemo, demoProgress, markDemo, busy, can, user, role, branchesAllowed, shown, pagesOf, defaultPage,
+    act, setPrefs, setViews, reportState, setReportState, toasts, toast, resetDemo, demoProgress, markDemo, busy, can, user, role, branchesAllowed, shown, pagesOf, defaultPage, available, allPagesOf,
     signedIn, signIn, signOut, tour, setTour,
   }
   return <C.Provider value={value}>{children}</C.Provider>

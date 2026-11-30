@@ -4,10 +4,11 @@ import { seedRoles, seedUsers } from './access'
 import { CHART } from './accounting'
 import { seedPeopleAndBooks } from './seedBooks'
 import { defaultApprovalRules, seedApprovals } from './approvals'
+import { seedBuying } from './buying'
 import { addDays, mulberry32, round2, today } from './util'
 import { createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 8
+export const DATA_VERSION = 9
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -70,7 +71,7 @@ export function emptyData(): Data {
     items: ITEMS.map(i => ({ ...i })),
     accounts: CHART.map(a => ({ ...a })),
     customers: CUSTOMERS.map(c => ({ ...c })), suppliers: SUPPLIERS.map(s => ({ ...s })),
-    pos: [], transfers: [], salesOrders: [], invoices: [], enquiries: [], quotations: [], approvals: [], audit: [], openings: [], deals: [], roles: seedRoles(), users: seedUsers(), movements: [],
+    pos: [], transfers: [], salesOrders: [], invoices: [], enquiries: [], quotations: [], approvals: [], audit: [], materialRequests: [], rfqs: [], purchaseReturns: [], openings: [], deals: [], roles: seedRoles(), users: seedUsers(), movements: [],
     employees: [], leaves: [], attendance: [], payrolls: [], bills: [], payments: [], journals: [], bankRecs: {},
     counters: { C: 10, S: 4 }, seq: 0,
   }
@@ -236,6 +237,7 @@ export function seedData(): Data {
   }
   seedPeopleAndBooks(d, T, rnd)
   seedApprovals(d, T)
+  seedBuying(d, T)
   return d
 }
 

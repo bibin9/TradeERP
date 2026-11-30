@@ -8,7 +8,7 @@ import type { ModuleId, QuickActionId } from '../lib/types'
 import { Btn, Modal, PageHeader, Section, Field } from '../components/ui'
 import { MODULE_ICON } from '../Shell'
 import { DEMO } from '../lib/seed'
-import { INDUSTRIES, industryOf, presetFor, pageKey } from '../lib/industry'
+import { INDUSTRIES, industriesOf, toggleIndustry, pageKey } from '../lib/industry'
 
 const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const j = i + d; if (j < 0 || j >= b.length) return a; [b[i], b[j]] = [b[j], b[i]]; return b }
 
@@ -180,21 +180,21 @@ export function CompanySettings() {
 function IndustryFeatures() {
   const { data, act, role } = useApp()
   const c = data.company
-  const cur = industryOf(c)
+  const cur = industriesOf(c)
   const owner = role.id === 'owner'
   const hm = c.hiddenModules ?? [], hp = c.hiddenPages ?? []
   const toggleModule = (id: ModuleId, on: boolean) => act(d => updateCompany(d, { hiddenModules: on ? hm.filter(x => x !== id) : [...hm, id] }), `${moduleById(id).label} switched ${on ? 'on' : 'off'} for the company.`)
   const togglePage = (k: string, label: string, on: boolean) => act(d => updateCompany(d, { hiddenPages: on ? hp.filter(x => x !== k) : [...hp, k] }), `${label} switched ${on ? 'on' : 'off'} for the company.`)
   return (
     <Section title="Industry and features" className="span-2">
-      <p className="muted small">Pick what kind of business this is. It sets which modules and screens the whole company sees; you can then switch single screens on or off. Data is never deleted.{!owner && ' Only an Owner can change this.'}</p>
+      <p className="muted small">Tick every industry this company works in. Screens that none of them use are hidden for everyone; you can then switch single screens on or off below. Data is never deleted.{!owner && ' Only an Owner can change this.'}</p>
       <div className="industries">
-        {INDUSTRIES.map(i => (
-          <button key={i.id} className={cx('industry-card', cur.id === i.id && 'on')} aria-pressed={cur.id === i.id} disabled={!owner} data-testid={`industry-${i.id}`}
-            onClick={() => act(d => updateCompany(d, presetFor(i.id)), `Set up for a ${i.name.toLowerCase()} company.`)}>
-            <b>{i.name}</b><span className="small muted">{i.blurb}</span>
-          </button>
-        ))}
+        {INDUSTRIES.map(i => { const on = cur.includes(i.id); return (
+          <button key={i.id} className={cx('industry-card', on && 'on')} aria-pressed={on} disabled={!owner || (on && cur.length === 1)} data-testid={`industry-${i.id}`}
+            onClick={() => act(d => updateCompany(d, toggleIndustry(d.company, i.id)), `${i.name} ${on ? 'removed' : 'added'}.`)}>
+            <span className="industry-head"><span className={cx('industry-tick', on && 'on')} aria-hidden>{on ? '✓' : ''}</span><b>{i.name}</b></span>
+            <span className="small muted">{i.blurb}</span>{i.later && <span className="small industry-later">{i.later}</span>}
+          </button>) })}
       </div>
       <details className="features" data-testid="features">
         <summary>Fine-tune modules and screens</summary>

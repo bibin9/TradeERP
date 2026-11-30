@@ -14,7 +14,7 @@ import { ModulePage } from './pages/Modules'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
 import { UsersRoles } from './pages/Users'
 import { cx } from './lib/util'
-import { companyHidesPage, industryOf } from './lib/industry'
+import { companyHidesPage, industryLabel } from './lib/industry'
 
 function Gate() {
   const { signedIn } = useApp()
@@ -26,7 +26,7 @@ function Main() {
   const [menu, setMenu] = useState(false)
   useScanner()
   let page: React.ReactNode
-  if (route.page && companyHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Switched off for this company">This screen is not used by a {industryOf(data.company).name.toLowerCase()} company. An Owner can switch it back on in Settings › Company Profile › Industry and features.</EmptyState>
+  if (route.page && companyHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Switched off for this company">This screen is not used for {industryLabel(data.company)}. An Owner can switch it back on in Settings › Company Profile › Industry and features.</EmptyState>
   else if (!shown(route.module) && route.module !== 'reports') page = <EmptyState art="lock" title="No access">The {role.name} role cannot open this module, or it is switched off. Ask an Owner to change it in Settings › Users & Roles.</EmptyState>
   else if (route.module === 'reports') {
     const rp = route.page ?? defaultPage('reports')

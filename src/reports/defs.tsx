@@ -16,7 +16,7 @@ export interface ReportDef {
 }
 
 const itemOk = (it: Item | undefined, f: Filters) => !!it && (f.category === 'all' || it.category === f.category) && (f.group === 'all' || it.group === f.group) && (f.sku === 'all' || it.sku === f.sku)
-const KIND_LABEL: Record<string, string> = { OPENING: 'Opening stock', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer dispatch', TRANSFER_IN: 'Transfer receipt' }
+const KIND_LABEL: Record<string, string> = { OPENING: 'Opening stock', RECEIPT: 'Purchase receipt', ISSUE: 'Sales delivery', TRANSFER_OUT: 'Transfer dispatch', TRANSFER_IN: 'Transfer receipt', RETURN_OUT: 'Purchase return' }
 const sumBy = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0)
 function chartFrom(rows: Row[], k: string, v: (r: Row) => number, top = 10) {
   const m = new Map<string, number>()
@@ -78,7 +78,7 @@ const ledger: ReportDef = {
       if (!s) { s = { sku: m.sku, name: it!.name, wh: m.wh, warehouse: idx.whs.get(m.wh)!.name, uom: it!.uom, opening: 0, receipts: 0, issues: 0, tin: 0, tout: 0, closing: 0 }; sums.set(k, s) }
       s.closing = bal
       if (m.date < f.from) { s.opening = bal; continue }
-      if (m.kind === 'RECEIPT' || m.kind === 'OPENING') s.receipts += m.qty
+      if (m.kind === 'RECEIPT' || m.kind === 'OPENING' || m.kind === 'RETURN_OUT') s.receipts += m.qty
       else if (m.kind === 'ISSUE') s.issues += -m.qty
       else if (m.kind === 'TRANSFER_IN') s.tin += m.qty
       else s.tout += -m.qty

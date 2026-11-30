@@ -19,8 +19,8 @@ export interface Party {
   email: string; city: string; trn: string; creditDays: number; stage?: LeadStage
 }
 
-export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN'
-export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO'
+export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT'
+export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN'
 export interface Movement {
   id: string; seq: number; date: string; sku: string; wh: string; qty: number
   kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
@@ -69,6 +69,29 @@ export interface Invoice {
   soId?: string; net: number; vat: number; total: number; paid: number
 }
 
+/* ---------- Buying: material request → RFQ → supplier quotes → PO → returns ---------- */
+export type MRStatus = 'Awaiting approval' | 'Approved' | 'Rejected' | 'Partly fulfilled' | 'Fulfilled'
+export interface MaterialRequest {
+  id: string; no: string; date: string; neededBy: string; wh: string; purpose: string; requestedBy: string
+  lines: { sku: string; qty: number; viaTransfer: number; viaPurchase: number }[]
+  status: MRStatus; approvalId?: string; transferIds: string[]; rfqIds: string[]
+}
+export type RFQStatus = 'Open' | 'Awarded' | 'Cancelled'
+export interface SupplierOffer { supplierId: string; sku: string; price: number; leadDays: number }
+export interface RFQ {
+  id: string; no: string; date: string; dueDate: string; wh: string; mrId?: string; createdBy: string
+  lines: { sku: string; qty: number }[]; supplierIds: string[]; offers: SupplierOffer[]; status: RFQStatus
+  award?: { supplierId: string; reason?: string; by: string; on: string }; poId?: string
+}
+export interface PurchaseReturn {
+  id: string; no: string; date: string; poId: string; supplierId: string; wh: string; reason: string; by: string
+  lines: { sku: string; qty: number; cost: number }[]; net: number; vat: number; total: number
+  /** Debit note sent to the supplier. Set off against billId when the goods were already billed. */
+  debitNoteNo: string; billId?: string; applied: number
+  /** before-bill: taken off the next bill. debit-note: set off against a bill already booked. */
+  mode: 'before-bill' | 'debit-note'
+}
+
 export interface OpeningDoc { id: string; no: string; date: string }
 
 export interface Data {
@@ -77,6 +100,7 @@ export interface Data {
   customers: Party[]; suppliers: Party[]
   pos: PurchaseOrder[]; transfers: Transfer[]; salesOrders: SalesOrder[]; invoices: Invoice[]
   enquiries: Enquiry[]; quotations: Quotation[]; approvals: Approval[]; audit: AuditEntry[]
+  materialRequests: MaterialRequest[]; rfqs: RFQ[]; purchaseReturns: PurchaseReturn[]
   openings: OpeningDoc[]; deals: Deal[]; roles: Role[]; users: AppUser[]
   movements: Movement[]; counters: Record<string, number>; seq: number
   employees: Employee[]; leaves: LeaveRequest[]; attendance: Attendance[]; payrolls: PayrollRun[]
@@ -108,6 +132,10 @@ export interface PayrollRun { id: string; no: string; month: string; created: st
 export interface Bill {
   id: string; no: string; supplierRef: string; date: string; dueDate: string; supplierId: string; branchId: string
   poId?: string; receiptIds: string[]; expenseAccount?: string; memo: string; net: number; vat: number; total: number; paid: number
+  /** Debit notes set off against this bill. */
+  credits?: number
+  /** Three-way match: the supplier's own invoice total, and why the bill is held for Finance. */
+  supplierTotal?: number; hold?: string; releasedBy?: string
 }
 export type PaymentKind = 'receipt' | 'supplier' | 'payroll'
 export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[] }
@@ -115,9 +143,9 @@ export interface ManualJournal { id: string; no: string; date: string; memo: str
 export interface BankRec { statementDate: string; statementBalance: number; cleared: string[] }
 
 export interface NavSection { id: string; label: string; modules: ModuleId[] }
-export type QuickActionId = 'transfer' | 'po' | 'so' | 'item' | 'customer' | 'supplier' | 'warehouse' | 'deal' | 'enquiry'
+export type QuickActionId = 'transfer' | 'mr' | 'po' | 'so' | 'item' | 'customer' | 'supplier' | 'warehouse' | 'deal' | 'enquiry'
 export interface Prefs {
-  sections: NavSection[]; sbClosed?: string[]; sbOpen?: Record<string, boolean>; hidden: ModuleId[]; pinned: string[]; quickCreate: QuickActionId[]
+  sections: NavSection[]; sbClosed?: string[]; hiddenPages?: string[]; menuEdit?: boolean; sbOpen?: Record<string, boolean>; hidden: ModuleId[]; pinned: string[]; quickCreate: QuickActionId[]
   defaultBranch: string; landing: ModuleId; sidebarCollapsed: boolean; presentation: boolean
   branch: string; warehouse: string; demoGuide: boolean; navLayout: 'sidebar' | 'top'; currentUser: string; v?: number; dark?: boolean
   lang?: 'en' | 'ar'; density?: 'comfortable' | 'compact'; tourDone?: boolean
@@ -149,12 +177,12 @@ export interface CompanyProfile {
   currency: 'AED'; vatRate: number; fiscalYearStart: string; docFooter: string
   theme?: string; brandColor?: string
   approvals?: ApprovalRules
-  /** Industry preset and the modules / screens (`module:page`) switched off for the whole company. */
-  industry?: 'trading' | 'services' | 'mixed'; hiddenModules?: ModuleId[]; hiddenPages?: string[]
+  /** Industries ticked (ERPNext-style domains) and the modules / screens (`module:page`) switched off for the whole company. */
+  industries?: ('trading' | 'retail' | 'services' | 'manufacturing' | 'contracting')[]; hiddenModules?: ModuleId[]; hiddenPages?: string[]
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }
-export type ApprovalKind = 'quote' | 'po'
+export type ApprovalKind = 'quote' | 'po' | 'mr'
 export interface Approval {
   id: string; no: string; kind: ApprovalKind; docId: string; docNo: string; amount: number
   reasons: string[]; requestedBy: string; requestedOn: string; note?: string

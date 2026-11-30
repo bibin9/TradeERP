@@ -54,7 +54,7 @@ function OperationsDash({ warehouse }: { warehouse: boolean }) {
       if (m.date < start || m.date > t || !whs.has(m.wh) || m.kind === 'OPENING') continue
       const w = wk[Math.min(weeks - 1, Math.floor((Date.parse(m.date) - Date.parse(start)) / (7 * 86400000)))]
       const v = Math.abs(m.qty) * (idx.movCost.get(m.id) ?? 0)
-      if (m.kind === 'RECEIPT') w.receipts += v; else if (m.kind === 'TRANSFER_IN') w.tin += v; else if (m.kind === 'ISSUE') w.issues += v; else w.tout += v
+      if (m.kind === 'RECEIPT') w.receipts += v; else if (m.kind === 'RETURN_OUT') w.receipts -= v; else if (m.kind === 'TRANSFER_IN') w.tin += v; else if (m.kind === 'ISSUE') w.issues += v; else w.tout += v
     }
     return wk.map(w => ({ ...w, receipts: Math.round(w.receipts), tin: Math.round(w.tin), issues: Math.round(w.issues), tout: Math.round(w.tout) }))
   }, [idx, prefs.branch, prefs.warehouse, t, weeks])
