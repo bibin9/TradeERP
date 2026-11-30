@@ -403,7 +403,7 @@ test('sign-in screen sets up the company: industries and edition before signing 
   await page.getByTestId('login-industry-services').click()
   await page.getByTestId('login-industry-trading').click()
   await expect(page.getByTestId('login-industry-services')).toBeDisabled()
-  await expect(page.locator('.login-brand h1')).toContainText('services business')
+  await expect(page.locator('.login-brand h1')).toContainText('Your whole business')
   await page.getByTestId('login-edition-starter').click()
   await expect(page.getByTestId('login-edition-starter')).toHaveAttribute('aria-checked', 'true')
   await shot(page, `92-login-setup-${info.project.name}`)

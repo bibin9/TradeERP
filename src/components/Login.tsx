@@ -7,7 +7,6 @@ import { EDITIONS, INDUSTRIES, editionOf, industriesOf, toggleIndustry, type Ind
 
 const IND_AR: Record<IndustryId, string> = { trading: 'تجارة وتوزيع', retail: 'تجزئة', services: 'خدمات', manufacturing: 'تصنيع', contracting: 'مقاولات' }
 const IND_SHORT: Record<IndustryId, string> = { trading: 'Trading', retail: 'Retail', services: 'Services', manufacturing: 'Manufacturing', contracting: 'Contracting' }
-const HEADLINE: Record<IndustryId, string> = { trading: 'trading', retail: 'retail', services: 'services', manufacturing: 'manufacturing', contracting: 'contracting' }
 
 const ROLE_ICON: Record<string, React.ReactNode> = { hr: <IdCard size={18} />, owner: <ShieldCheck size={18} />, finance: <Landmark size={18} />, warehouse: <Boxes size={18} />, sales: <Users size={18} /> }
 const ROLE_AR: Record<string, string> = { owner: 'المالك', finance: 'المدير المالي', warehouse: 'مشرف المستودع', sales: 'المبيعات', hr: 'الموارد البشرية' }
@@ -17,19 +16,19 @@ export function Login() {
   const { data, signIn, prefs, setPrefs, act } = useApp()
   const ar = prefs.lang === 'ar'
   const inds = industriesOf(data.company), ed = editionOf(data.company)
-  const kind = inds.length === 1 ? HEADLINE[inds[0]] : ''
   const users = data.users.filter(u => u.active)
   return (
     <div className="login" data-testid="login">
       <section className="login-brand">
         <div className="login-logo"><LogoMark size={46} /><span><b>Qanat</b> Trade</span></div>
-        <h1>{ar ? 'كل أعمالك في مكان واحد' : `Your whole ${kind ? kind + ' ' : ''}business, in one place.`}</h1>
-        <p>{inds.includes('trading') ? t('Trading, stock and finance for UAE distributors') : ar ? 'المبيعات والمالية والموارد البشرية للشركات في الإمارات' : 'Sales, finance and people for UAE businesses'}</p>
+        <h1>{ar ? 'كل أعمالك في مكان واحد' : 'Your whole business, in one place.'}</h1>
+        <p>{ar ? 'المبيعات والمشتريات والمخزون والمالية والموارد البشرية لشركات الإمارات، من المتجر الصغير إلى المجموعة' : 'Sales, buying, stock, finance and HR for UAE businesses of every kind, from a small shop to a group.'}</p>
         <div className="login-art"><Art name="warehouse" size={300} /></div>
         <ul className="login-points">
-          <li>{ar ? 'مخزون مباشر لكل فرع ومستودع' : 'Live stock for every branch and warehouse'}</li>
+          <li>{ar ? 'اختر نشاطك: تجارة، تجزئة، خدمات، تصنيع أو مقاولات' : 'Set up for trading, retail, services, manufacturing or contracting'}</li>
           <li>{ar ? 'ضريبة القيمة المضافة 5٪ والعملة بالدرهم' : '5% VAT and AED built in'}</li>
           <li>{ar ? 'صلاحيات حسب الدور ولوحات لكل فريق' : 'Role-based access and dashboards for each team'}</li>
+          <li>{ar ? 'باقات للشركات الصغيرة والمتوسطة والكبيرة' : 'Starter, Business and Enterprise editions'}</li>
         </ul>
         <div className="login-org">{data.company.name}</div>
       </section>

@@ -1,9 +1,10 @@
-# Qanat Trade — trading ERP demo prototype
+# Qanat Trade — business ERP demo prototype
 
-A working, offline product prototype of a trading ERP for UAE companies that move stock often
-between branches and warehouses. It is built as a product, not a one-off: the company is a
-profile you edit, modules can be switched on and off, and access follows users and roles.
-The shipped sample company is fictional (Marwa Coast Trading LLC). All data lives in the
+A working, offline product prototype of an ERP for UAE businesses of every kind: trading and
+distribution, retail, services, manufacturing and contracting, from a small shop (Starter edition)
+to a multi-branch group (Business and Enterprise). It is built as a product, not a one-off: the company
+picks its industries and edition, modules can be switched on and off, and access follows users and roles.
+The shipped sample company is fictional (Marwa Coast Trading LLC, a lighting and electrical distributor). All data lives in the
 browser, so no external services are needed.
 
 Stack: React 19, TypeScript, Vite, Recharts. Transactions, saved views and preferences

@@ -149,7 +149,7 @@ export function CompanySettings() {
       <div className="settings-grid">
         <Section title="Company details" className="span-2">
           <div className="form-grid flat">
-            <Field label="Trading name"><input value={f.name} onChange={s('name')} data-testid="company-name" /></Field>
+            <Field label="Trade name"><input value={f.name} onChange={s('name')} data-testid="company-name" /></Field>
             <Field label="Legal name"><input value={f.legalName} onChange={s('legalName')} /></Field>
             <Field label="TRN (VAT registration)" hint="15 digits"><input value={f.trn} onChange={s('trn')} inputMode="numeric" /></Field>
             <Field label="Phone"><input value={f.phone} onChange={s('phone')} /></Field>
