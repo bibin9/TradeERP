@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CustomFieldsSection, WorkflowBar } from '../components/Customize'
 import { ForeignPanel } from './Fx'
 import { fmtFx } from '../lib/currency'
 import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send, Undo2, Printer } from 'lucide-react'
@@ -163,6 +164,7 @@ export function ItemDrawer({ sku }: { sku: string }) {
             : <tr><td colSpan={7} className="empty-cell">No purchase orders for this item yet.</td></tr>}</tbody>
         </table>}
       </Section>
+      <CustomFieldsSection doctype="item" id={it.sku} perm={['inventory', 'create']} />
     </Drawer>
   )
 }
@@ -343,6 +345,7 @@ export function POView({ id }: { id: string }) {
       </>} subtitle={<>{idx.suppliers.get(po.supplierId)?.name} · deliver to {idx.whs.get(po.wh)?.name} · ordered {fmtDate(po.date)} · expected {fmtDate(po.expected)}</>}
       footer={canReceive || rcv > 0 ? <Actions>{canReceive && <Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => { receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))); audit(d, user.id, po.id, po.no, 'Goods received', po.receipts.at(-1)?.no) }, `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn>}
         {rcv > 0 && <Btn perm={['procurement', 'post']} variant="ghost" icon={<Undo2 size={16} />} onClick={() => openDrawer({ kind: 'prn-new', poId: po.id })} data-testid="po-return">Return goods</Btn>}</Actions> : undefined}>
+      <WorkflowBar doctype="po" id={po.id} />
       {po.approvalId && <ApprovalBox approvalId={po.approvalId} />}
       <Section title="Lines">
         <table className="dt">
@@ -372,6 +375,7 @@ export function POView({ id }: { id: string }) {
           : !idx.data.bills.some(b => b.poId === po.id) && <p className="muted small">Bills can be recorded once goods are received.</p>}
       </Section>
       <Section title="Finance posting (illustrative)"><Postings sourceId={po.id} /></Section>
+      <CustomFieldsSection doctype="po" id={po.id} perm={['procurement', 'create']} />
       <History docId={po.id} />
     </Drawer>
   )
@@ -440,6 +444,7 @@ export function SOView({ id }: { id: string }) {
         {out.length > 0 && so.status !== 'Cancelled' && <Btn icon={<Printer size={16} />} onClick={proforma} data-testid="so-proforma">Proforma invoice</Btn>}
         {invs.length === 1 && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'invoice', id: invs[0].id })}>Open invoice {invs[0].no}</Btn>}
       </Actions>}>
+      <WorkflowBar doctype="so" id={so.id} />
       {hold && <div className="banner warn" data-testid="so-hold"><b>On credit hold.</b> This order takes the customer over their credit limit. The Owner or Finance Manager can release it below; until then it cannot be delivered.</div>}
       {hold && <ApprovalBox approvalId={so.approvalId} />}
       <Section title="Lines">
@@ -458,6 +463,7 @@ export function SOView({ id }: { id: string }) {
             <td><button className="link small" onClick={() => printDocument(idx.data, { kind: 'delivery-note', no: x.event.no, date: x.event.date, customerId: so.customerId, lines: x.event.lines, meta: [['Sales order', so.no], ['From', idx.whs.get(so.wh)?.name ?? '']] })}>Print</button></td></tr> })}</tbody></table>
       </Section>}
       <Section title="Finance posting (illustrative)"><Postings sourceId={so.id} /></Section>
+      <CustomFieldsSection doctype="so" id={so.id} perm={['sales', 'create']} />
       <History docId={so.id} />
     </Drawer>
   )
@@ -515,6 +521,7 @@ export function InvoiceView({ id }: { id: string }) {
         <div className="inline-form"><input type="number" min={0} step={0.01} value={amt} placeholder={(-bal).toFixed(2)} onChange={e => setAmt(e.target.value)} aria-label="Refund amount" data-testid="refund-amount" />
           <Btn perm={['finance', 'post']} variant="primary" data-testid="refund-save" onClick={() => { if (act(d => refundCustomer(d, inv.id, Number(amt || -bal), undefined, user.id), 'Refund recorded from the bank account.')) setAmt('') }}>Record refund</Btn></div>
       </Section>}
+      <CustomFieldsSection doctype="invoice" id={inv.id} perm={['sales', 'create']} />
       <History docId={inv.id} />
     </Drawer>
   )

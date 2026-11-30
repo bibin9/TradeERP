@@ -457,3 +457,46 @@ test('manufacturing: BOM cost, work order shortages and material request, produc
   const je = entries.find(x => x.ref === e.no)!
   assert.ok(je.lines.some(l => l.account === '5200' && l.credit === e.opsCost), 'operations absorbed')
 })
+
+test('customisation: custom fields validate their values; a workflow blocks delivery until each stage is approved by its role; rejection blocks', async () => {
+  const C = await import('../src/lib/customize')
+  const d = seedData()
+  // custom fields
+  assert.ok(C.fieldsFor(d, 'customer').length >= 2)
+  assert.throws(() => C.addCustomField(d, { doctype: 'customer', label: 'account MANAGER', type: 'text' }, 'u1'), /already exists/)
+  assert.throws(() => C.addCustomField(d, { doctype: 'item', label: 'Grade', type: 'select', options: [' '] }, 'u1'), /choices/)
+  const tier = C.addCustomField(d, { doctype: 'customer', label: 'Tier', type: 'select', options: ['Gold', 'Silver'], required: true }, 'u1')
+  const days = C.addCustomField(d, { doctype: 'customer', label: 'Visit days', type: 'number' }, 'u1')
+  assert.deepEqual(C.missingRequired(d, 'customer', 'c1').map(f => f.label), ['Tier'])
+  assert.throws(() => C.setCustomValues(d, 'customer', 'c1', {}, 'u1'), /Tier is required/)
+  assert.throws(() => C.setCustomValues(d, 'customer', 'c1', { [tier.id]: 'Bronze' }, 'u1'), /choose one of/)
+  assert.throws(() => C.setCustomValues(d, 'customer', 'c1', { [tier.id]: 'Gold', [days.id]: 'abc' }, 'u1'), /must be a number/)
+  C.setCustomValues(d, 'customer', 'c1', { [tier.id]: 'Gold', [days.id]: '3' }, 'u1')
+  assert.equal(C.valuesFor(d, 'customer', 'c1')[days.id], 3)
+  C.removeCustomField(d, days.id, 'u1')
+  assert.equal(C.valuesFor(d, 'customer', 'c1')[days.id], undefined)
+  // workflow: only one active per document type
+  const wf = d.workflows!.find(w => w.doctype === 'so' && w.active)!
+  assert.throws(() => C.saveWorkflow(d, { name: 'Second', doctype: 'so', minAmount: 0, activeFrom: today(), active: true, steps: [{ name: 'X', role: 'owner' }] }, 'u1'), /already covers/)
+  C.saveWorkflow(d, { ...wf, minAmount: 100 }, 'u1')
+  d.customers.find(x => x.id === 'c4')!.creditLimit = 10_000_000
+  const small = createSO(d, { customerId: 'c4', wh: MAIN, lines: [{ sku: 'LED-12', qty: 1, price: 40 }], by: 'u4' })
+  assert.equal(C.wfStatus(d, 'so', small.id), null, 'below the amount: no workflow')
+  const so = createSO(d, { customerId: 'c4', wh: MAIN, lines: [{ sku: 'LED-12', qty: 5, price: 40 }], by: 'u4' })
+  assert.throws(() => deliverSO(d, so.id), /waiting for "Credit check"/)
+  assert.throws(() => C.wfAct(d, 'so', so.id, true, 'u1'), /for the Finance/i, 'owner cannot do the finance stage')
+  C.wfAct(d, 'so', so.id, true, 'u2')
+  assert.throws(() => deliverSO(d, so.id), /Owner approval/)
+  assert.throws(() => C.wfAct(d, 'so', so.id, true, 'u2'), /Owner/i)
+  C.wfAct(d, 'so', so.id, true, 'u1')
+  assert.ok(C.wfStatus(d, 'so', so.id)!.done)
+  deliverSO(d, so.id)
+  assert.equal(so.status, 'Delivered')
+  // rejection needs a reason and blocks for good
+  const so2 = createSO(d, { customerId: 'c4', wh: MAIN, lines: [{ sku: 'LED-12', qty: 4, price: 40 }], by: 'u4' })
+  assert.throws(() => C.wfAct(d, 'so', so2.id, false, 'u2'), /Say why/)
+  C.wfAct(d, 'so', so2.id, false, 'u2', 'Customer overdue')
+  assert.throws(() => deliverSO(d, so2.id), /rejected/)
+  assert.throws(() => C.wfAct(d, 'so', so2.id, true, 'u1'), /rejected/)
+  assert.ok(d.audit.some(a => a.action === 'Credit check: rejected'))
+})

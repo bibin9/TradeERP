@@ -4,6 +4,7 @@ import { useApp } from '../lib/store'
 import { Drawer, Section, KV, StatusBadge, Field, DocStepper, AsideBlock, AsideRow } from '../components/ui'
 import { Btn, Actions } from './common'
 import { History } from '../components/Approvals'
+import { WorkflowBar } from '../components/Customize'
 import { addAsset, disposeAsset, accumulated, bookValue, monthlyDep, depreciationLeft, claimTotal, submitClaim, decideClaim, payClaim } from '../lib/control'
 import { ACC } from '../lib/accounting'
 import { fmtAED, fmtDate, today, round2 } from '../lib/util'
@@ -84,6 +85,7 @@ export function ClaimView({ id }: { id: string }) {
           <Btn perm={['finance', 'post']} variant="primary" disabled={busy} onClick={() => act(d => decideClaim(d, c.id, true, user.id, note), `${c.no} approved. The expense is booked and ${fmtAED(claimTotal(c))} is owed to ${emp?.name}.`)} data-testid="claim-approve">Approve</Btn></>}
         {c.status === 'Approved' && <Btn perm={['finance', 'post']} variant="primary" disabled={busy} onClick={() => act(d => payClaim(d, c.id, bank, user.id), `${c.no} reimbursed.`)} data-testid="claim-pay">Reimburse {fmtAED(claimTotal(c))}</Btn>}
       </Actions> : undefined}>
+      <WorkflowBar doctype="claim" id={c.id} />
       {c.status === 'Rejected' && <p className="banner warn small">Rejected: {c.note}</p>}
       <div className="dt-wrap"><table className="dt"><thead><tr><th>Expense</th><th>Account</th><th className="num">Amount</th><th className="num">VAT</th></tr></thead>
         <tbody>{c.lines.map((l, i) => <tr key={i}><td>{l.description}</td><td>{l.account} · {idx.data.accounts.find(a => a.code === l.account)?.name}</td><td className="num">{fmtAED(l.amount)}</td><td className="num">{l.vat ? fmtAED(l.vat) : '—'}</td></tr>)}</tbody></table></div>

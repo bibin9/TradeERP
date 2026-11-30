@@ -1,4 +1,5 @@
 import { compareRFQ } from '../lib/buying'
+import { cfRow, cfCols } from '../lib/customize'
 import { userName } from '../lib/approvals'
 import { useMemo, useState } from 'react'
 import { Plus, Search, Eye, ArrowLeftRight, ShoppingCart } from 'lucide-react'
@@ -58,7 +59,7 @@ function Items() {
   const rows: Row[] = idx.data.items.map(i => {
     let total = 0, here = 0
     for (const w of idx.data.warehouses) { const q = idx.balance.get(key(i.sku, w.id)) ?? 0; total += q; if (scope.has(w.id)) here += q }
-    return { _id: i.sku, _uom: i.uom, ...i, avg: avgCostAsOf(idx, i.sku, today()), total, here }
+    return { _id: i.sku, _uom: i.uom, ...i, ...cfRow(idx.data, 'item', i.sku), avg: avgCostAsOf(idx, i.sku, today()), total, here }
   })
   return (
     <ListPage title="Items" sub="Inventory masters: SKU, barcode, unit, category, group, cost and reorder level. Double-click a price or reorder level to edit it." rows={rows} onRow={r => openDrawer({ kind: 'item', sku: r.sku })}
@@ -71,7 +72,7 @@ function Items() {
         <label className="scan big"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Scan barcode…" aria-label="Scan barcode to open item"
           onKeyDown={e => { if (e.key === 'Enter') { const it = findItem(idx.data.items, code); if (it) { openDrawer({ kind: 'item', sku: it.sku }); setCode('') } else toast('err', `No item with barcode or SKU “${code}”.`) } }} /></label>
         <Btn perm={['inventory', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'item-new' })}>New item</Btn></>}
-      cols={[{ key: 'sku', label: 'SKU' }, { key: 'name', label: 'Item name' }, { key: 'barcode', label: 'Barcode' }, { key: 'uom', label: 'Unit' }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' },
+      cols={[...cfCols(idx.data, 'item'), { key: 'sku', label: 'SKU' }, { key: 'name', label: 'Item name' }, { key: 'barcode', label: 'Barcode' }, { key: 'uom', label: 'Unit' }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' },
         { key: 'avg', label: 'Avg cost', type: 'aed' }, { key: 'price', label: 'List price', type: 'aed', render: r => <InlineNumber value={r.price} money disabled={!editable} label={`List price for ${r.sku}`} onSave={saveNum(r.sku, 'price', 'list price')} testid={`edit-price-${r.sku}`} /> },
         { key: 'reorderLevel', label: 'Reorder level', type: 'num', render: r => <InlineNumber value={r.reorderLevel} disabled={!editable} label={`Reorder level for ${r.sku}`} onSave={saveNum(r.sku, 'reorderLevel', 'reorder level')} testid={`edit-reorder-${r.sku}`} /> },
         { key: 'here', label: 'On hand (scope)', type: 'qty', total: true }, { key: 'total', label: 'On hand (all)', type: 'qty', total: true }]} />
@@ -246,7 +247,7 @@ function Balances() {
 /* ---------------- CRM ---------------- */
 function Parties({ type }: { type: 'customers' | 'suppliers' }) {
   const { idx, openDrawer } = useApp()
-  const rows: Row[] = idx.data[type].map(p => ({ _id: p.id, ...p, balance: type === 'customers' ? idx.data.invoices.filter(i => i.customerId === p.id).reduce((s, i) => s + invoiceBalance(i), 0) : 0 }))
+  const rows: Row[] = idx.data[type].map(p => ({ _id: p.id, ...p, ...cfRow(idx.data, type === 'customers' ? 'customer' : 'supplier', p.id), balance: type === 'customers' ? idx.data.invoices.filter(i => i.customerId === p.id).reduce((s, i) => s + invoiceBalance(i), 0) : 0 }))
   const stages = ['Lead', 'Qualified', 'Customer', 'Inactive']
   return (
     <>
@@ -254,7 +255,7 @@ function Parties({ type }: { type: 'customers' | 'suppliers' }) {
       <ListPage scope={false} title={type === 'customers' ? 'Customers' : 'Suppliers'} sub={type === 'customers' ? 'Customer master with contacts and a simple lead stage.' : 'Supplier master with contacts and terms.'} rows={rows}
         onRow={r => openDrawer({ kind: 'party', type, id: r._id })}
         actions={<Btn perm={['crm', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'party-new', type })}>New {type === 'customers' ? 'customer' : 'supplier'}</Btn>}
-        cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'contact', label: 'Contact' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'city', label: 'City' },
+        cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, ...cfCols(idx.data, type === 'customers' ? 'customer' : 'supplier'), { key: 'contact', label: 'Contact' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'city', label: 'City' },
           ...(type === 'customers' ? [{ key: 'stage', label: 'Stage', render: (r: Row) => <StatusBadge status={r.stage} /> }, { key: 'balance', label: 'Balance', type: 'aed' as const, total: true }] : [{ key: 'creditDays', label: 'Terms (days)', type: 'num' as const }])]} />
     </>
   )

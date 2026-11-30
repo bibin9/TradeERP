@@ -154,6 +154,8 @@ export interface Data {
   budgets?: Budget[]; assets?: Asset[]; claims?: ExpenseClaim[]
   projects?: Project[]; tasks?: ProjectTask[]; timesheets?: TimeEntry[]; shiftTypes?: ShiftType[]; shifts?: ShiftAssignment[]; serviceCalls?: ServiceCall[]
   boms?: BOM[]; workOrders?: WorkOrder[]
+  customFields?: import('./customize').CustomField[]; customValues?: Record<string, Record<string, string | number | boolean>>
+  workflows?: import('./customize').Workflow[]; wfStates?: Record<string, import('./customize').WFState>
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='

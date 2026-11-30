@@ -12,10 +12,11 @@ import { seedControl } from './control'
 import { seedFx } from './fx'
 import { seedProjects } from './projects'
 import { seedManufacturing } from './manufacturing'
+import { seedCustomize } from './customize'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 16
+export const DATA_VERSION = 17
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -255,6 +256,7 @@ export function seedData(): Data {
   seedManufacturing(d, T)
   seedProjects(d, T, tracking(buildIndex(d)).units, p => { createStockEntry(d, { purpose: 'Material Issue', wh: 'WH-DXB-MAIN', lines: [{ sku: p.sku, qty: p.qty }], reason: p.reason, date: p.date, projectId: p.projectId }, 'u3') })
   seedFinance(d, T)
+  seedCustomize(d, T)
   return d
 }
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CustomFieldsSection } from '../components/Customize'
 import { CURRENCIES } from '../lib/currency'
 import { useApp } from '../lib/store'
 import { addAccount, addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty, UOMS } from '../lib/engine'
@@ -96,6 +97,7 @@ export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: s
         <table className="dt"><thead><tr><th>PO</th><th>Date</th><th>Status</th></tr></thead>
           <tbody>{pos.slice(0, 15).map(x => <tr key={x.id} className="clickable" onClick={() => openDrawer({ kind: 'po', id: x.id })}><td className="link">{x.no}</td><td>{fmtDate(x.date)}</td><td><StatusBadge status={x.status} /></td></tr>)}</tbody></table>
       </Section>}
+      <CustomFieldsSection doctype={type === 'customers' ? 'customer' : 'supplier'} id={p.id} perm={['crm', 'create']} />
     </Drawer>
   )
 }

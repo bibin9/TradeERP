@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CustomFieldsSection } from '../components/Customize'
 import { Download, Printer, CheckCircle2, Send, RefreshCw } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { Drawer, Section, KV, StatusBadge, Field, DocStepper, AsideBlock, AsideRow, Badge } from '../components/ui'
@@ -32,6 +33,7 @@ export function EmployeeView({ id }: { id: string }) {
       <Section title="Leave history">{leaves.length ? <table className="dt"><thead><tr><th>Request</th><th>Type</th><th>Dates</th><th className="num">Days</th><th>Status</th></tr></thead><tbody>{leaves.map(l => <tr key={l.id}><td>{l.no}</td><td>{l.type}</td><td>{fmtDate(l.from)} – {fmtDate(l.to)}</td><td className="num">{l.days}</td><td><StatusBadge status={l.status} /></td></tr>)}</tbody></table> : <p className="muted">No leave taken yet.</p>}</Section>
       <Section title="Payslips">{slips.length ? slips.map(r => { const l = r.lines.find(x => x.empId === e.id)!; return (
         <div key={r.id} className="wh-row"><span><b>{monthName(r.month)}</b> <span className="muted small">{r.no}</span></span><span>{fmtAED(l.net)} <button className="link small" onClick={() => openDrawer({ kind: 'payslip', runId: r.id, empId: e.id })} data-testid={`slip-${r.month}`}>View payslip</button></span></div>) }) : <p className="muted">No approved payroll yet.</p>}</Section>
+      <CustomFieldsSection doctype="employee" id={e.id} perm={['hr', 'create']} />
     </Drawer>
   )
 }

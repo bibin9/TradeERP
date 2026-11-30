@@ -35,7 +35,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }] },
   { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
-  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
+  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
 export const moduleById = (id: ModuleId) => MODULES.find(m => m.id === id)!
 export const SHORTCUTS: { id: string; label: string; route: Route }[] = [

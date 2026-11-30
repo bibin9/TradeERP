@@ -236,6 +236,18 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **Custom fields (Settings › Custom Fields):** ideas from ERPNext's Custom Field and Customize Form. Add a field
+  (text, number, date, choice list or yes/no) to customers, suppliers, items, employees, sales and purchase orders,
+  invoices or projects. Fields can be required and can show as a list column; they appear under *More details* on
+  the record and are checked when saved. Seeded: account manager and trade licence expiry on customers, country of
+  origin and ESMA certified on items, customer PO number and site contact on sales orders.
+- **Workflow builder (Settings › Workflows):** ideas from ERPNext's Workflow (states, transitions, allowed roles).
+  Pick the record (sales order, purchase order or expense claim), a minimum amount and a start date, then the
+  stages in order with the role that approves each. Only one workflow per record type is active. Until every
+  stage is approved, delivery, receiving or claim approval is blocked; a stage can only be approved by its role,
+  and a rejection needs a reason and blocks the document. Every decision goes to the history and audit log.
+  Seeded: *Large sales orders* (from AED 25,000: Credit check by Finance, then Owner approval), with one order from
+  today waiting, and an inactive purchase order workflow. Starter edition hides the workflow builder.
 - **Manufacturing module (Operations › Manufacturing):** ideas from ERPNext's BOM, Work Order and Production Plan.
   Shown for trading, manufacturing and contracting companies (assembly and kitting).
   - *Bills of materials:* components and operations (minutes at an hourly rate), with the cost of one unit at
@@ -269,7 +281,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   HR, Projects, Manufacturing) with a search. All 86 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** ten short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Projects and service, People, Reports & setup), 63 steps
+- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 67 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

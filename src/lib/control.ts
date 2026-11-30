@@ -4,6 +4,7 @@ import type { Asset, Data, ExpenseClaim } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, buildIndex, nextNo, type Index } from './engine'
 import { ACC, addJournal, balances, journalFor, unbilledReceipts, vatPeriods, type JournalEntry } from './accounting'
 import { audit } from './approvals'
+import { wfGuard } from './customize'
 import { addDays, round2, today, uid } from './util'
 import { fiscalYear, vatReturnFor } from './tax'
 
@@ -163,6 +164,7 @@ export function decideClaim(d: Data, id: string, approve: boolean, by: string, n
   const c = (d.claims ?? []).find(x => x.id === id) ?? fail('Claim not found.')
   if (c.status !== 'Submitted') fail(`${c.no} is already ${c.status.toLowerCase()}.`)
   if (!approve && !note.trim()) fail('Say why the claim is rejected.')
+  if (approve) wfGuard(d, 'claim', c.id)
   const emp = d.employees.find(e => e.id === c.empId)
   c.status = approve ? 'Approved' : 'Rejected'; c.decidedBy = by; c.decidedOn = date; c.note = note.trim()
   if (approve) {

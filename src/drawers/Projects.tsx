@@ -3,6 +3,7 @@ import { useApp } from '../lib/store'
 import { Drawer, Section, KV, StatusBadge, Field, DocStepper, AsideBlock, AsideRow } from '../components/ui'
 import { Btn, Actions } from './common'
 import { History } from '../components/Approvals'
+import { CustomFieldsSection } from '../components/Customize'
 import { createProject, setProjectStatus, addTask, logTime, projectSummary, billProject, hourlyCost, openServiceCall, scheduleVisit, resolveCall, closeCall, warrantyFor, slaDue } from '../lib/projects'
 import { tracking } from '../lib/stock'
 import type { ServicePriority } from '../lib/types'
@@ -51,6 +52,7 @@ export function ProjectView({ id }: { id: string }) {
       <Section title="Who worked on it">
         {byPerson.length === 0 ? <p className="muted small">No time logged yet.</p> : byPerson.map(x => { const e = idx.data.employees.find(y => y.id === x.e); return <div key={x.e} className="wh-row small"><span>{e?.name} · {e?.designation}</span><span>{x.h} h · {fmtAED(x.h * hourlyCost(e))}</span></div> })}
       </Section>
+      <CustomFieldsSection doctype="project" id={p.id} perm={['projects', 'create']} />
       <History docId={p.id} />
     </Drawer>
   )

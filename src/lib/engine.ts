@@ -1,4 +1,5 @@
 import { fxTag } from './currency'
+import { wfGuard } from './customize'
 import type {
   Data, DocLine, Item, Movement, MovementKind, DocType, Transfer, PurchaseOrder, SalesOrder,
   Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
@@ -137,6 +138,7 @@ export function receivePO(d: Data, id: string, lines: DocLine[], date = today())
   const po = d.pos.find(x => x.id === id) ?? fail('Purchase order not found.')
   if (po.status === 'Received') fail(`${po.no} is already fully received. Duplicate posting was blocked.`)
   if (po.status === 'Awaiting approval') fail(`${po.no} is waiting for approval. Goods cannot be received against it yet.`)
+  wfGuard(d, 'po', po.id)
   const rec = lines.filter(l => l.qty > 0)
   if (!rec.length) fail('Enter a received quantity above zero for at least one line.')
   for (const r of rec) {
@@ -214,6 +216,7 @@ export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]
   if (so.status === 'Delivered') fail(`${so.no} has already been delivered. Duplicate posting was blocked.`)
   if (so.status === 'On credit hold') fail(`${so.no} is on credit hold. The Owner or Finance Manager must release it before delivery.`)
   if (so.status === 'Cancelled') fail(`${so.no} was cancelled.`)
+  wfGuard(d, 'so', so.id)
   const out = soOutstanding(so)
   const want = (lines ?? out).filter(l => l.qty > 0)
   if (!want.length) fail('Enter a quantity to deliver on at least one line.')
