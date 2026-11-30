@@ -29,7 +29,8 @@ export function DemoGuide({ collapsed, nav }: { collapsed: boolean; nav?: boolea
   const app = useApp()
   const { data, views, prefs, setPrefs, demoProgress, navigate, available, can, route } = app
   const [open, setOpen] = useState(() => { try { if (sessionStorage.getItem(OPEN_KEY)) { sessionStorage.removeItem(OPEN_KEY); return true } } catch { /* ignore */ } return false })
-  const [tab, setTab] = useState('start')
+  const [tab, setTab] = useState('ai')
+  const [full, setFull] = useState(false)
   const base = useMemo<Base>(() => {
     try { const s = sessionStorage.getItem(KEY); if (s) { const b = JSON.parse(s) as Base & { seededOn?: string }; if ((b as { seededOn?: string }).seededOn === data.seededOn + data.version) return b } } catch { /* ignore */ }
     const b = snap(data); try { sessionStorage.setItem(KEY, JSON.stringify({ ...b, seededOn: data.seededOn + data.version })) } catch { /* ignore */ }
@@ -161,35 +162,45 @@ export function DemoGuide({ collapsed, nav }: { collapsed: boolean; nav?: boolea
   const usable = scripts.filter(s => s.steps.some(st => !st.go || (available(st.go.module) && (st.go.module === 'reports' || st.go.module === 'settings' || can(st.go.module, 'view')))))
   useEffect(() => { if (prefs.lang === 'ar') app.markDemo('arabic') }, [prefs.lang, app])
   if (!prefs.demoGuide) return null
-  const all = usable.flatMap(s => s.steps)
-  const n = all.filter(s => s.done).length
-  const cur = usable.find(s => s.id === tab) ?? usable[0]
+  const walk = usable.filter(s => s.id !== 'start')
+  const all = walk.flatMap(s => s.steps)
+  const cur = walk.find(s => s.id === tab) ?? walk[0]
   const startSteps = scripts[0].steps, startDone = startSteps.filter(x => x.done).length, startLeft = startDone < startSteps.length
   const go = (r?: Route) => { if (r) navigate(r) }
+  const stepList = (id: string, steps: Step[]) => <ol>{steps.map((s, i) => {
+    const here = s.go && route.module === s.go.module && (route.page ?? '') === (s.go.page ?? '')
+    return <li key={i} className={s.done ? 'done' : ''}><span className="tick">{s.done ? <Check size={13} /> : i + 1}</span><span className="demo-step">{s.label}</span>
+      {s.go && !here && <button className="icon-btn demo-go" aria-label={`Go: ${s.label}`} title="Take me there" onClick={() => go(s.go)} data-testid={`demo-go-${id}-${i}`}><ArrowRight size={14} /></button>}</li>
+  })}</ol>
   return (
     <div className={cx('demo-guide', nav && 'in-nav', open && 'open')}>
       {open && (
-        <div className="demo-card" role="dialog" aria-label="Demo checklist" data-testid="demo-card">
-          <div className="demo-head"><b>Client demo · {usable.reduce((s, x) => s + x.minutes, 0)} minutes</b><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close checklist"><X size={16} /></button></div>
-          <div className="demo-tabs" role="tablist">
-            {usable.map(s => { const d = s.steps.filter(x => x.done).length; return (
-              <button key={s.id} role="tab" aria-selected={cur.id === s.id} className={cx('demo-tab', cur.id === s.id && 'on', d === s.steps.length && 'all')} onClick={() => setTab(s.id)} data-testid={`demo-tab-${s.id}`}>
-                {s.title} <span>{d}/{s.steps.length}</span></button>) })}
-          </div>
-          <ol>{cur.steps.map((s, i) => {
-            const here = s.go && route.module === s.go.module && (route.page ?? '') === (s.go.page ?? '')
-            return <li key={i} className={s.done ? 'done' : ''}><span className="tick">{s.done ? <Check size={13} /> : i + 1}</span><span className="demo-step">{s.label}</span>
-              {s.go && !here && <button className="icon-btn demo-go" aria-label={`Go: ${s.label}`} title="Take me there" onClick={() => go(s.go)} data-testid={`demo-go-${cur.id}-${i}`}><ArrowRight size={14} /></button>}</li>
-          })}</ol>
-          <div className="demo-foot"><span className="muted small">{cur.id === 'stock' ? 'Sample barcode 100002 (LED-12)' : `${cur.minutes} minutes`}</span>
-            <button className="link small" onClick={() => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } navigate({ module: 'settings', page: 'demo' }) }}>Reset demo…</button>
-            <button className="link small" onClick={() => app.signOut()} data-testid="demo-back-start">Back to start</button>
-            <button className="link small" onClick={() => setPrefs(p => ({ ...p, demoGuide: false }))}>Hide</button></div>
+        <div className="demo-card" role="dialog" aria-label={full ? 'Full walkthrough' : 'Client Demo'} data-testid="demo-card">
+          {!full ? <>
+            <div className="demo-head"><b>{t('Client Demo')} · 3 minutes</b><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close Client Demo"><X size={16} /></button></div>
+            <p className="small muted demo-intro">Three steps that show the whole idea. Click an arrow to go there.</p>
+            {stepList('start', startSteps)}
+            <div className="demo-foot">
+              <button className="link small" onClick={() => setFull(true)} data-testid="demo-full">Full walkthrough ({all.length} steps)</button>
+              <button className="link small" onClick={() => app.signOut()} data-testid="demo-back-start">Back to start</button>
+              <button className="link small" onClick={() => setPrefs(p => ({ ...p, demoGuide: false }))}>Hide</button></div>
+          </> : <>
+            <div className="demo-head"><button className="link small" onClick={() => setFull(false)} data-testid="demo-back-short">← {t('Client Demo')}</button><b>Full walkthrough · {walk.reduce((s, x) => s + x.minutes, 0)} min</b><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close walkthrough"><X size={16} /></button></div>
+            <div className="demo-tabs" role="tablist">
+              {walk.map(s => { const d = s.steps.filter(x => x.done).length; return (
+                <button key={s.id} role="tab" aria-selected={cur.id === s.id} className={cx('demo-tab', cur.id === s.id && 'on', d === s.steps.length && 'all')} onClick={() => setTab(s.id)} data-testid={`demo-tab-${s.id}`}>
+                  {s.title} <span>{d}/{s.steps.length}</span></button>) })}
+            </div>
+            {stepList(cur.id, cur.steps)}
+            <div className="demo-foot"><span className="muted small">{cur.id === 'stock' ? 'Sample barcode 100002 (LED-12)' : `${cur.minutes} minutes`}</span>
+              <button className="link small" onClick={() => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } navigate({ module: 'settings', page: 'demo' }) }}>Reset demo…</button>
+              <button className="link small" onClick={() => app.signOut()}>Back to start</button></div>
+          </>}
         </div>
       )}
       {(!open || nav) && (
-        nav ? <button className={cx('tn-btn demo-nav', startLeft && 'pending')} onClick={() => setOpen(true)} aria-label={`Client demo, ${startDone} of ${startSteps.length} start steps done`} title="Client demo: a three-step start, then the full checklist" data-testid="demo-guide"><ListChecks size={15} /> {t('Client Demo')} <span className="demo-n">{startLeft ? `${startDone}/${startSteps.length}` : `${n}/${all.length}`}</span></button>
-          : <button className="demo-pill" onClick={() => setOpen(true)} aria-label={`Demo checklist, ${n} of ${all.length} done`} title="Demo checklist" data-testid="demo-guide"><ListChecks size={15} />{!collapsed && <><span className="dp-label"> {t('Client Demo')}</span> <span className="demo-n">{n}/{all.length}</span></>}</button>
+        nav ? <button className={cx('tn-btn demo-nav', startLeft && 'pending')} onClick={() => setOpen(true)} aria-label={`Client demo, ${startDone} of ${startSteps.length} start steps done`} title="Client Demo: three steps, with the full walkthrough behind it" data-testid="demo-guide"><ListChecks size={15} /> {t('Client Demo')} <span className="demo-n">{startDone}/{startSteps.length}</span></button>
+          : <button className="demo-pill" onClick={() => setOpen(true)} aria-label={`Client Demo, ${startDone} of ${startSteps.length} done`} title="Client Demo" data-testid="demo-guide"><ListChecks size={15} />{!collapsed && <><span className="dp-label"> {t('Client Demo')}</span> <span className="demo-n">{startDone}/{startSteps.length}</span></>}</button>
       )}
     </div>
   )

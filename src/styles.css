@@ -1340,3 +1340,5 @@ h4.mt { margin-top: 14px; }
 .user-pop .um-signout { font-weight: 600; }
 .user-pop .um-signout > span:first-child { display: flex; gap: 8px; align-items: center; }
 .sb-signout { margin-bottom: 6px; }
+.demo-intro { margin: 0 0 6px; }
+.demo-head .link { margin-inline-end: 8px; }
