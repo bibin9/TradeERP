@@ -56,6 +56,7 @@ export const CHART: Account[] = [
   { code: '6300', name: 'Utilities (DEWA / SEWA / ADDC)', type: 'Expense' },
   { code: '6400', name: 'Salaries & Allowances', type: 'Expense', system: true },
   { code: '6410', name: 'End-of-Service Benefits', type: 'Expense', system: true },
+  { code: '6420', name: 'Sales Commissions', type: 'Expense', system: true },
   { code: '6500', name: 'Visa & Labour Fees', type: 'Expense' },
   { code: '6600', name: 'Bank Charges', type: 'Expense' },
   { code: '6610', name: 'Cash Over / Short', type: 'Expense', system: true },
@@ -159,7 +160,11 @@ export function journalFor(idx: Index): JournalEntry[] {
     // salary cost is split by the branch each employee works at, so each cost centre carries its own people
     const byBranch = new Map<string, { gross: number; eosb: number }>()
     for (const l of r.lines) { const b = d.employees.find(e => e.id === l.empId)?.branchId ?? 'HO'; const x = byBranch.get(b) ?? { gross: 0, eosb: 0 }; x.gross += l.gross; x.eosb += l.gratuityAccrual; byBranch.set(b, x) }
-    const lines: JournalLine[] = [...byBranch].map(([b, x]) => ({ ...L(ACC.payroll, x.gross), cc: b }))
+    // commission is a selling cost: it goes to its own account, by branch like salaries
+    const comm = new Map<string, number>()
+    for (const l of r.lines) if (l.commission) { const b = d.employees.find(e => e.id === l.empId)?.branchId ?? 'HO'; comm.set(b, (comm.get(b) ?? 0) + l.commission); const x = byBranch.get(b)!; x.gross -= l.commission }
+    const lines: JournalLine[] = [...byBranch].map(([b, x]) => ({ ...L(ACC.payroll, round2(x.gross)), cc: b }))
+    for (const [b, v] of comm) lines.push({ ...L('6420', round2(v)), cc: b })
     lines.push(L(ACC.salaries, 0, net))
     if (adv) lines.push(L(ACC.advances, 0, adv))
     if (round2(gross - net - adv)) lines.push(L(ACC.salaries, 0, round2(gross - net - adv)))

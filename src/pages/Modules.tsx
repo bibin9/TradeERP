@@ -19,6 +19,7 @@ import { GroupPage } from './Group'
 import { EstimatesPage } from './Estimates'
 import { QualityPage, ScorecardsPage } from './Quality'
 import { RemindersPage } from './Reminders'
+import { CommissionsPage } from './Commissions'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -321,6 +322,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'sales/invoices': return <Invoices />
     case 'sales/returns': return <SalesReturns />
     case 'sales/price-lists': return <PriceLists />
+    case 'sales/commissions': return <CommissionsPage />
     case 'finance/pnl': return <ProfitLoss />
     case 'finance/balance-sheet': return <BalanceSheetPage />
     case 'finance/trial-balance': return <TrialBalancePage />

@@ -260,6 +260,22 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   'sales:returns': { purpose: 'Goods customers sent back. Each return puts the stock back and issues a credit note that reverses the sale and its VAT.', steps: [
     { title: 'Return goods', clicks: [{ do: 'Returns start from the invoice: open it and click Return goods. This list shows every credit note.' }] },
   ], flows: ['sales-return'], terms: ['Credit note'] },
+  'sales:commissions': { purpose: 'What each salesperson earns: a percentage of the money their customers actually paid in the month (VAT taken out), with a higher rate on everything above their monthly target. Approved commissions are paid with the payroll.', steps: [
+    { title: 'Check a month', clicks: [
+      { do: 'Choose the month at the top right. Last month is shown first, because its collections are complete.' },
+      { do: 'Read each salesperson\'s line: what they collected, how far they got to target and the commission.', see: 'For example "AED 150,000 collected, 125% of target, commission AED 3,300".' },
+      { do: 'Click Details to see every payment that earned commission. Click a line to open the invoice.' },
+    ] },
+    { title: 'Approve and send to payroll', clicks: [
+      { do: 'Click Approve and send to payroll (Finance).', see: 'The Approved tile shows a number such as COM-0001 and the payroll month it will be paid in.' },
+      { do: 'In HR › Payroll, run (or recalculate) that month\'s payroll.', see: 'A Commission column appears, and each payslip shows Sales commission.' },
+    ] },
+    { title: 'Change a plan', clicks: [
+      { do: 'In Commission plans, click Change next to a salesperson, enter the rate, the monthly target and the rate above target, and click Save plan.' },
+      { do: 'To change who looks after a customer, open the customer in CRM and set Salesperson.' },
+    ] },
+  ], mistakes: ['Approving the current month before it ends: later payments in the month are then left out. Approve last month instead.', 'Expecting commission on unpaid invoices: only money received counts.'],
+  flows: ['commissions', 'payroll'], terms: ['Commission', 'Sales target'], tips: ['If the payroll for a month is already approved, its commission is paid with the next month\'s payroll instead.'] },
   'sales:price-lists': { purpose: 'Different prices for different customers, such as wholesale, contractor or VIP. Quotations and orders start from the customer\'s list.', steps: [
     { title: 'Set up a list', clicks: [
       { do: 'Click New price list, name it and start from the standard prices plus or minus a percentage.' },
@@ -459,7 +475,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ], flows: ['leave'] },
   'hr:payroll': { purpose: 'Monthly salaries: HR prepares the run, Finance approves and pays through WPS.', steps: [
     { title: 'Run it', clicks: [
-      { do: 'Click Run payroll for the month.' },
+      { do: 'Click Run payroll for the month.', see: 'Sales commission approved in Sales › Sales Commissions is added automatically.' },
       { do: 'Finance opens it and clicks Approve and post journal, then Pay salaries.' },
       { do: 'Click WPS SIF file to download the file for the bank.' },
     ] },

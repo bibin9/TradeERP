@@ -317,6 +317,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   orders go on credit hold for Finance (Starter, which has no approvals, refuses them) until the stop is lifted.
   Once the reminded invoices are paid, the steps start again. Seeded: one customer due a final notice, one waiting a
   week after a friendly reminder.
+- **Sales commissions (Sales › Sales Commissions, Business and Enterprise):** ideas from ERPNext's Sales Person and
+  commission rate. Each salesperson has a plan: a rate on money collected (VAT taken out) up to a monthly target and a
+  higher rate above it. Who earns it: the owner of the quotation the order came from, otherwise the customer's
+  salesperson (set on the customer). Till sales and group companies earn none, and unpaid invoices earn nothing until
+  paid. Approving a month (COM-0001) sends it to the first payroll month not yet approved; the payroll run shows a
+  Commission column, the payslip a Sales commission line, the WPS file includes it in variable pay, and the journal
+  books it to 6420 Sales Commissions by branch.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

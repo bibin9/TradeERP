@@ -22,6 +22,7 @@ import { seedWorkforce } from './eos'
 import { seedAssist } from './ai'
 import { seedQuality } from './quality'
 import { seedReminders } from './reminders'
+import { seedCommissions } from './commissions'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
 import { seedBankFeed } from './cashai'
@@ -286,6 +287,7 @@ export function seedData(): Data {
   seedAssist(T, p => { createExpenseBill(d, p) })
   seedBankStatement(d, T)
   seedBankFeed(d, buildIndex(d), T)
+  seedCommissions(d)
   seedReminders(d, T)
   return d
 }

@@ -3,6 +3,7 @@ import { endOfService } from './country'
 /* HR and payroll for the demo. UAE-style rules, simplified: not a substitute for a payroll provider or legal advice. */
 import type { Attendance, Data, Employee, LeaveRequest, LeaveType, PayrollLine, PayrollRun } from './types'
 import { PostingError, nextNo } from './engine'
+import { commissionToPay } from './commissions'
 import { addDays, daysBetween, round2, today, uid } from './util'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
@@ -105,10 +106,11 @@ export function computeLine(d: Data, e: Employee, month: string): PayrollLine {
   const basic = round2(e.basic * share), housing = round2(e.housing * share), transport = round2(e.transport * share), other = round2(e.other * share)
   const overtime = round2((e.basic / 30 / 8) * 1.25 * (att?.otHours ?? 0))
   const absenceDeduction = round2((fixedPay(e) / 30) * unpaidDays)
-  const gross = round2(basic + housing + transport + other + overtime - absenceDeduction)
+  const commission = commissionToPay(d, e.id, month)
+  const gross = round2(basic + housing + transport + other + overtime + commission - absenceDeduction)
   const advanceDeduction = round2(Math.min(e.advance, 1000, Math.max(0, gross)))
   const gratuityAccrual = round2(Math.max(0, gratuity(e, me).amount - gratuity(e, monthEnd(prevMonth(month))).amount))
-  return { empId: e.id, basic, housing, transport, other, overtime, unpaidDays, absenceDeduction, advanceDeduction, gross, net: round2(gross - advanceDeduction), gratuityAccrual }
+  return { empId: e.id, basic, housing, transport, other, overtime, ...(commission ? { commission } : {}), unpaidDays, absenceDeduction, advanceDeduction, gross, net: round2(gross - advanceDeduction), gratuityAccrual }
 }
 export function createPayroll(d: Data, month: string, date = today()): PayrollRun {
   if (!/^\d{4}-\d{2}$/.test(month)) fail('Choose a payroll month.')
@@ -144,7 +146,7 @@ export function payPayroll(d: Data, id: string, bankAccount: string, date = toda
 }
 export const runTotals = (r: PayrollRun) => ({
   gross: round2(r.lines.reduce((s, l) => s + l.gross, 0)), net: round2(r.lines.reduce((s, l) => s + l.net, 0)),
-  overtime: round2(r.lines.reduce((s, l) => s + l.overtime, 0)), deductions: round2(r.lines.reduce((s, l) => s + l.absenceDeduction + l.advanceDeduction, 0)),
+  overtime: round2(r.lines.reduce((s, l) => s + l.overtime, 0)), commission: round2(r.lines.reduce((s, l) => s + (l.commission ?? 0), 0)), deductions: round2(r.lines.reduce((s, l) => s + l.absenceDeduction + l.advanceDeduction, 0)),
   gratuity: round2(r.lines.reduce((s, l) => s + l.gratuityAccrual, 0)),
 })
 
@@ -157,7 +159,7 @@ export function sifFile(d: Data, r: PayrollRun, now = new Date()) {
     const e = d.employees.find(x => x.id === l.empId)!
     const fixed = round2(l.basic + l.housing + l.transport + l.other - l.absenceDeduction - l.advanceDeduction)
     const acct = wpsAccount(e)
-    lines.push(['EDR', e.laborCardNo, acct.routing, acct.account, ms, me, String(workingDays(ms, me) - l.unpaidDays), fixed.toFixed(2), l.overtime.toFixed(2), String(l.unpaidDays)].join(','))
+    lines.push(['EDR', e.laborCardNo, acct.routing, acct.account, ms, me, String(workingDays(ms, me) - l.unpaidDays), fixed.toFixed(2), (l.overtime + (l.commission ?? 0)).toFixed(2), String(l.unpaidDays)].join(','))
   }
   const total = round2(r.lines.reduce((s, l) => s + l.net, 0))
   const hhmm = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`

@@ -127,6 +127,8 @@ export const GLOSSARY: Term[] = [
   { term: 'Landed cost', meaning: 'Freight, customs duty and clearing added to the cost of imported goods, so margins are true.' },
   { term: 'NCR', meaning: 'Non-conformance report: a record that goods failed a quality check and what will be done about it.' },
   { term: 'Supplier scorecard', meaning: 'A score out of 100 for each supplier: on time, quality, quantity filled and price.' },
+  { term: 'Commission', meaning: 'Extra pay for a salesperson: a percentage of the money their customers paid. Paid with the salary.' },
+  { term: 'Sales target', meaning: 'The amount a salesperson aims to collect in a month. Above it, a higher commission rate applies.' },
   { term: 'Receivables', meaning: 'Money customers owe you.' },
   { term: 'Payables', meaning: 'Money you owe suppliers.' },
   { term: 'Aging', meaning: 'Grouping unpaid invoices by how late they are: current, 1 to 30 days, 31 to 60 days and so on.' },

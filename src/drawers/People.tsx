@@ -72,7 +72,7 @@ export function PayrollView({ id }: { id: string }) {
   return (
     <Drawer wide title={<>{r.no} · {monthName(r.month)} <StatusBadge status={r.status === 'Approved' ? 'Confirmed' : r.status} /></>} subtitle={<>{r.lines.length} employees · net pay {fmtAED(t.net)}</>}
       head={<DocStepper steps={[{ label: 'Prepared', sub: fmtDate(r.created), state: 'done' }, { label: 'Approved', sub: r.approvedOn ? fmtDate(r.approvedOn) : 'Finance', state: r.status === 'Draft' ? 'current' : 'done' }, { label: 'Paid via WPS', sub: r.paidOn ? fmtDate(r.paidOn) : 'Salary transfer', state: r.status === 'Paid' ? 'done' : r.status === 'Approved' ? 'current' : 'todo' }]} />}
-      aside={<AsideBlock title="Totals"><AsideRow label="Gross pay">{fmtAED(t.gross)}</AsideRow><AsideRow label="Overtime">{fmtAED(t.overtime)}</AsideRow><AsideRow label="Deductions">{fmtAED(t.deductions)}</AsideRow><AsideRow label="Net pay">{fmtAED(t.net)}</AsideRow><AsideRow label="Gratuity accrued">{fmtAED(t.gratuity)}</AsideRow></AsideBlock>}
+      aside={<AsideBlock title="Totals"><AsideRow label="Gross pay">{fmtAED(t.gross)}</AsideRow><AsideRow label="Overtime">{fmtAED(t.overtime)}</AsideRow>{t.commission > 0 && <AsideRow label="Sales commission">{fmtAED(t.commission)}</AsideRow>}<AsideRow label="Deductions">{fmtAED(t.deductions)}</AsideRow><AsideRow label="Net pay">{fmtAED(t.net)}</AsideRow><AsideRow label="Gratuity accrued">{fmtAED(t.gratuity)}</AsideRow></AsideBlock>}
       footer={<Actions>
         {r.status === 'Draft' && <Btn perm={['hr', 'create']} icon={<RefreshCw size={15} />} onClick={() => act(d => recalcPayroll(d, r.id), 'Payroll recalculated from attendance and leave.')}>Recalculate</Btn>}
         {r.status === 'Draft' && <Btn perm={['finance', 'post']} variant="primary" icon={<CheckCircle2 size={16} />} onClick={() => act(d => approvePayroll(d, r.id), 'Payroll approved and the payroll journal posted.')} data-testid="payroll-approve">Approve and post journal</Btn>}
@@ -83,11 +83,11 @@ export function PayrollView({ id }: { id: string }) {
       </Actions>}>
       {expiring.length > 0 && <div className="callout warn"><b>{expiring.length} employee document{expiring.length === 1 ? '' : 's'} expired.</b> WPS transfers can be rejected for expired labour cards. Check HR › Visas & Documents.</div>}
       <div className="table-wrap"><table className="dt" data-testid="payroll-lines">
-        <thead><tr><th>Employee</th><th className="num">Basic</th><th className="num">Allowances</th><th className="num">Overtime</th><th className="num">Unpaid</th><th className="num">Deductions</th><th className="num">Net pay (AED)</th><th /></tr></thead>
-        <tbody>{r.lines.map(l => <tr key={l.empId}><td>{emp.get(l.empId)?.name}</td><td className="num">{fmtNum(l.basic)}</td><td className="num">{fmtNum(l.housing + l.transport + l.other)}</td><td className="num">{l.overtime ? fmtNum(l.overtime) : ''}</td>
+        <thead><tr><th>Employee</th><th className="num">Basic</th><th className="num">Allowances</th><th className="num">Overtime</th>{t.commission > 0 && <th className="num">Commission</th>}<th className="num">Unpaid</th><th className="num">Deductions</th><th className="num">Net pay (AED)</th><th /></tr></thead>
+        <tbody>{r.lines.map(l => <tr key={l.empId}><td>{emp.get(l.empId)?.name}</td><td className="num">{fmtNum(l.basic)}</td><td className="num">{fmtNum(l.housing + l.transport + l.other)}</td><td className="num">{l.overtime ? fmtNum(l.overtime) : ''}</td>{t.commission > 0 && <td className="num" data-testid={`payroll-comm-${l.empId}`}>{l.commission ? fmtNum(l.commission) : ''}</td>}
           <td className="num">{l.unpaidDays || ''}</td><td className="num">{l.absenceDeduction + l.advanceDeduction ? fmtNum(l.absenceDeduction + l.advanceDeduction) : ''}</td><td className="num"><b>{fmtNum(l.net)}</b></td>
           <td><button className="link small" onClick={() => openDrawer({ kind: 'payslip', runId: r.id, empId: l.empId })}>Payslip</button></td></tr>)}</tbody>
-        <tfoot><tr><td>Total ({r.lines.length})</td><td className="num">{fmtNum(r.lines.reduce((s, l) => s + l.basic, 0))}</td><td className="num">{fmtNum(r.lines.reduce((s, l) => s + l.housing + l.transport + l.other, 0))}</td><td className="num">{fmtNum(t.overtime)}</td><td /><td className="num">{fmtNum(t.deductions)}</td><td className="num">{fmtNum(t.net)}</td><td /></tr></tfoot>
+        <tfoot><tr><td>Total ({r.lines.length})</td><td className="num">{fmtNum(r.lines.reduce((s, l) => s + l.basic, 0))}</td><td className="num">{fmtNum(r.lines.reduce((s, l) => s + l.housing + l.transport + l.other, 0))}</td><td className="num">{fmtNum(t.overtime)}</td>{t.commission > 0 && <td className="num">{fmtNum(t.commission)}</td>}<td /><td className="num">{fmtNum(t.deductions)}</td><td className="num">{fmtNum(t.net)}</td><td /></tr></tfoot>
       </table></div>
       {r.status !== 'Draft' && <Section title="Finance posting"><Postings sourceId={r.id} /></Section>}
     </Drawer>
@@ -100,7 +100,7 @@ export function Payslip({ runId, empId }: { runId: string; empId: string }) {
   const l = r?.lines.find(x => x.empId === empId)
   const e = idx.data.employees.find(x => x.id === empId)
   if (!r || !l || !e) return <Drawer title="Payslip not found"><p>Not available.</p></Drawer>
-  const earn: [string, number][] = [['Basic salary', l.basic], ['Housing allowance', l.housing], ['Transport allowance', l.transport], ['Other allowance', l.other], ['Overtime', l.overtime]]
+  const earn: [string, number][] = [['Basic salary', l.basic], ['Housing allowance', l.housing], ['Transport allowance', l.transport], ['Other allowance', l.other], ['Overtime', l.overtime], ...(l.commission ? [['Sales commission', l.commission] as [string, number]] : [])]
   const ded: [string, number][] = [[`Unpaid absence (${l.unpaidDays} days)`, l.absenceDeduction], ['Salary advance recovery', l.advanceDeduction]]
   return (
     <Drawer title={`Payslip · ${monthName(r.month)}`} subtitle={`${e.name} · ${e.no}`} footer={<Actions><Btn icon={<Printer size={16} />} onClick={() => window.print()}>Print payslip</Btn></Actions>}>

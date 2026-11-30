@@ -242,11 +242,25 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'Check unpaid absences and overtime. Double-click a number to change it.' },
       ] },
       { title: 'Run payroll', screen: 'hr:payroll', clicks: [
-        { do: 'Click Run payroll for the month.', see: 'Each employee\'s pay, deductions and overtime are worked out.' },
+        { do: 'Click Run payroll for the month.', see: 'Each employee\'s pay, deductions, overtime and approved sales commission are worked out.' },
       ] },
       { title: 'Approve and pay', screen: 'hr:payroll', clicks: [
         { do: 'Finance opens the run and clicks Approve and post journal.' },
         { do: 'Click Pay salaries. Click WPS SIF file to download the file for the bank.', see: 'The run shows Paid; payslips are ready to print.' },
+      ] },
+    ] },
+  { id: 'commissions', area: 'Selling', title: 'Pay sales commission with the salaries', who: 'Sales manager, then Finance and HR', minEdition: 'business',
+    intro: 'Salespeople earn a percentage of what their customers pay. Once a month, approve last month\'s commission and it is added to the payroll.',
+    steps: [
+      { title: 'Check last month', screen: 'sales:commissions', clicks: [
+        { do: 'Open Sales › Sales Commissions. Last month is shown.' },
+        { do: 'Click Details on any salesperson to check the payments behind their commission.' },
+      ] },
+      { title: 'Approve', screen: 'sales:commissions', clicks: [
+        { do: 'Click Approve and send to payroll.', see: 'The tile shows which payroll month pays it.' },
+      ] },
+      { title: 'Pay it', screen: 'hr:payroll', clicks: [
+        { do: 'Run that month\'s payroll as usual.', see: 'The Commission column shows each salesperson\'s amount; the journal books it to Sales Commissions.' },
       ] },
     ] },
   { id: 'leave', area: 'People', title: 'Leave request and approval', who: 'Any employee, then their manager',

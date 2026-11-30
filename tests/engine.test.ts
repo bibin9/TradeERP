@@ -931,3 +931,44 @@ test('payment reminders: steps escalate friendly, firm, final; wait between step
   assert.ok(n >= 1)
   assert.ok(!d.customers.some(c => c.onStop))
 })
+
+test('sales commissions: earned on money collected (VAT out) with a higher rate above target, approved once into the next open payroll, booked to Sales Commissions', async () => {
+  const C = await import('../src/lib/commissions')
+  const H = await import('../src/lib/hr')
+  const { journalFor } = await import('../src/lib/accounting')
+  const d = seedData()
+  const T = today(), cur = H.monthOf(T), last = H.prevMonth(cur)
+  assert.equal(C.commissionOn({ empId: 'x', rate: 2, target: 120000, bonusRate: 3 }, 150000), 3300)
+  assert.equal(C.commissionOn({ empId: 'x', rate: 2, target: 0, bonusRate: 0 }, 1000), 20)
+  const lines = C.commissionsFor(d, last)
+  for (const l of lines) {
+    const p = C.plans(d).find(x => x.empId === l.empId)!
+    assert.equal(l.commission, C.commissionOn(p, l.collected))
+    assert.ok(Math.abs(l.collected - l.invoices.reduce((s, x) => s + x.net, 0)) < 0.02)
+  }
+  // VAT is taken out: a paid standard-rated invoice earns on its net
+  const any = lines.flatMap(l => l.invoices)[0]
+  if (any) { const inv = d.invoices.find(i => i.id === any.invoiceId)!; assert.ok(any.net <= inv.net + 0.01) }
+  // POS and walk-in sales earn nothing
+  for (const inv of d.invoices.filter(i => i.posShiftId)) assert.equal(C.salespersonOf(d, inv), undefined)
+  assert.throws(() => C.setPlan(d, { empId: 'e4', rate: 25, target: 0, bonusRate: 0 }), /between 0% and 20%/)
+  const total = lines.reduce((s, l) => s + l.commission, 0)
+  assert.ok(total > 0, 'seed collections earn commission last month')
+  const run = C.approveCommissions(d, last, 'u2', T)
+  assert.throws(() => C.approveCommissions(d, last, 'u2', T), /already approved/)
+  assert.equal(run.payMonth, d.payrolls.some(r => r.month === last && r.status !== 'Draft') ? cur : last)
+  // the payroll for that month picks it up
+  const pr = d.payrolls.find(r => r.month === run.payMonth) ?? H.createPayroll(d, run.payMonth, T)
+  const e = run.lines[0]
+  assert.equal(pr.lines.find(l => l.empId === e.empId)!.commission, e.commission)
+  const base = H.computeLine({ ...d, commissionRuns: [] }, d.employees.find(x => x.id === e.empId)!, run.payMonth)
+  assert.equal(pr.lines.find(l => l.empId === e.empId)!.gross, Math.round((base.gross + e.commission) * 100) / 100)
+  H.approvePayroll(d, pr.id, T)
+  const j = journalFor(buildIndex(d)).find(x => x.id === pr.id)!
+  const comm = j.lines.filter(l => l.account === '6420').reduce((s, l) => s + l.debit, 0)
+  assert.ok(Math.abs(comm - run.lines.reduce((s, l) => s + l.commission, 0)) < 0.02, 'commission booked to 6420')
+  assert.ok(Math.abs(j.lines.reduce((s, l) => s + l.debit - l.credit, 0)) < 0.005, 'payroll journal balances')
+  assert.match(H.sifFile(d, pr), new RegExp((pr.lines.find(l => l.empId === e.empId)!.overtime + e.commission).toFixed(2)))
+  // a month whose payroll is approved pays its commission with the next one
+  assert.notEqual(C.payMonthFor(d, run.payMonth), run.payMonth)
+})

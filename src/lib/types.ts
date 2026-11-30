@@ -33,6 +33,8 @@ export interface Party {
   currency?: string
   /** Customers only: put on stop by a final payment reminder; new orders wait for Finance until it is lifted. */
   onStop?: boolean
+  /** Customers only: the salesperson (employee) who looks after them and earns commission on what they pay. */
+  salesRep?: string
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -168,6 +170,7 @@ export interface Data {
   settlements?: import('./eos').Settlement[]
   bankFeed?: import('./cashai').FeedLine[]
   reminders?: import('./reminders').Reminder[]
+  commissionPlans?: import('./commissions').CommissionPlan[]; commissionRuns?: import('./commissions').CommissionRun[]
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
@@ -204,6 +207,8 @@ export interface Attendance { id: string; empId: string; month: string; workDays
 export type PayrollStatus = 'Draft' | 'Approved' | 'Paid'
 export interface PayrollLine {
   empId: string; basic: number; housing: number; transport: number; other: number; overtime: number
+  /** Approved sales commission paid in this run. */
+  commission?: number
   unpaidDays: number; absenceDeduction: number; advanceDeduction: number; gross: number; net: number; gratuityAccrual: number
 }
 export interface PayrollRun { id: string; no: string; month: string; created: string; status: PayrollStatus; lines: PayrollLine[]; approvedOn?: string; paidOn?: string; bankAccount?: string }
