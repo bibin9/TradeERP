@@ -236,6 +236,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **Customer portal (Sales › Customer Portal):** ideas from ERPNext's website portal for customers. Invite a
+  customer's buyer by email, then preview exactly what they see on the portal site: what they owe and what is
+  overdue, orders with delivery progress, invoices with *Pay* by card (demo: no card is charged; the receipt is
+  posted to the bank and matched to the invoice), quotations to accept or decline (accepting creates the sales
+  order), a quote request (lands as an enquiry with source *Portal*), support tickets (land as service calls) and
+  a statement download. Every portal action is in the audit log as the customer's portal login. Seeded: Palm
+  Grove Property Maintenance and Al Majaz Electrical Works have access.
 - **Group companies (Finance › Group Companies):** ideas from ERPNext's multi-company setup, Inter Company Invoice
   and consolidated statements. Each legal company has its own TRN and owns branches (Head Office sits with the
   parent); a branch can be moved between companies. *Raise charge* books a sales invoice in one company (income
@@ -288,7 +295,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   HR, Projects, Manufacturing) with a search. All 86 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 69 steps
+- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 70 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

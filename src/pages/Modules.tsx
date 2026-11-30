@@ -16,6 +16,7 @@ import { BOMsPage, WorkOrdersPage, ProductionPlanPage } from './Manufacturing'
 import { ProjectsList, TasksPage, TimesheetsPage, ServiceCallsPage, ShiftsPage } from './Projects'
 import { CurrenciesPage, RevaluationPage } from './Fx'
 import { GroupPage } from './Group'
+import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
 import { ChequesPage, StatementsPage, Vat201Page, CorporateTaxPage, OpeningBalancesPage } from './Tax'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
@@ -335,6 +336,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/cost-centres': return <CostCentresPage />
     case 'finance/cash-flow': return <CashFlowPage />
     case 'finance/group': return <GroupPage />
+    case 'sales/portal': return <PortalPage />
     case 'finance/currencies': return <CurrenciesPage />
     case 'finance/fx-revaluation': return <RevaluationPage />
     case 'finance/budgets': return <BudgetsPage />

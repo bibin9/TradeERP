@@ -11,7 +11,7 @@ export const defaultApprovalRules = (): ApprovalRules => ({
 })
 export const rulesOf = (d: Data): ApprovalRules => ({ ...defaultApprovalRules(), ...d.company.approvals })
 const roleOf = (d: Data, userId: string) => d.users.find(u => u.id === userId)?.roleId ?? ''
-const userName = (d: Data, userId?: string) => d.users.find(u => u.id === userId)?.name ?? 'Unknown user'
+const userName = (d: Data, userId?: string) => d.users.find(u => u.id === userId)?.name ?? (userId?.startsWith('portal:') ? `Customer portal (${userId.slice(7)})` : 'Unknown user')
 
 /** Record an action in the audit trail. */
 export function audit(d: Data, userId: string, docId: string, docNo: string, action: string, detail?: string) {

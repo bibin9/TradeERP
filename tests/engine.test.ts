@@ -530,3 +530,32 @@ test('group companies: inter-company charge books invoice and bill, consolidatio
   assert.ok(!head.branches.includes('BR-SHJ'))
   assert.throws(() => G.addEntity(d, { name: 'X', legalName: '', trn: '123', branches: [] }, 'u1'), /15 digits/)
 })
+
+test('customer portal: only invited customers; card payment posts a receipt; accept a quotation; quote request and ticket land in the normal records', async () => {
+  const P = await import('../src/lib/portal')
+  const { journalFor, trialBalance } = await import('../src/lib/accounting')
+  const d = seedData()
+  assert.throws(() => P.inviteToPortal(d, 'c1', 'not-an-email', 'u4'), /valid email/)
+  assert.throws(() => P.inviteToPortal(d, 'c1', 'grace@palmgrovepm.example', 'u4'), /another customer/)
+  assert.throws(() => P.portalTicket(d, 'c1', { issue: 'x' }), /no portal access/)
+  const v = P.portalView(buildIndex(d), 'c7')
+  const open = v.invoices.find(x => x.balance > 1)!
+  assert.throws(() => P.portalPay(d, 'c7', open.inv.id, 10, '12'), /four digits/)
+  const other = d.invoices.find(i => i.customerId !== 'c7')!
+  assert.throws(() => P.portalPay(d, 'c7', other.id, 10, '4242'), /not found/)
+  const pay = P.portalPay(d, 'c7', open.inv.id, open.balance, '4242')
+  assert.equal(pay.bankAccount, P.PORTAL_BANK); assert.match(pay.ref, /••4242/)
+  assert.equal(P.portalView(buildIndex(d), 'c7').owed, Math.round((v.owed - open.balance) * 100) / 100)
+  const q = v.quotes[0]
+  const so = P.portalAccept(d, 'c7', q.id, true)!
+  assert.equal(so.quoteId, q.id); assert.equal(q.status, 'Accepted')
+  const e = P.portalRequestQuote(d, 'c7', { subject: 'Villa lighting', lines: [{ sku: 'LED-12', qty: 40 }] })
+  assert.equal(e.source, 'Portal'); assert.equal(e.lines[0].price, d.items.find(i => i.sku === 'LED-12')!.price)
+  const t = P.portalTicket(d, 'c7', { issue: 'Floodlight flickers', urgent: true })
+  assert.equal(t.priority, 'High')
+  assert.ok(d.audit.some(a => a.userId === 'portal:grace@palmgrovepm.example' && a.action === 'Paid on the portal'))
+  const idx = buildIndex(d)
+  assert.ok(trialBalance(idx, journalFor(idx), today()).balanced, 'books balance')
+  P.revokePortal(d, 'c7', 'u4')
+  assert.throws(() => P.portalTicket(d, 'c7', { issue: 'x' }), /no portal access/)
+})

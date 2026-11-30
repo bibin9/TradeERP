@@ -67,7 +67,7 @@ export interface SalesOrder {
 }
 
 /* ---------- Enquiry → quotation → order ---------- */
-export const ENQUIRY_SOURCES = ['Phone', 'Email', 'WhatsApp', 'Walk-in', 'Website', 'Tender'] as const
+export const ENQUIRY_SOURCES = ['Phone', 'Email', 'WhatsApp', 'Walk-in', 'Website', 'Tender', 'Portal'] as const
 export type EnquirySource = typeof ENQUIRY_SOURCES[number]
 export type EnquiryStatus = 'Open' | 'Quoted' | 'Lost'
 export interface Enquiry {
@@ -158,6 +158,7 @@ export interface Data {
   boms?: BOM[]; workOrders?: WorkOrder[]
   customFields?: import('./customize').CustomField[]; customValues?: Record<string, Record<string, string | number | boolean>>
   workflows?: import('./customize').Workflow[]; wfStates?: Record<string, import('./customize').WFState>
+  portalUsers?: import('./portal').PortalUser[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
