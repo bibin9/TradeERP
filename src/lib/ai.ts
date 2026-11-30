@@ -4,7 +4,7 @@
    the "Ask" box and the explanations would call a language model on top of the same functions. */
 import type { Data } from './types'
 import type { Index } from './engine'
-import { balance, invoiceBalance } from './engine'
+import { balance, invoiceBalance, createEnquiry, quoteEnquiry, createPO, PostingError } from './engine'
 import { projectSummary } from './projects'
 import { industriesOf, type IndustryId } from './industry'
 import { addDays, daysBetween, fmtAED, round2, today } from './util'
@@ -102,10 +102,65 @@ export function suggestRates(d: Data, description: string, unit?: string) {
 }
 
 /* ---------------- ask in plain language ---------------- */
-export interface Answer { text: string; go?: { module: string; page: string } }
+export interface Action { label: string; kind: 'quote' | 'po'; customerId?: string; supplierId?: string; wh: string; lines: { sku: string; qty: number; price: number }[]; groups?: { supplierId: string; lines: { sku: string; qty: number; price: number }[] }[] }
+export interface Answer { text: string; go?: { module: string; page: string }; action?: Action }
+
+/** Find the customer or supplier a sentence names: the most name words in common, ignoring company suffixes. */
+const nameWords = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !['llc', 'fze', 'fzco', 'co', 'the', 'and', 'for', 'with', 'from', 'of', 'trading', 'llc.', 'company', 'spc'].includes(w))
+function findParty<T extends { id: string; name: string; code?: string }>(list: T[], phrase: string): T | undefined {
+  const want = nameWords(phrase)
+  if (!want.length) return undefined
+  const scored = list.map(p => { const w = nameWords(p.name); const hit = want.filter(x => w.some(y => y === x || (x.length >= 4 && y.startsWith(x)))).length + (p.code && phrase.toUpperCase().includes(p.code.toUpperCase()) ? 2 : 0) + (w.map(x => x[0]).join('') === want.join('') ? 2 : 0); return { p, hit } }).filter(x => x.hit > 0).sort((a, b) => b.hit - a.hit)
+  return scored[0]?.p
+}
+/** Lines for a repeat quote: what the customer bought last month (or the last 90 days), at the price they paid. */
+export function repeatLines(d: Data, customerId: string, on = today()) {
+  const m = addDays(`${on.slice(0, 7)}-01`, -1).slice(0, 7)
+  const pick = (f: (dt: string) => boolean) => {
+    const agg = new Map<string, { qty: number; price: number; date: string }>()
+    for (const i of d.invoices.filter(x => x.customerId === customerId && f(x.date)).sort((a, b) => a.date.localeCompare(b.date))) for (const l of i.lines ?? []) {
+      const x = agg.get(l.sku) ?? { qty: 0, price: l.price, date: i.date }; x.qty += l.qty; x.price = l.price; x.date = i.date; agg.set(l.sku, x)
+    }
+    return [...agg].filter(([sku]) => !d.items.find(i => i.sku === sku)?.hasVariants).sort((a, b) => b[1].qty * b[1].price - a[1].qty * a[1].price).slice(0, 8).map(([sku, x]) => ({ sku, qty: x.qty, price: x.price }))
+  }
+  const last = pick(dt => dt.startsWith(m))
+  return last.length ? { lines: last, basis: 'last month' } : { lines: pick(dt => dt > addDays(on, -90)), basis: 'the last 90 days' }
+}
+/** Carry out an action the assistant proposed, after the person presses the button. Creates drafts only. */
+export function runAction(d: Data, a: Action, by: string, owner: string): { docNo: string; module: string; page: string } {
+  if (a.kind === 'quote') {
+    const e = createEnquiry(d, { customerId: a.customerId!, source: 'Email', subject: 'Repeat order, prepared by Qanat Assist', owner, wh: a.wh, lines: a.lines })
+    const q = quoteEnquiry(d, e.id, { lines: a.lines, draft: true, by })
+    return { docNo: q.no, module: 'sales', page: 'quotations' }
+  }
+  const nos: string[] = []
+  for (const g of a.groups ?? []) nos.push(createPO(d, { supplierId: g.supplierId, wh: a.wh, lines: g.lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.price })), note: 'Reorder proposed by Qanat Assist from the demand forecast' }).no)
+  if (!nos.length) throw new PostingError('Nothing to order.')
+  return { docNo: nos.join(', '), module: 'procurement', page: 'orders' }
+}
 /** Understands common questions and answers them from the books, pointing to the screen with the detail. */
 export function ask(idx: Index, q: string, on = today()): Answer {
   const d = idx.data, s = q.toLowerCase()
+  const inds = industriesOf(d.company)
+  const quote = s.match(/(?:create|make|draft|prepare|raise|send|new)\s+(?:a\s+|an\s+)?(?:repeat\s+)?(?:quote|quotation)\s+(?:for|to)\s+(.+?)(?:\s+(?:with|using|at|based)\b.*)?$/)
+  if (quote) {
+    const c = findParty(d.customers.filter(x => !x.internal && x.id !== 'c-walkin'), quote[1])
+    if (!c) return { text: `I could not find a customer called "${quote[1]}". Try part of the name as it is in Customers.` }
+    const r = repeatLines(d, c.id, on)
+    if (!r.lines.length) return { text: `${c.name} has bought nothing in the last 90 days, so there is nothing to repeat. Start the quotation from an enquiry.`, go: { module: 'sales', page: 'enquiries' } }
+    const net = r.lines.reduce((t, l) => t + l.qty * l.price, 0)
+    return { text: `Draft quotation for ${c.name} with what they bought ${r.basis} at the prices they paid: ${r.lines.map(l => `${l.qty} × ${l.sku} @ ${l.price}`).join(', ')}. Net ${fmtAED(net)}. It stays a draft until you send it.`, action: { label: 'Create the draft quotation', kind: 'quote', customerId: c.id, wh: d.warehouses[0].id, lines: r.lines } }
+  }
+  if (/(order|reorder|restock|raise|create|make).*(low stock|purchase order|\bpos?\b|reorder|restock|running low)|reorder/.test(s) && inds.some(i => i !== 'services')) {
+    const from = s.match(/from\s+(.+)$/)
+    const sup = from ? findParty(d.suppliers.filter(x => !x.internal), from[1]) : undefined
+    const lastSup = (sku: string) => [...d.pos].filter(p => p.lines.some(l => l.sku === sku)).sort((a, b) => b.date.localeCompare(a.date))[0]
+    const need = demandForecast(d, on).filter(x => x.order > 0 && !d.items.find(i => i.sku === x.sku)?.hasVariants).map(x => { const po = lastSup(x.sku); return { sku: x.sku, qty: x.order, supplierId: po?.supplierId ?? '', price: po?.lines.find(l => l.sku === x.sku)?.cost ?? d.items.find(i => i.sku === x.sku)!.cost } }).filter(x => x.supplierId && (!sup || x.supplierId === sup.id))
+    if (!need.length) return { text: sup ? `Nothing from ${sup.name} needs ordering: stock covers the next four weeks.` : 'Stock covers the next four weeks of demand. Nothing to order.' }
+    const groups = [...new Set(need.map(n => n.supplierId))].map(id => ({ supplierId: id, lines: need.filter(n => n.supplierId === id).map(n => ({ sku: n.sku, qty: n.qty, price: n.price })) }))
+    const val = need.reduce((t, n) => t + n.qty * n.price, 0)
+    return { text: `Reorder from the demand forecast: ${groups.map(g => `${d.suppliers.find(x => x.id === g.supplierId)?.name}: ${g.lines.map(l => `${l.qty} × ${l.sku}`).join(', ')}`).join('; ')}. About ${fmtAED(val)} at the last prices paid, into ${d.warehouses[0].name}.`, action: { label: groups.length > 1 ? `Raise ${groups.length} purchase orders` : 'Raise the purchase order', kind: 'po', wh: d.warehouses[0].id, lines: need.map(n => ({ sku: n.sku, qty: n.qty, price: n.price })), groups: groups.map(g => ({ supplierId: g.supplierId, lines: g.lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.price })) })) } }
+  }
   if (/(who|which).*(owe|overdue|late)|overdue|receivable/.test(s)) {
     const r = paymentRisk(d, on).filter(x => x.owed > 0).slice(0, 3)
     return { text: r.length ? `Most at risk: ${r.map(x => `${x.name} owes ${fmtAED(x.owed)}${x.overdue ? ` (${fmtAED(x.overdue)} overdue)` : ''}`).join('; ')}.` : 'Nobody owes you anything right now.', go: { module: 'finance', page: 'receivables' } }

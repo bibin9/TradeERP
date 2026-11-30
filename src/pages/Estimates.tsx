@@ -4,6 +4,7 @@ import { useApp } from '../lib/store'
 import { TRADES, UNITS, CREW_RATES, estimateTotals, takeOff, bestOption, createEstimate, addLine, removeLine, setTerms, addBid, chooseSub, submitEstimate, approveEstimate, markSent, reviseEstimate, winEstimate, loseEstimate, type Estimate, type Trade } from '../lib/estimate'
 import { printHtml } from '../lib/printDoc'
 import { suggestRates } from '../lib/ai'
+import { DrawingTakeoff } from './AiTools'
 import { DataTable, type Row } from '../components/DataTable'
 import { Btn, PageHeader, Section, Field, StatusBadge, EmptyState } from '../components/ui'
 import { Kpi } from '../components/Kpi'
@@ -142,6 +143,7 @@ function EstimateDetail({ e, onSelect }: { e: Estimate; onSelect: (id: string) =
             {ln.description.trim().length > 3 && (() => { const sg = suggestRates(d, ln.description, ln.unit).filter(x => x.score >= 0.3); return sg.length ? <div className="est-suggest" data-testid="est-suggest"><Sparkles size={14} aria-hidden /> From past estimates: {sg.map((x, i) =>
               <button key={i} className="link small" onClick={() => setLn({ ...ln, unit: x.unit, matRate: String(x.matRate), labourHrs: String(x.labourHrs), crew: x.crew })} data-testid={`est-use-${i}`}>{x.description} ({x.est}): material {fmtNum(x.matRate)}, {x.labourHrs} h/{x.unit}</button>)}</div> : null })()}
           </div>}
+          {draft && <DrawingTakeoff estimateId={e.id} />}
         </div>
         <aside className="est-sum" data-testid="est-summary">
           <h4>Build-up</h4>

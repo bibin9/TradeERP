@@ -792,3 +792,66 @@ test('item variants: template with attributes makes every combination with surch
   assert.equal(made.length, 1); assert.equal(made[0].price, 85); assert.equal(made[0].cost, 42.5)
   assert.throws(() => V.createTemplate(d, { sku: 'X1', name: 'x', category: 'c', group: 'g', uom: 'PCS', cost: 1, price: 2, attributes: [{ name: 'Size', values: [{ value: 'S', code: 'S' }, { value: 's', code: 'S' }] }] }, 'u1'), /same code/)
 })
+
+test('AI document reading: bill, delivery note and Emirates ID become checked drafts; duplicates and bad IDs are caught', async () => {
+  const R = await import('../src/lib/docread')
+  const d = seedData()
+  assert.equal(R.parseDate('12-NOV-26'), '2026-11-12'); assert.equal(R.parseDate('03/04/2026'), '2026-04-03')
+  const [bill, dn, eid] = R.samples(d)
+  const b = R.readBill(d, bill.text)
+  assert.equal(b.supplierId.value, 's5'); assert.equal(b.supplierRef.value, 'GFC-25107'); assert.equal(b.total.value, 3570); assert.equal(b.account.value, '6200'); assert.deepEqual(b.checks, [])
+  const n = d.bills.length; R.postBillDraft(d, b, 'u4'); assert.equal(d.bills.length, n + 1)
+  assert.match(R.readBill(d, bill.text).checks.join(' '), /duplicate/)
+  const x = R.readDelivery(d, dn.text)
+  assert.ok(x.poId.sure && x.lines.length && x.lines.every(l => l.sure))
+  const po = d.pos.find(p => p.id === x.poId.value)!; const before = po.receipts.length
+  R.postDeliveryDraft(d, x, 'u3'); assert.equal(po.receipts.length, before + 1)
+  const e = R.readEid(d, eid.text)
+  assert.ok(R.eidValid(e.idNo.value)); assert.equal(e.dob.value, '1994-03-14'); assert.deepEqual(e.checks, [])
+  assert.ok(!R.eidValid('784-1994-5821637-0') || e.idNo.value.endsWith('-0'))
+  const emp = R.addEmployeeFromEid(d, e, { designation: 'Storekeeper', department: 'Warehouse', branchId: 'BR-DXB', basic: 2200 }, 'u5')
+  assert.equal(emp.eidExpiry, '2028-08-22')
+  assert.throws(() => R.addEmployeeFromEid(d, e, { designation: 'x', department: 'x', branchId: 'BR-DXB', basic: 1 }, 'u5'), /already on file/)
+})
+
+test('AI actions, drawing take-off, bank matching and cash forecast', async () => {
+  const A = await import('../src/lib/ai')
+  const T = await import('../src/lib/takeoff')
+  const C = await import('../src/lib/cashai')
+  const d = seedData()
+  let idx = buildIndex(d)
+  const q = A.ask(idx, "Create a quote for Corniche with last month's prices")
+  assert.equal(q.action?.kind, 'quote')
+  const qs = d.quotations.length
+  A.runAction(d, q.action!, 'u2', 'Aisha')
+  assert.equal(d.quotations.length, qs + 1); assert.equal(d.quotations[d.quotations.length - 1].status, 'Draft')
+  const po = A.ask(idx, 'reorder low stock from Brightway')
+  assert.ok(po.action?.groups?.every(g => g.supplierId === 's1'))
+  assert.match(A.ask(idx, 'create a quote for Nobody Here').text, /could not find/)
+  // take-off
+  const rows = T.takeoff(T.parseDxf(T.sampleDxf()))
+  assert.equal(rows.find(r => r.source === 'E-LIGHT-PANEL')?.qty, 35)
+  assert.equal(rows.find(r => r.source === 'E-DB-12W')?.qty, 1)
+  assert.ok((rows.find(r => r.source === 'E-CABLE')?.qty ?? 0) > 150)
+  assert.throws(() => T.parseDxf('hello'), /not a DXF/)
+  const est = d.estimates!.find(e => e.status === 'Draft' || e.status === 'Submitted')!
+  est.status = 'Draft'
+  const n = est.lines.length
+  T.addTakeoffToEstimate(d, est.id, rows, 'E-101', 'u6')
+  assert.equal(est.lines.length, n + rows.filter(r => r.rule).length)
+  // bank matching
+  idx = buildIndex(d)
+  const m = C.suggestMatches(idx)
+  assert.ok(m.filter(x => x.best?.kind === 'ledger').length >= 5)
+  const rc = m.find(x => x.best?.kind === 'receipt')!, ch = m.find(x => x.best?.kind === 'charge')!
+  C.acceptMatch(d, rc.line.id, rc.best!, 'u4'); C.acceptMatch(d, ch.line.id, ch.best!, 'u4')
+  const inv = d.invoices.find(i => i.no === rc.best!.docNo)!
+  assert.equal(inv.paid, inv.total)
+  idx = buildIndex(d)
+  assert.equal(C.suggestMatches(idx).length, m.length - 2)
+  // forecast
+  const f = C.cashForecast(idx)
+  assert.equal(f.weeks.length, 13)
+  assert.equal(f.end, Math.round((f.opening + f.totalIn - f.totalOut) * 100) / 100)
+  assert.ok(f.weeks.some(w => w.items.some(i => /Salaries/.test(i.label))))
+})

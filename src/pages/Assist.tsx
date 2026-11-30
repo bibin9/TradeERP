@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react'
 import { Sparkles, TrendingUp, ShieldAlert, SearchCheck, HardHat, Send } from 'lucide-react'
 import { useApp } from '../lib/store'
-import { ask, anomalies, companyAssistants, demandForecast, paymentRisk, projectForecast, type Answer } from '../lib/ai'
+import { runAction, ask, anomalies, companyAssistants, demandForecast, paymentRisk, projectForecast, type Answer } from '../lib/ai'
 import { DataTable } from '../components/DataTable'
 import { Btn, PageHeader, Section, Badge } from '../components/ui'
 import type { ModuleId } from '../lib/types'
+import { DocReader, BankMatch, CashForecast } from './AiTools'
 
-const SAMPLES = ['Who owes us the most?', 'What will run out of stock?', 'Sales last month', 'Which project is over budget?', 'Visas expiring']
+const SAMPLES = ['Create a quote for Corniche with last month\'s prices', 'Reorder low stock', 'Who owes us the most?', 'What will run out of stock?', 'Sales last month', 'Which project is over budget?', 'Visas expiring']
 
 export function AssistPage() {
-  const { idx, navigate } = useApp()
+  const { idx, navigate, act, user, busy } = useApp()
   const d = idx.data
   const show = companyAssistants(d)
   const [q, setQ] = useState('')
@@ -24,13 +25,17 @@ export function AssistPage() {
       <PageHeader title="Qanat Assist" subtitle={<span className="muted">Forecasts, risks and checks worked out from your own records, chosen for your industry. Ask in plain words and it points you to the screen with the detail.</span>} />
       <Section className="assist-ask" title={<span><Sparkles size={16} aria-hidden /> Ask</span>}>
         <form className="inline-form" onSubmit={e => { e.preventDefault(); if (q.trim()) go(q) }}>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="e.g. who owes us the most?" aria-label="Question" data-testid="assist-q" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Ask, or tell it what to do: e.g. create a quote for Corniche with last month's prices" aria-label="Question" data-testid="assist-q" />
           <Btn variant="primary" icon={<Send size={15} />} type="submit" data-testid="assist-ask">Ask</Btn>
         </form>
         <div className="login-chips">{SAMPLES.map(s => <button key={s} className="chip-toggle" onClick={() => go(s)}>{s}</button>)}</div>
-        {a && <div className="assist-answer" data-testid="assist-answer"><p><b>{a.q}</b></p><p>{a.text}</p>{a.go && <button className="link small" onClick={() => navigate({ module: a.go!.module as ModuleId, page: a.go!.page })}>Open the detail</button>}</div>}
+        {a && <div className="assist-answer" data-testid="assist-answer"><p><b>{a.q}</b></p><p>{a.text}</p>{a.go && <button className="link small" onClick={() => navigate({ module: a.go!.module as ModuleId, page: a.go!.page })}>Open the detail</button>}
+          {a.action && <Btn variant="primary" disabled={busy} onClick={() => { let r: ReturnType<typeof runAction> | null = null; if (act(dd => { r = runAction(dd, a.action!, user.id, user.name) }, 'Draft created.') && r) { const rr = r as ReturnType<typeof runAction>; setA({ q: a.q, text: `Done: ${rr.docNo} created as a draft for you to check and send.`, go: { module: rr.module, page: rr.page } }) } }} data-testid="assist-act">{a.action.label}</Btn>}</div>}
         <p className="small muted">Runs on this company's data inside the browser. In production the same questions can go to Claude with these figures as context.</p>
       </Section>
+      <DocReader />
+      <CashForecast />
+      <BankMatch />
       <div className="assist-grid">
         {show.forecast && <Section title={<span><TrendingUp size={16} aria-hidden /> Demand forecast and reorder</span>}>
           <p className="small muted">Last 12 weeks of sales, weighted for the trend, against stock on hand plus the reorder level.</p>

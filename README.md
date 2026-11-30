@@ -246,6 +246,26 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   prepaid card through a WPS agent; the card account and the agent's routing code go into the same SIF file.
   *Mission visas* (HR › Visas & Documents): 90-day project permits tied to the project, renewable once, with
   days-left warnings.
+- **Qanat Assist, AI that does the work (Reports › Qanat Assist):** runs offline on the demo data; in production the
+  same steps send scans and questions to Claude.
+  *Read a document:* a supplier tax invoice, a supplier delivery note (stock industries) or an Emirates ID becomes a
+  draft: supplier by TRN then name, invoice number, date, net, VAT and total with sum and 5% checks, duplicate-bill
+  warning, expense account from the wording or the PO; delivery lines matched to the open PO with over-delivery
+  warnings; Emirates ID number checked by its check digit and birth year, expiry and duplicate-employee warnings.
+  Amber fields need a look; nothing posts until you book the bill, receive the goods or add the employee. Scans and
+  photos can be uploaded; the offline demo reads text (samples, pasted or a text file).
+  *Commands that act:* "create a quote for Corniche with last month's prices" builds a draft quotation from what that
+  customer bought last month at the prices paid; "reorder low stock (from Brightway)" raises purchase orders per
+  supplier from the demand forecast at the last prices paid. Both create drafts for review.
+  *Bank matching:* today's bank feed against the books by amount, date and narrative words, with a confidence; lines
+  missing from the books get a suggestion (record the customer transfer against the invoice it quotes, or book the
+  bank charge to 6600). Accepting ticks the entry as cleared for the reconciliation.
+  *Cash flow, 13 weeks:* opening bank and cash, customer invoices moved by how late each customer pays, cheques in hand
+  and issued on their dates, supplier bills when due, salaries on the 28th and the VAT return; lowest point flagged,
+  each week opens to its items.
+  *Drawing take-off (contracting, in Estimates):* load an MEP plan as DXF; symbol blocks are counted by name (lights,
+  sockets, switches, DBs, smoke detectors) and cable, conduit and pipe runs measured by layer, then added as BOQ lines
+  with the stock item, material and labour. A sample villa electrical layout is included.
 - **Point of sale (retail companies):** ideas from ERPNext's POS Profile and POS Opening/Closing; Sales › Point of
   Sale. A till belongs to a store warehouse. Open a shift with the float counted in the drawer, then scan a barcode or
   tap a tile, change quantities and give line discounts (up to 15% at the till; more needs a manager on a sales

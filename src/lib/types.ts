@@ -164,6 +164,7 @@ export interface Data {
   portalUsers?: import('./portal').PortalUser[]
   estimates?: import('./estimate').Estimate[]
   settlements?: import('./eos').Settlement[]
+  bankFeed?: import('./cashai').FeedLine[]
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
@@ -187,6 +188,7 @@ export interface Employee {
   visaExpiry: string; eidExpiry: string; passportExpiry: string; laborCardNo: string
   bank: string; iban: string; routingCode: string; leaveBalance: number; advance: number
   /** Visa kind; mission (project) permits run 90 days, renewable once. */
+  eidNo?: string
   visaType?: 'Employment' | 'Mission' | 'Own visa' | 'National'; missionProjectId?: string; missionStart?: string; missionRenewed?: boolean
   /** Salary paid to a bank account or a prepaid payroll card through a WPS agent. */
   payMethod?: 'bank' | 'card'; cardProvider?: import('./eos').CardProvider; cardNo?: string
