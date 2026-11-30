@@ -159,6 +159,20 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Sales funnel:** a funnel-shaped chart on Company Insights and the Sales dashboard follows the
   enquiries received in the period to quotation, order, invoice and payment, with AED values and the
   conversion at each step. Every stage opens its list. Counter sales without an enquiry are not included.
+- **Buying:** a branch raises a **material request**; once a manager approves it, **Transfer what's spare**
+  raises draft transfers from warehouses holding stock above their reorder level, and **Request quotes for
+  the rest** sends an RFQ. **Supplier Quotes** compares prices and lead times side by side, marks the lowest,
+  and awarding a supplier that is not the lowest needs a reason. The award raises the PO at the quoted prices
+  (with the usual PO approval limit). Export to Excel (CSV), email or print.
+- **Purchase returns:** **Return goods** on a PO sends stock back at purchase cost with a debit note. Before
+  billing it comes off the next bill; after billing it is set off against the bill (Dr AP, Cr Inventory and VAT input).
+- **Three-way match:** enter the supplier's own invoice total on a bill. If it differs from PO price ×
+  received quantity, the bill is held and cannot be paid until Owner or Finance releases it with a note.
+- **Industries:** Settings › Company Profile. Tick one or more of Trading, Retail, Services, Manufacturing and
+  Contracting; screens none of them use are hidden for everyone (Services alone hides the stock screens).
+  Single screens can be switched back on under *Fine-tune*.
+- **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu
+  itself; hidden items show struck through while editing so they can be brought back.
 - **Period choices on charts:** chart cards have their own period dropdown (30, 90 or 365
   days; 8, 12 or 26 weeks; 3, 6 or 12 months) without changing the rest of the page.
 - **Breadcrumbs, Ctrl K, alerts and dark mode:** a breadcrumb trail under the top bar; Ctrl K
