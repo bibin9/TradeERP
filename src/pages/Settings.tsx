@@ -8,7 +8,7 @@ import type { ModuleId, QuickActionId } from '../lib/types'
 import { Btn, Modal, PageHeader, Section, Field } from '../components/ui'
 import { MODULE_ICON } from '../Shell'
 import { DEMO } from '../lib/seed'
-import { INDUSTRIES, industriesOf, toggleIndustry, pageKey } from '../lib/industry'
+import { EDITIONS, EDITION_HIDES, INDUSTRIES, editionOf, industriesOf, toggleIndustry, pageKey } from '../lib/industry'
 
 const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const j = i + d; if (j < 0 || j >= b.length) return a; [b[i], b[j]] = [b[j], b[i]]; return b }
 
@@ -183,6 +183,7 @@ function IndustryFeatures() {
   const cur = industriesOf(c)
   const owner = role.id === 'owner'
   const hm = c.hiddenModules ?? [], hp = c.hiddenPages ?? []
+  const edHides = EDITION_HIDES[editionOf(c)]
   const toggleModule = (id: ModuleId, on: boolean) => act(d => updateCompany(d, { hiddenModules: on ? hm.filter(x => x !== id) : [...hm, id] }), `${moduleById(id).label} switched ${on ? 'on' : 'off'} for the company.`)
   const togglePage = (k: string, label: string, on: boolean) => act(d => updateCompany(d, { hiddenPages: on ? hp.filter(x => x !== k) : [...hp, k] }), `${label} switched ${on ? 'on' : 'off'} for the company.`)
   return (
@@ -196,6 +197,17 @@ function IndustryFeatures() {
             <span className="small muted">{i.blurb}</span>{i.later && <span className="small industry-later">{i.later}</span>}
           </button>) })}
       </div>
+      <div className="editions">
+        <b className="small">Edition</b>
+        <div className="edition-row">
+          {EDITIONS.map(e => { const on = editionOf(c) === e.id; return (
+            <button key={e.id} className={cx('industry-card', on && 'on')} aria-pressed={on} disabled={!owner} data-testid={`edition-${e.id}`}
+              onClick={() => act(d => updateCompany(d, { edition: e.id }), `Edition changed to ${e.name}.`)}>
+              <span className="industry-head"><span className={cx('industry-tick', on && 'on')} aria-hidden>{on ? '✓' : ''}</span><b>{e.name}</b><span className="small muted">{e.who}</span></span>
+              <span className="small muted">{e.blurb}</span>
+            </button>) })}
+        </div>
+      </div>
       <details className="features" data-testid="features">
         <summary>Fine-tune modules and screens</summary>
         <div className="features-grid">
@@ -205,7 +217,7 @@ function IndustryFeatures() {
               <div key={m.id} className="feature-mod">
                 <label className="check"><input type="checkbox" disabled={!owner} checked={mOn} onChange={e => toggleModule(m.id, e.target.checked)} data-testid={`feature-${m.id}`} /> <b>{m.label}</b></label>
                 {m.pages.length > 1 && mOn && m.pages.map(p => { const k = pageKey(m.id, p.id); return (
-                  <label key={k} className="check sub"><input type="checkbox" disabled={!owner} checked={!hp.includes(k)} onChange={e => togglePage(k, p.label, e.target.checked)} data-testid={`feature-${m.id}-${p.id}`} /> {p.label}</label>) })}
+                  <label key={k} className="check sub" title={edHides.includes(k) ? 'Not in this edition' : undefined}><input type="checkbox" disabled={!owner || edHides.includes(k)} checked={!hp.includes(k) && !edHides.includes(k)} onChange={e => togglePage(k, p.label, e.target.checked)} data-testid={`feature-${m.id}-${p.id}`} /> {p.label}{edHides.includes(k) && <span className="small muted"> · not in {EDITIONS.find(x => x.id === editionOf(c))!.name}</span>}</label>) })}
               </div>
             )
           })}

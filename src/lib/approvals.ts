@@ -1,6 +1,7 @@
 import type { Data, Approval, ApprovalRules, Quotation, PurchaseOrder, AppUser } from './types'
 import { nextNo, PostingError, docValue, createPO, createEnquiry, quoteEnquiry } from './engine'
 import { addDays, round2, today, uid } from './util'
+import { approvalsOn } from './industry'
 
 const fail = (m: string): never => { throw new PostingError(m) }
 
@@ -60,7 +61,7 @@ export function sendQuote(d: Data, quoteId: string, userId: string, note?: strin
   const q = d.quotations.find(x => x.id === quoteId) ?? fail('Quotation not found.')
   if (q.status !== 'Draft') fail(`${q.no} is already ${q.status.toLowerCase()}.`)
   const c = quoteChecks(d, q, userId)
-  if (c.reasons.length) {
+  if (c.reasons.length && approvalsOn(d.company)) {
     const a = request(d, 'quote', q.id, q.no, docValue(q.lines), c.reasons, userId, note, date)
     q.status = 'Awaiting approval'; q.approvalId = a.id
     return a
@@ -77,7 +78,7 @@ export function createPOWithApproval(d: Data, p: Parameters<typeof createPO>[1],
   audit(d, userId, po.id, po.no, 'Created')
   const net = po.lines.reduce((s, l) => s + l.qty * l.cost, 0)
   const r = rulesOf(d)
-  if (net > r.poAbove) {
+  if (net > r.poAbove && approvalsOn(d.company)) {
     const a = request(d, 'po', po.id, po.no, net, [`Order value AED ${net.toLocaleString('en-US', { maximumFractionDigits: 0 })} is above AED ${r.poAbove.toLocaleString('en-US')}`], userId)
     po.status = 'Awaiting approval'; po.approvalId = a.id
   }

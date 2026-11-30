@@ -178,7 +178,7 @@ export interface CompanyProfile {
   theme?: string; brandColor?: string
   approvals?: ApprovalRules
   /** Industries ticked (ERPNext-style domains) and the modules / screens (`module:page`) switched off for the whole company. */
-  industries?: ('trading' | 'retail' | 'services' | 'manufacturing' | 'contracting')[]; hiddenModules?: ModuleId[]; hiddenPages?: string[]
+  industries?: ('trading' | 'retail' | 'services' | 'manufacturing' | 'contracting')[]; hiddenModules?: ModuleId[]; hiddenPages?: string[]; edition?: 'starter' | 'business' | 'enterprise'
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }

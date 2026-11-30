@@ -4,6 +4,7 @@
 import type { Data, MaterialRequest, RFQ, PurchaseReturn, AppUser, Bill } from './types'
 import { PostingError, nextNo, balance, reservedQty, createTransfer, post, VAT_RATE } from './engine'
 import { audit, createPOWithApproval, rulesOf } from './approvals'
+import { approvalsOn } from './industry'
 import { billBalance } from './accounting'
 import { addDays, round2, today, uid } from './util'
 
@@ -33,6 +34,7 @@ export function createMR(d: Data, p: { wh: string; neededBy: string; purpose: st
   d.materialRequests.push(mr)
   audit(d, userId, mr.id, mr.no, 'Created', `${mr.lines.length} item(s) for ${whName(d, mr.wh)}`)
   const value = mr.lines.reduce((s, l) => s + l.qty * (d.items.find(i => i.sku === l.sku)?.cost ?? 0), 0)
+  if (!approvalsOn(d.company)) { mr.status = 'Approved'; audit(d, userId, mr.id, mr.no, 'Approved', 'No approval step in the Starter edition'); return mr }
   const a = { id: uid('apr'), no: nextNo(d, 'APR'), kind: 'mr' as const, docId: mr.id, docNo: mr.no, amount: round2(value), reasons: [`Material request for ${whName(d, mr.wh)}: ${mr.purpose}`], requestedBy: userId, requestedOn: date, status: 'Pending' as const }
   d.approvals.push(a); mr.approvalId = a.id
   audit(d, userId, mr.id, mr.no, 'Sent for approval')

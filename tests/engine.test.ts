@@ -132,3 +132,15 @@ test('purchase return before billing comes off the bill; after billing a debit n
   const tb = trialBalance(idx, journalFor(idx), today())
   assert.ok(tb.balanced, 'books still balance')
 })
+
+test('starter edition: no approval steps for quotes, orders or material requests', async () => {
+  const d = seedData()
+  const { createPOWithApproval } = await import('../src/lib/approvals')
+  const { createMR } = await import('../src/lib/buying')
+  d.company.edition = 'starter'
+  const sup = d.suppliers[0].id, it = d.items[0]
+  const po = createPOWithApproval(d, { supplierId: sup, wh: d.warehouses[0].id, lines: [{ sku: it.sku, qty: 10000, cost: it.cost }] }, 'u4')
+  assert.notEqual(po.status, 'Awaiting approval')
+  const mr = createMR(d, { wh: d.warehouses[0].id, neededBy: '2099-01-01', purpose: 'Site', lines: [{ sku: it.sku, qty: 5 }] }, 'u3')
+  assert.equal(mr.status, 'Approved')
+})

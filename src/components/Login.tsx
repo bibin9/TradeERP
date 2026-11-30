@@ -2,21 +2,29 @@ import { ArrowRight, Boxes, Globe2, IdCard, Landmark, ShieldCheck, Users } from 
 import { useApp } from '../lib/store'
 import { t } from '../lib/i18n'
 import { Art, LogoMark } from './Art'
+import { updateCompany } from '../lib/engine'
+import { EDITIONS, INDUSTRIES, editionOf, industriesOf, toggleIndustry, type IndustryId } from '../lib/industry'
+
+const IND_AR: Record<IndustryId, string> = { trading: 'تجارة وتوزيع', retail: 'تجزئة', services: 'خدمات', manufacturing: 'تصنيع', contracting: 'مقاولات' }
+const IND_SHORT: Record<IndustryId, string> = { trading: 'Trading', retail: 'Retail', services: 'Services', manufacturing: 'Manufacturing', contracting: 'Contracting' }
+const HEADLINE: Record<IndustryId, string> = { trading: 'trading', retail: 'retail', services: 'services', manufacturing: 'manufacturing', contracting: 'contracting' }
 
 const ROLE_ICON: Record<string, React.ReactNode> = { hr: <IdCard size={18} />, owner: <ShieldCheck size={18} />, finance: <Landmark size={18} />, warehouse: <Boxes size={18} />, sales: <Users size={18} /> }
 const ROLE_AR: Record<string, string> = { owner: 'المالك', finance: 'المدير المالي', warehouse: 'مشرف المستودع', sales: 'المبيعات', hr: 'الموارد البشرية' }
 
 /** Branded sign-in for the demo: pick one of the seeded accounts. There is no password check in the prototype. */
 export function Login() {
-  const { data, signIn, prefs, setPrefs } = useApp()
+  const { data, signIn, prefs, setPrefs, act } = useApp()
   const ar = prefs.lang === 'ar'
+  const inds = industriesOf(data.company), ed = editionOf(data.company)
+  const kind = inds.length === 1 ? HEADLINE[inds[0]] : ''
   const users = data.users.filter(u => u.active)
   return (
     <div className="login" data-testid="login">
       <section className="login-brand">
         <div className="login-logo"><LogoMark size={46} /><span><b>Qanat</b> Trade</span></div>
-        <h1>{ar ? 'كل تجارتك في مكان واحد' : 'Your whole trading business, in one place.'}</h1>
-        <p>{t('Trading, stock and finance for UAE distributors')}</p>
+        <h1>{ar ? 'كل أعمالك في مكان واحد' : `Your whole ${kind ? kind + ' ' : ''}business, in one place.`}</h1>
+        <p>{inds.includes('trading') ? t('Trading, stock and finance for UAE distributors') : ar ? 'المبيعات والمالية والموارد البشرية للشركات في الإمارات' : 'Sales, finance and people for UAE businesses'}</p>
         <div className="login-art"><Art name="warehouse" size={300} /></div>
         <ul className="login-points">
           <li>{ar ? 'مخزون مباشر لكل فرع ومستودع' : 'Live stock for every branch and warehouse'}</li>
@@ -30,8 +38,23 @@ export function Login() {
           <button className="btn btn-ghost" onClick={() => setPrefs(p => ({ ...p, lang: ar ? 'en' : 'ar' }))} data-testid="login-lang"><Globe2 size={16} /> {ar ? 'English' : 'العربية'}</button>
         </div>
         <div className="login-box">
-          <h2>{t('Welcome back')}</h2>
-          <p className="muted">{t('Choose a demo account to continue')}</p>
+          <div className="login-setup" data-testid="login-setup">
+            <div className="login-step"><span className="login-num">1</span><b>{ar ? 'نوع النشاط' : 'What does this company do?'}</b><span className="small muted">{ar ? 'اختر واحدًا أو أكثر' : 'Pick one or more'}</span></div>
+            <div className="login-chips">
+              {INDUSTRIES.map(i => { const on = inds.includes(i.id); return (
+                <button key={i.id} className={`chip-toggle${on ? ' on' : ''}`} aria-pressed={on} title={i.blurb} data-testid={`login-industry-${i.id}`}
+                  disabled={on && inds.length === 1} onClick={() => act(d => updateCompany(d, toggleIndustry(d.company, i.id)))}>{on ? '✓ ' : ''}{ar ? IND_AR[i.id] : IND_SHORT[i.id]}</button>) })}
+            </div>
+            <div className="login-step"><span className="login-num">2</span><b>{ar ? 'الباقة' : 'Edition'}</b></div>
+            <div className="seg" role="radiogroup" aria-label="Edition">
+              {EDITIONS.map(e => (
+                <button key={e.id} role="radio" aria-checked={ed === e.id} className={`seg-btn${ed === e.id ? ' on' : ''}`} data-testid={`login-edition-${e.id}`}
+                  onClick={() => act(d => updateCompany(d, { edition: e.id }))}><b>{e.name}</b><span>{e.who}</span></button>))}
+            </div>
+            <p className="small muted login-edblurb">{EDITIONS.find(e => e.id === ed)!.blurb}</p>
+            <div className="login-step"><span className="login-num">3</span><b>{ar ? 'ادخل باسم' : 'Sign in as'}</b></div>
+          </div>
+          <h2 className="sr-only">{t('Welcome back')}</h2>
           <div className="login-users">
             {users.map((u, i) => {
               const r = data.roles.find(x => x.id === u.roleId)

@@ -1008,3 +1008,22 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 .rfq-matrix th:first-child { min-width: 170px; }
 .rfq-matrix .offer { flex-direction: column; align-items: flex-start; gap: 1px; }
 .rfq-matrix .offer .badge { font-size: 10.5px; }
+/* opening screen setup */
+.login-setup { display: grid; gap: 10px; margin-bottom: 12px; }
+.login-step { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.login-num { width: 20px; height: 20px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; flex: none; align-self: center; }
+.login-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-toggle { border: 1px solid var(--line); background: var(--card); color: var(--text-2); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.chip-toggle:hover { border-color: var(--teal); }
+.chip-toggle.on { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); font-weight: 600; }
+.chip-toggle:disabled { cursor: default; }
+.login-setup .seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+.login-setup .seg button { display: flex; flex-direction: column; align-items: center; padding: 7px 6px; border-radius: 8px; }
+.login-setup .seg button span { font-size: 11px; opacity: .75; }
+.login-edblurb { margin: 0; min-height: 34px; }
+.login-setup .seg button { border-inline-end: 0; }
+.login-setup .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.editions { margin-top: 14px; display: grid; gap: 8px; }
+.edition-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.edition-row .industry-head .muted { margin-inline-start: auto; }
+@media (max-width: 900px) { .edition-row { grid-template-columns: 1fr; } }
