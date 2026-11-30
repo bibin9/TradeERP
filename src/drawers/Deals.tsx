@@ -65,7 +65,7 @@ export function DealNew({ preset }: { preset?: { stage?: string } }) {
         <Field label="Expected close"><input type="date" value={f.expectedClose} onChange={e => setF({ ...f, expectedClose: e.target.value })} /></Field>
         <Field label="Ship from"><MasterSelect kind="warehouse" value={f.wh} onChange={v => setF({ ...f, wh: v })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</MasterSelect></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="Quoted price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
+      <LineEditor side="sell" lines={lines} onChange={setLines} amountLabel="Quoted price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
       <div className="totals"><b>Deal value {fmtAED(value)}</b></div>
     </Drawer>
   )

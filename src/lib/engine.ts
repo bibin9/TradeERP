@@ -6,7 +6,7 @@ import type {
   Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
 } from './types'
 import { approvalsOn } from './industry'
-import { addDays, round2, today, uid } from './util'
+import { addDays, round2, round4, today, uid } from './util'
 
 export let VAT_RATE = 0.05
 /** Set from the company's country pack; documents already issued keep the VAT they were issued with. */
@@ -132,7 +132,7 @@ export function createPO(d: Data, p: { supplierId: string; wh: string; lines: { 
   const date = p.date ?? today()
   const po: PurchaseOrder = {
     id: uid('po'), no: nextNo(d, 'PO'), date, expected: p.expected ?? addDays(date, 7), supplierId: p.supplierId, wh: p.wh,
-    status: 'Open', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: round2(l.cost), received: 0 })), receipts: [], note: p.note ?? '',
+    status: 'Open', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: round4(l.cost), received: 0 })), receipts: [], note: p.note ?? '',
   }
   d.pos.push(po)
   return po
@@ -194,7 +194,7 @@ export function createSO(d: Data, p: { customerId: string; wh: string; lines: { 
   whName(d, p.wh)
   const lines = cleanLines(p.lines)
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a selling price for ${l.sku}.`)
-  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round2(l.price) })), createdBy: p.by }
+  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round4(l.price) })), createdBy: p.by }
   d.salesOrders.push(so)
   // an account on stop after a final notice: every new order waits for Finance (Starter has no approvals, so it is refused)
   if (cust.onStop && !approvalsOn(d.company)) fail(`${cust.name} is on stop after a final notice. Lift the stop in Finance › Payment Reminders once they pay.`)
@@ -451,7 +451,7 @@ export function createDeal(d: Data, p: { title: string; customerId: string; owne
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a price for ${l.sku}.`)
   const date = p.date ?? today()
   const deal: Deal = { id: uid('deal'), no: nextNo(d, 'DL'), title: p.title.trim(), customerId: p.customerId, owner: p.owner || 'Unassigned', stage: p.stage ?? 'Lead',
-    created: date, expectedClose: p.expectedClose || addDays(date, 30), wh: p.wh, lines: lines.map(l => ({ ...l, price: round2(l.price) })), history: [{ date, stage: p.stage ?? 'Lead' }] }
+    created: date, expectedClose: p.expectedClose || addDays(date, 30), wh: p.wh, lines: lines.map(l => ({ ...l, price: round4(l.price) })), history: [{ date, stage: p.stage ?? 'Lead' }] }
   d.deals.push(deal)
   return deal
 }
@@ -485,7 +485,7 @@ export function createEnquiry(d: Data, p: { customerId: string; source: EnquiryS
   whName(d, p.wh)
   const lines = cleanLines(p.lines)
   const e: Enquiry = { id: uid('enq'), no: nextNo(d, 'ENQ'), date: p.date ?? today(), customerId: p.customerId, source: p.source, subject: p.subject.trim(), owner: p.owner || 'Unassigned', wh: p.wh,
-    lines: lines.map(l => ({ ...l, price: round2(l.price || item(d, l.sku).price) })), status: 'Open' }
+    lines: lines.map(l => ({ ...l, price: round4(l.price || item(d, l.sku).price) })), status: 'Open' }
   d.enquiries.push(e)
   return e
 }
@@ -498,7 +498,7 @@ export function quoteEnquiry(d: Data, id: string, p: { lines?: { sku: string; qt
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a price for ${l.sku}.`)
   const date = p.date ?? today()
   const q: Quotation = { id: uid('qt'), no: nextNo(d, 'QT'), date, validUntil: addDays(date, p.validDays ?? 14), customerId: e.customerId, wh: e.wh, owner: e.owner, enquiryId: e.id,
-    lines: lines.map(l => ({ ...l, price: round2(l.price) })), status: p.draft ? 'Draft' : 'Sent', createdBy: p.by }
+    lines: lines.map(l => ({ ...l, price: round4(l.price) })), status: p.draft ? 'Draft' : 'Sent', createdBy: p.by }
   d.quotations.push(q)
   e.quoteId = q.id; e.status = 'Quoted'
   return q

@@ -546,6 +546,31 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Check-ins made on a project site are listed under Site hours. Click Add to timesheet.', see: 'The hours go on the project as billable time.' },
     ] },
   ], mistakes: ['Updating attendance after the month\'s payroll is approved: it is locked by then. Update it before Finance approves the run.', 'Checking someone in on a day of approved leave: it is refused, because they are on leave.'], flows: ['checkin'], terms: ['Check-in', 'Late arrival', 'Overtime'] },
+  'inventory:units': { purpose: 'The units items are counted in: PCS, BOX, CTN, MTR, KG and the rest. Stock is always kept in each item\'s smallest unit; bigger packs are set on the item, so you can buy by the carton, sell by the box and still see exact stock.', steps: [
+    { title: 'Add a unit', clicks: [
+      { do: 'Click New unit. Give a short code (such as PLT) and a name (Pallet). Untick Whole units only for things sold by length or weight.', see: 'The unit appears in the list and in every item\'s unit choices.' },
+    ] },
+    { title: 'Pack an item in boxes and cartons', clicks: [
+      { do: 'Open the item and click Edit item. Under Units, click Add a unit, choose BOX and enter how many pieces it holds, for example 24.' },
+      { do: 'Add CTN holding 240 (a carton of 10 boxes). Give each its barcode and, if you like, its own price.', see: 'The item now shows BOX = 24 PCS and CTN = 10 BOX (240 PCS).' },
+      { do: 'Choose Buy in CTN and Sell in BOX.', see: 'New purchase orders start in cartons and new sales orders in boxes, at the box price.' },
+    ] },
+    { title: 'Enter mixed units', clicks: [
+      { do: 'On a document line, open the unit list and pick Mixed units…, then type for example 2 CTN 3 BOX 5.', see: 'The line shows = 557 PCS. Scanning a carton\'s barcode adds one carton.' },
+    ] },
+  ], mistakes: ['Changing what a pack holds after it has been used: past documents were saved in pieces, so they stay right, but people may be confused. Add a new unit instead.'], terms: ['Unit of measure', 'Stock unit', 'Pack', 'Mixed units'] },
+  'inventory:categories': { purpose: 'The categories and groups items are filed under, such as Lighting › Indoor Lighting. Reports, filters and price lists use them.', steps: [
+    { title: 'Tidy a group name', clicks: [
+      { do: 'Find the group and click Rename. Type the new name and click Save.', see: 'Every item in that group now carries the new name.' },
+      { do: 'To start a new category or group, type it on an item (Edit item › Stock category or Stock group).' },
+    ] },
+  ], terms: ['Master data'] },
+  'hr:departments': { purpose: 'Departments and job titles your people are grouped by, with headcount and monthly pay. Payroll, leave and HR reports total by department.', steps: [
+    { title: 'Rename a department', clicks: [
+      { do: 'Click Rename next to the department, type the new name and click Save.', see: 'Every employee in it moves to the new name.' },
+      { do: 'To put someone in a department, edit the employee and set Department.' },
+    ] },
+  ], terms: ['Master data'] },
   'masters:home': { purpose: 'Master data is the set of lists every document picks from: items, customers, suppliers, employees, accounts, warehouses and the rest. Masters puts them all in one menu, so you set them up in one place. Each list only shows when your industry, edition and role use it.', steps: [
     { title: 'Set up a list', clicks: [
       { do: 'Click a card, such as Customers, to open the full list.', see: 'The list opens with its own search, filters and export.' },

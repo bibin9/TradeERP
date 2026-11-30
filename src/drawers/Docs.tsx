@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { compound, compoundHint, factorOf, nestedLabel, unitDef, unitPrice, unitsOf } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
 import { CustomFieldsSection, WorkflowBar } from '../components/Customize'
 import { ForeignPanel } from './Fx'
@@ -100,11 +101,11 @@ export function ItemDrawer({ sku }: { sku: string }) {
         <div><span>List price</span><b>{fmtAED(it.price)}</b></div>
         <div><span>Margin at list</span><b className={margin < 0.15 ? 'neg' : ''}>{(margin * 100).toFixed(1)}%</b></div>
         <div><span>Reorder level</span><b>{it.reorderLevel} {it.uom}</b></div>
-        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span>{it.batchTracked && <span className="flag">Batch{it.shelfLifeDays ? `, ${it.shelfLifeDays}-day shelf life` : ''}</span>}{it.serialTracked && <span className="flag">Serial numbers</span>}{it.uoms?.map(u => <span key={u.uom} className="flag">{u.uom} = {u.factor} {it.uom}</span>)}</div>
+        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span>{it.batchTracked && <span className="flag">Batch{it.shelfLifeDays ? `, ${it.shelfLifeDays}-day shelf life` : ''}</span>}{it.serialTracked && <span className="flag">Serial numbers</span>}{it.uoms?.map(u => <span key={u.uom} className="flag">{nestedLabel(it, u)}</span>)}</div>
       </div>}
       aside={<>
         <AsideBlock title="Stock position">
-          <AsideRow label="On hand">{fmtQty(totOn)} {it.uom}</AsideRow>
+          <AsideRow label="On hand">{fmtQty(totOn)} {it.uom}{compoundHint(it, totOn) && <div className="muted small" data-testid="item-onhand-packs">{compoundHint(it, totOn)}</div>}</AsideRow>
           <AsideRow label="Reserved for orders">{fmtQty(totRes)}</AsideRow>
           <AsideRow label="Available">{fmtQty(totOn - totRes)}</AsideRow>
           <AsideRow label="Inbound in transit">{fmtQty(totTransit)}</AsideRow>
@@ -126,20 +127,25 @@ export function ItemDrawer({ sku }: { sku: string }) {
       </Actions>}>
       <Section title="Stock by location" actions={<span className="legend-mini"><i className="lg-avail" />Available <i className="lg-res" />Reserved</span>}>
         <table className="dt" data-testid="item-stock-table">
-          <thead><tr><th>Warehouse</th><th className="num">On hand</th><th className="num">Available</th><th className="num">In transit</th><th style={{ width: '26%' }}>Level</th><th>Status</th></tr></thead>
+          <thead><tr><th>Warehouse</th><th className="num">On hand</th><th className="num">Available</th><th className="num">In transit</th>{!!it.uoms?.length && <th className="num">In packs</th>}<th style={{ width: '26%' }}>Level</th><th>Status</th></tr></thead>
           <tbody>{rows.map(r => {
             const isLow = stocked.has(r.w.id) && r.avail < it.reorderLevel
             const res = reserved(r.w.id)
             return (
               <tr key={r.w.id} className={isLow ? 'row-low' : ''} data-wh={r.w.id}>
                 <td>{r.w.name}<div className="muted small">{idx.branches.get(r.w.branchId)?.name}</div></td>
-                <td className="num" data-testid={`onhand-${r.w.id}`}>{fmtQty(r.onHand)}</td><td className="num">{fmtQty(r.avail)}</td><td className="num">{r.transit ? fmtQty(r.transit) : '—'}</td>
+                <td className="num" data-testid={`onhand-${r.w.id}`}>{fmtQty(r.onHand)}</td><td className="num">{fmtQty(r.avail)}</td><td className="num">{r.transit ? fmtQty(r.transit) : '—'}</td>{!!it.uoms?.length && <td className="num small" data-testid={`packs-${r.w.id}`}>{r.onHand ? compound(it, r.onHand) : '—'}</td>}
                 <td><span className="stock-bar" title={`${r.avail} available, ${res} reserved`}><span className="sb-avail" style={{ width: `${(Math.max(0, r.avail) / maxOn) * 100}%` }} /><span className="sb-res" style={{ width: `${(res / maxOn) * 100}%` }} />{stocked.has(r.w.id) && <span className="sb-reorder" style={{ left: `${Math.min(100, (it.reorderLevel / maxOn) * 100)}%` }} title={`Reorder level ${it.reorderLevel}`} />}</span></td>
                 <td>{!stocked.has(r.w.id) ? <span className="muted small">Not stocked</span> : isLow ? <StatusBadge status="Low" /> : <StatusBadge status="OK" />}</td>
               </tr>)
           })}</tbody>
         </table>
       </Section>
+      {!!it.uoms?.length && <Section title="Units and packs">
+        <table className="dt compact-table" data-testid="item-units-table"><thead><tr><th>Unit</th><th>Holds</th><th>Barcode</th><th className="num">Price</th><th>Used for</th></tr></thead>
+          <tbody>{unitsOf(it).map(u => <tr key={u.uom}><td><b>{u.uom}</b> <span className="muted small">{unitDef(idx.data, u.uom)?.name}</span></td><td>{u.factor === 1 ? 'Stock unit' : nestedLabel(it, u)}</td><td>{u.barcode || '—'}</td><td className="num">{fmtAED(u.factor === 1 ? it.price : unitPrice(it, u.uom))}</td>
+            <td className="small">{[(it.buyUom ?? it.uom) === u.uom && 'Buying', (it.sellUom ?? it.uom) === u.uom && 'Selling', u.factor === 1 && 'Stock'].filter(Boolean).join(', ') || '—'}</td></tr>)}</tbody></table>
+      </Section>}
       {lots.length > 0 && <Section title={`Batches in stock (${lots.length})`}><table className="dt compact-table" data-testid="item-lots"><thead><tr><th>Batch</th><th>Warehouse</th><th className="num">Qty</th><th>Expires</th></tr></thead>
         <tbody>{lots.sort((a, b) => (a.expiry ?? '9999').localeCompare(b.expiry ?? '9999')).map(l => <tr key={l.batch + l.wh}><td>{l.batch}</td><td>{idx.whs.get(l.wh)?.name}</td><td className="num">{fmtQty(l.qty)}</td><td>{l.expiry ? <>{fmtDate(l.expiry)}{l.expiry < today() ? <span className="bad-text"> · expired</span> : daysBetween(today(), l.expiry) <= 60 ? <span className="bad-text"> · {daysBetween(today(), l.expiry)} days left</span> : null}</> : 'No expiry'}</td></tr>)}</tbody></table></Section>}
       {units.length > 0 && <Section title={`Serial numbers in stock (${units.length})`}><p className="small serial-list" data-testid="item-serials">{units.slice(0, 24).map(u => <span key={u.serial} className="chip">{u.serial} <span className="muted">· {idx.whs.get(u.wh!)?.name}</span></span>)}{units.length > 24 ? <span className="muted"> and {units.length - 24} more</span> : null}</p></Section>}
@@ -306,7 +312,7 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
         <WhSelect label="Deliver to" value={wh} onChange={setWh} />
         <Field label="Expected delivery"><input type="date" value={expected} min={today()} onChange={e => setExp(e.target.value)} /></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => cost(i.sku)} info={sku => wh ? <>On hand here: <b>{st.onHand(sku, wh)}</b></> : null} />
+      <LineEditor side="buy" lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => cost(i.sku)} info={sku => wh ? <>On hand here: <b>{st.onHand(sku, wh)}</b></> : null} />
       <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
     </Drawer>
   )
@@ -355,7 +361,7 @@ export function POView({ id }: { id: string }) {
             const rem = l.qty - l.received
             return (
               <tr key={l.sku}>
-                <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td>
+                <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}{factorOf(idx.items.get(l.sku), idx.items.get(l.sku)?.buyUom) > 1 ? ` · ${fmtAED(l.cost * factorOf(idx.items.get(l.sku), idx.items.get(l.sku)?.buyUom))} per ${idx.items.get(l.sku)?.buyUom}` : ''}</div>}</td>
                 <td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.received)}</td><td className="num"><b>{fmtQty(rem)}</b></td><td className="num">{fmtAED(l.cost)}</td><td className="num">{fmtAED(l.qty * l.cost)}</td>
                 {canReceive && <td className="num">{rem > 0 ? <input type="number" className="amt" min={0} max={rem} value={q(l.sku, rem)} aria-label={`Receive quantity for ${l.sku}`} data-testid={`po-receive-${l.sku}`} onChange={e => setRec(r => ({ ...r, [l.sku]: Math.max(0, Math.floor(Number(e.target.value))) }))} /> : <span className="muted">Done</span>}</td>}
               </tr>)
@@ -397,7 +403,7 @@ export function SONew() {
         <Field label="Customer"><MasterSelect kind="customer" value={customerId} onChange={v => setCust(v)} testid="so-customer"><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</MasterSelect></Field>
         <WhSelect label="Ship from" value={wh} onChange={setWh} testid="so-wh" />
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, customerId, i.sku)} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />
+      <LineEditor side="sell" lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, customerId, i.sku)} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />
       <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
     </Drawer>
   )
@@ -450,7 +456,7 @@ export function SOView({ id }: { id: string }) {
       {hold && <ApprovalBox approvalId={so.approvalId} />}
       <Section title="Lines">
         <table className="dt"><thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Unit price</th><th className="num">Line total</th>{canDeliver && dels.length + 1 > 0 && <th className="num">Deliver now</th>}</tr></thead>
-          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.qty - left)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
+          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}</div>}</td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.qty - left)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
             {canDeliver && <td className="num"><input type="number" min={0} max={left} disabled={!left} value={part[l.sku] ?? ''} placeholder={String(left)} style={{ width: 76 }} onChange={e => setPart({ ...part, [l.sku]: e.target.value })} aria-label={`Deliver now ${l.sku}`} data-testid={`so-part-${l.sku}`} /></td>}</tr> })}</tbody></table>
         <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
         {canDeliver && <div className="inline-form"><span className="muted small">Deliver only part of the order: enter the quantities going out now.</span>

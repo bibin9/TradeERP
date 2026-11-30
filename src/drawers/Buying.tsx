@@ -34,7 +34,7 @@ export function MRNew() {
         <Field label="Needed by"><input type="date" value={neededBy} min={today()} onChange={e => setNeeded(e.target.value)} /></Field>
         <Field label="What for?" wide><input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="e.g. Site stock for Al Qasimia school fit-out" data-testid="mr-purpose" /></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} />
+      <LineEditor side="buy" lines={lines} onChange={setLines} />
     </Drawer>
   )
 }
@@ -96,7 +96,7 @@ export function RFQNew() {
         <Field label="Quotes due by"><input type="date" value={due} min={today()} onChange={e => setDue(e.target.value)} /></Field>
         <Field label="Suppliers" wide><div className="chips">{idx.data.suppliers.map(s => <label key={s.id} className="check"><input type="checkbox" checked={sups.includes(s.id)} onChange={e => setSups(e.target.checked ? [...sups, s.id] : sups.filter(x => x !== s.id))} /> {s.name}</label>)}</div></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} />
+      <LineEditor side="buy" lines={lines} onChange={setLines} />
     </Drawer>
   )
 }

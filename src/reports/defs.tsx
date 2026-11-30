@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { compound } from '../lib/units'
 import type { ReactNode } from 'react'
 import type { Filters, Item } from '../lib/types'
 import { avgCostAsOf, deliveredLines, invoiceBalance, key, lowStock, stockAsOf, suggestQty, transitLines, whInScope, type Index } from '../lib/engine'
@@ -41,14 +42,14 @@ const valuation: ReportDef = {
       const qty = st.get(key(it.sku, w.id)) ?? 0
       if (qty === 0) continue
       const avg = avgCostAsOf(idx, it.sku, f.asOf)
-      rows.push({ _id: key(it.sku, w.id), _uom: it.uom, sku: it.sku, name: it.name, category: it.category, group: it.group, branch: idx.branches.get(w.branchId)?.name, warehouse: w.name, uom: it.uom, qty, avg, value: round2(qty * avg), reorder: it.reorderLevel, barcode: it.barcode })
+      rows.push({ _id: key(it.sku, w.id), _uom: it.uom, sku: it.sku, name: it.name, category: it.category, group: it.group, branch: idx.branches.get(w.branchId)?.name, warehouse: w.name, uom: it.uom, qty, packs: it.uoms?.length ? compound(it, qty) : '', avg, value: round2(qty * avg), reorder: it.reorderLevel, barcode: it.barcode })
     }
     return {
       rows, groupable: ['branch', 'warehouse', 'category', 'group', 'sku'],
       chart: { title: 'Value by category', kind: 'bar', segmentKey: 'category', valueType: 'aed', data: chartFrom(rows, 'category', r => r.value) },
       cols: [skuCol(open), { key: 'name', label: 'Item' }, { key: 'barcode', label: 'Barcode', defaultHidden: true }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' },
         { key: 'branch', label: 'Branch' }, { key: 'warehouse', label: 'Warehouse' }, { key: 'uom', label: 'Unit', defaultHidden: true },
-        { key: 'qty', label: 'On hand', type: 'qty', total: true, render: r => `${fmtQty(r.qty)} ${r.uom}` }, { key: 'reorder', label: 'Reorder level', type: 'num', defaultHidden: true },
+        { key: 'qty', label: 'On hand', type: 'qty', total: true, render: r => `${fmtQty(r.qty)} ${r.uom}` }, { key: 'packs', label: 'In packs' }, { key: 'reorder', label: 'Reorder level', type: 'num', defaultHidden: true },
         { key: 'avg', label: 'Avg cost', type: 'aed' }, { key: 'value', label: 'Value', type: 'aed', total: true }],
       empty: 'No stock on hand for this selection on the as-of date.',
     }

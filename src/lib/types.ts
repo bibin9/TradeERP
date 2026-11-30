@@ -7,13 +7,18 @@ export interface Warehouse { id: string; code: string; name: string; branchId: s
   /** Our stock held at a subcontractor's premises: the supplier's id. */
   subcontractor?: string }
 
-export type Uom = 'PCS' | 'ROLL' | 'LEN' | 'BOX'
+/** A unit code from the Units master, such as PCS, BOX, CTN, MTR or KG. */
+export type Uom = string
+/** A bigger unit the item is also bought, sold or counted in: factor = how many stock units it holds. */
+export interface ItemUnit { uom: string; factor: number; barcode?: string; price?: number }
 export interface Item {
   sku: string; name: string; barcode: string; uom: Uom
   category: string; group: string; cost: number; price: number; reorderLevel: number
   /** Lot tracking with shelf life (days, 0 = no expiry), unit serial numbers, and buying/selling units other than the stock unit. */
   batchTracked?: boolean; shelfLifeDays?: number; serialTracked?: boolean; serialPrefix?: string
-  uoms?: { uom: string; factor: number }[]
+  uoms?: ItemUnit[]
+  /** Units used by default on purchase and sales documents (the stock unit when blank). */
+  buyUom?: string; sellUom?: string
   /** Item variants: a template (not stocked or sold itself) lists its attributes; each variant names its template and values. */
   hasVariants?: boolean; attributes?: { name: string; values: { value: string; code: string; priceDelta?: number }[] }[]
   variantOf?: string; attrs?: Record<string, string>
@@ -180,7 +185,7 @@ export interface Data {
   settlements?: import('./eos').Settlement[]
   bankFeed?: import('./cashai').FeedLine[]
   reminders?: import('./reminders').Reminder[]
-  contacts?: import('./crm').Contact[]; campaigns?: import('./crm').Campaign[]
+  units?: import('./units').UnitDef[]; contacts?: import('./crm').Contact[]; campaigns?: import('./crm').Campaign[]
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
   checkins?: import('./checkin').Checkin[]

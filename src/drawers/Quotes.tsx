@@ -84,7 +84,7 @@ export function EnquiryNew() {
         <Field label="Owner"><input list="enq-owners" value={f.owner} onChange={e => setF({ ...f, owner: e.target.value })} /><datalist id="enq-owners">{owners.map(o => <option key={o} value={o} />)}</datalist></Field>
         <Field label="Ship from"><MasterSelect kind="warehouse" value={f.wh} onChange={v => setF({ ...f, wh: v })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</MasterSelect></Field>
       </div>
-      <LineEditor lines={lines} onChange={setLines} amountLabel="List price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
+      <LineEditor side="sell" lines={lines} onChange={setLines} amountLabel="List price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
     </Drawer>
   )
 }
@@ -128,7 +128,7 @@ export function QuoteNew() {
           <Field label="Asked via"><select value={f.source} onChange={e => setF({ ...f, source: e.target.value as EnquirySource })}>{ENQUIRY_SOURCES.map(s => <option key={s}>{s}</option>)}</select></Field>
           <Field label="Ship from"><MasterSelect kind="warehouse" value={f.wh} onChange={v => setF({ ...f, wh: v })}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</MasterSelect></Field>
         </div>
-        <LineEditor lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
+        <LineEditor side="sell" lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, f.customerId, i.sku)} />
       </>}
     </Drawer>
   )

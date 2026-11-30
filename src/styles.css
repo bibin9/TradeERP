@@ -1441,3 +1441,9 @@ h4.mt { margin-top: 14px; }
 .ms-pick { display: flex; align-items: center; gap: 6px; width: 100%; }
 .ms-pick select { flex: 1; min-width: 0; }
 .ms-pick .link { white-space: nowrap; }
+.ms-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .ms-two { grid-template-columns: 1fr; } }
+.unit-edit input { width: 100%; }
+.unit-edit td { vertical-align: middle; }
+.qty-mix { width: 170px; }
+.input-bad { border-color: var(--red, #c0392b) !important; background: #fdf1f0; }

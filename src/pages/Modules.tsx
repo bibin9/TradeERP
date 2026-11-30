@@ -1,4 +1,6 @@
 import { compareRFQ } from '../lib/buying'
+import { DepartmentsPage, ItemClassesPage, UnitsPage } from './MasterLists'
+import { compound, compoundHint } from '../lib/units'
 import { cfRow, cfCols } from '../lib/customize'
 import { userName } from '../lib/approvals'
 import { useMemo, useState } from 'react'
@@ -34,7 +36,7 @@ import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity 
 import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
 import { Btn, PageHeader, ScopeBadge, StatusBadge, EmptyState, Section } from '../components/ui'
 import { daysBetween, fmtAED, fmtQty, today, cx } from '../lib/util'
-import type { ModuleId } from '../lib/types'
+import type { Item, ModuleId } from '../lib/types'
 import { findItem } from '../drawers/common'
 import { Pipeline } from './Pipeline'
 import { PriceLists, SalesReturns } from './Selling'
@@ -96,17 +98,20 @@ function StockByLocation() {
   const scope = useWhScope()
   const whs = idx.data.warehouses.filter(w => scope.has(w.id))
   const stocked = new Set(idx.sorted.map(m => key(m.sku, m.wh)))
+  const [packs, setPacks] = useState(false)
+  const q = (i: Item, n: number) => (packs && i.uoms?.length ? compound(i, n) : fmtQty(n))
   return (
     <div>
-      <PageHeader title="Stock by Location" subtitle={<><ScopeBadge /> <span className="muted">Available quantity per warehouse. Red cells are below reorder level.</span></>} />
+      <PageHeader title="Stock by Location" subtitle={<><ScopeBadge /> <span className="muted">Available quantity per warehouse. Red cells are below reorder level.</span></>}
+        actions={<label className="check-row" style={{ margin: 0 }}><input type="checkbox" checked={packs} onChange={e => setPacks(e.target.checked)} data-testid="stock-packs" /> Show in cartons and boxes</label>} />
       {!whs.length ? <EmptyState title="No warehouses in this branch">Add one under Branches.</EmptyState> : (
         <div className="card table-card"><div className="table-wrap"><table className="dt matrix">
           <thead><tr><th>SKU</th><th>Item</th>{whs.map(w => <th key={w.id} className="num">{w.name.replace(' Warehouse', '')}</th>)}<th className="num">Total</th></tr></thead>
           <tbody>{idx.data.items.map(i => {
             const vals = whs.map(w => ({ w, q: idx.balance.get(key(i.sku, w.id)) ?? 0, a: (idx.balance.get(key(i.sku, w.id)) ?? 0) - (idx.reserved.get(key(i.sku, w.id)) ?? 0) }))
             return <tr key={i.sku} className="clickable" onClick={() => openDrawer({ kind: 'item', sku: i.sku })}><td><b>{i.sku}</b></td><td>{i.name}</td>
-              {vals.map(v => <td key={v.w.id} className={cx('num', stocked.has(key(i.sku, v.w.id)) && v.a < i.reorderLevel && 'cell-low')}>{stocked.has(key(i.sku, v.w.id)) ? fmtQty(v.q) : <span className="muted">—</span>}</td>)}
-              <td className="num"><b>{fmtQty(vals.reduce((s, v) => s + v.q, 0))}</b> <span className="muted small">{i.uom}</span></td></tr>
+              {vals.map(v => <td key={v.w.id} className={cx('num', stocked.has(key(i.sku, v.w.id)) && v.a < i.reorderLevel && 'cell-low')}>{stocked.has(key(i.sku, v.w.id)) ? q(i, v.q) : <span className="muted">—</span>}</td>)}
+              <td className="num" data-testid={`stock-total-${i.sku}`}><b>{q(i, vals.reduce((s, v) => s + v.q, 0))}</b>{!(packs && i.uoms?.length) && <> <span className="muted small">{i.uom}</span></>}{!packs && compoundHint(i, vals.reduce((s, v) => s + v.q, 0)) && <div className="muted small">{compoundHint(i, vals.reduce((s, v) => s + v.q, 0))}</div>}</td></tr>
           })}</tbody></table></div></div>
       )}
     </div>
@@ -311,6 +316,9 @@ export function ModulePage({ route }: { route: Route }) {
   switch (`${route.module}/${page}`) {
     case 'inventory/items': return <Items />
     case 'inventory/stock': return <StockByLocation />
+    case 'inventory/units': return <UnitsPage />
+    case 'inventory/categories': return <ItemClassesPage />
+    case 'hr/departments': return <DepartmentsPage />
     case 'inventory/transfers': return <Transfers />
     case 'inventory/pick-lists': return <PickListsPage />
     case 'inventory/entries': return <StockEntries />

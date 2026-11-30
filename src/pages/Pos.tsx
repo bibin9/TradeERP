@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { factorOf, findByCode, unitPrice } from '../lib/units'
 import { ScanLine, Minus, Plus, Trash2, Banknote, CreditCard, Lock, Unlock, Receipt, Store, Printer, Layers } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { balance } from '../lib/engine'
@@ -8,7 +9,7 @@ import { printHtml } from '../lib/printDoc'
 import { DataTable } from '../components/DataTable'
 import { Btn, PageHeader, Section, Field, Badge } from '../components/ui'
 import { Kpi } from '../components/Kpi'
-import { fmtAED, fmtDate, cx } from '../lib/util'
+import { fmtAED, fmtDate, cx, round4 } from '../lib/util'
 import type { Item } from '../lib/types'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
@@ -36,14 +37,16 @@ export function PosPage() {
   const sellable = d.items.filter(i => !i.hasVariants)
   const hits = useMemo(() => {
     const s = q.trim().toLowerCase()
-    const list = s ? sellable.filter(i => i.barcode === s || i.sku.toLowerCase().includes(s) || i.name.toLowerCase().includes(s)) : sellable.filter(i => stock(i.sku) > 0).sort((a, b) => a.name.localeCompare(b.name))
+    const list = s ? sellable.filter(i => i.barcode === s || !!i.uoms?.some(u => u.barcode === s) || i.sku.toLowerCase().includes(s) || i.name.toLowerCase().includes(s)) : sellable.filter(i => stock(i.sku) > 0).sort((a, b) => a.name.localeCompare(b.name))
     return list.slice(0, 20)
   }, [q, d, till]) // eslint-disable-line react-hooks/exhaustive-deps
-  const add = (it: Item) => {
-    setCart(c => c.some(l => l.sku === it.sku) ? c.map(l => l.sku === it.sku ? { ...l, qty: l.qty + 1 } : l) : [...c, { sku: it.sku, qty: 1, price: it.price, discPct: 0 }])
+  // a pack's own barcode (a box of 24) rings up the whole pack at the pack's price
+  const add = (it: Item, uom?: string) => {
+    const f = factorOf(it, uom), price = f > 1 ? round4(unitPrice(it, uom!) / f) : it.price
+    setCart(c => c.some(l => l.sku === it.sku) ? c.map(l => l.sku === it.sku ? { ...l, qty: l.qty + f } : l) : [...c, { sku: it.sku, qty: f, price, discPct: 0 }])
     setQ('')
   }
-  const scan = () => { const s = q.trim().toLowerCase(); const it = sellable.find(i => i.barcode === s || i.sku.toLowerCase() === s) ?? (hits.length === 1 ? hits[0] : undefined); if (it) add(it) }
+  const scan = () => { const hit = findByCode(sellable, q); if (hit) add(hit.it, hit.uom === hit.it.uom ? undefined : hit.uom); else if (hits.length === 1) add(hits[0]) }
   const setLine = (sku: string, patch: Partial<PosLine>) => setCart(c => c.map(l => l.sku === sku ? { ...l, ...patch } : l).filter(l => l.qty > 0))
   const change = Math.max(0, (Number(cash) || 0) + (Number(card) || 0) - b.total)
   const charge = () => {

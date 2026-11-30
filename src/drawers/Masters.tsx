@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { CustomFieldsSection } from '../components/Customize'
 import { CURRENCIES } from '../lib/currency'
 import { useApp } from '../lib/store'
-import { addAccount, addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty, UOMS } from '../lib/engine'
-import type { AccountType, Item, LeadStage, Party, Uom } from '../lib/types'
+import { addAccount, addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty } from '../lib/engine'
+import { addUnit, saveItemUnits, unitList } from '../lib/units'
+import { MasterSelect } from '../components/MasterSelect'
+import { Trash2 } from 'lucide-react'
+import type { AccountType, Data, Item, ItemUnit, LeadStage, Party } from '../lib/types'
 import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { fmtAED, fmtDate } from '../lib/util'
@@ -14,8 +17,11 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
   const [f, setF] = useState<Item>(existing ?? { sku: '', name: '', barcode: '', uom: 'PCS', category: 'Lighting', group: 'Indoor Lighting', cost: 0, price: 0, reorderLevel: 10 })
   const s = (k: keyof Item) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: ['cost', 'price', 'reorderLevel'].includes(k) ? Number(e.target.value) : e.target.value }))
   const cats = [...new Set(idx.data.items.map(i => i.category))], groups = [...new Set(idx.data.items.map(i => i.group))]
+  const setUnit = (i: number, p: Partial<ItemUnit>) => setF(x => ({ ...x, uoms: (x.uoms ?? []).map((u, j) => (j === i ? { ...u, ...p } : u)) }))
   const save = () => {
-    const ok = existing ? act(d => updateItem(d, existing.sku, f), 'Item updated.') : act(d => addItem(d, f), `Item ${f.sku.toUpperCase()} created.`)
+    const { uoms, buyUom, sellUom, ...base } = f
+    const units = () => (d: Data, sku: string) => saveItemUnits(d, sku, (uoms ?? []).filter(u => u.uom || u.factor), buyUom, sellUom)
+    const ok = existing ? act(d => { updateItem(d, existing.sku, base); units()(d, existing.sku) }, 'Item updated.') : act(d => { addItem(d, base); units()(d, f.sku.trim().toUpperCase()) }, `Item ${f.sku.toUpperCase()} created.`)
     if (ok && pick) { setPicked(pick, f.sku.trim().toUpperCase()); closeDrawer() }
     else if (ok) openDrawer({ kind: 'item', sku: existing?.sku ?? f.sku.trim().toUpperCase() }, true)
   }
@@ -25,21 +31,34 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
         <Field label="SKU"><input value={f.sku} disabled={!!existing} onChange={s('sku')} placeholder="e.g. LED-24" /></Field>
         <Field label="Barcode" hint="Type it or scan with a keyboard-style scanner"><input value={f.barcode} onChange={s('barcode')} placeholder="e.g. 100004" /></Field>
         <Field label="Item name" wide><input value={f.name} onChange={s('name')} /></Field>
-        <Field label="Unit of measure"><select value={f.uom} onChange={e => setF(x => ({ ...x, uom: e.target.value as Uom }))}>{UOMS.map(u => <option key={u}>{u}</option>)}</select></Field>
+        <Field label="Stock unit" hint="The smallest unit you count, such as PCS"><MasterSelect kind="unit" noOpen value={f.uom} disabled={!!existing} onChange={v => setF(x => ({ ...x, uom: v }))} testid="item-uom">{unitList(idx.data).map(u => <option key={u.code} value={u.code}>{u.code} · {u.name}</option>)}</MasterSelect></Field>
         <Field label="Stock category"><input list="cats" value={f.category} onChange={s('category')} /><datalist id="cats">{cats.map(c => <option key={c} value={c} />)}</datalist></Field>
         <Field label="Stock group"><input list="groups" value={f.group} onChange={s('group')} /><datalist id="groups">{groups.map(c => <option key={c} value={c} />)}</datalist></Field>
         <Field label="Standard cost (AED)"><input type="number" min={0} step={0.01} value={f.cost} onChange={s('cost')} /></Field>
         <Field label="List price (AED)"><input type="number" min={0} step={0.01} value={f.price} onChange={s('price')} /></Field>
         <Field label="Reorder level"><input type="number" min={0} step={1} value={f.reorderLevel} onChange={s('reorderLevel')} /></Field>
       </div>
-      <h3 className="form-sub">Tracking and units</h3>
+      <h3 className="form-sub">Units: bigger packs it is bought, sold or counted in</h3>
+      <p className="small muted">Stock is always kept in {f.uom || 'the stock unit'}. Add each pack with how many {f.uom} it holds, for example BOX of 24 and CTN of 240 (a carton of 10 boxes). A pack can have its own barcode and its own selling price.</p>
+      <table className="dt compact-table unit-edit" data-testid="item-units"><thead><tr><th>Unit</th><th className="num">Holds ({f.uom})</th><th>Barcode</th><th className="num">Price (AED)</th><th aria-label="Remove" /></tr></thead>
+        <tbody>{(f.uoms ?? []).map((u, i) => <tr key={i}>
+          <td><MasterSelect kind="unit" noOpen value={u.uom} onChange={v => setUnit(i, { uom: v })} aria-label={`Unit ${i + 1}`} testid={`iu-uom-${i}`}><option value="">Choose…</option>{unitList(idx.data).filter(x => x.code !== f.uom).map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</MasterSelect></td>
+          <td className="num"><input type="number" min={2} step={1} value={u.factor || ''} onChange={e => setUnit(i, { factor: Math.floor(Number(e.target.value)) })} aria-label={`${u.uom || 'Unit'} holds`} data-testid={`iu-factor-${i}`} /></td>
+          <td><input value={u.barcode ?? ''} onChange={e => setUnit(i, { barcode: e.target.value })} aria-label={`${u.uom || 'Unit'} barcode`} data-testid={`iu-barcode-${i}`} /></td>
+          <td className="num"><input type="number" min={0} step={0.01} value={u.price ?? ''} placeholder={u.factor ? String(Math.round(f.price * u.factor * 100) / 100) : ''} onChange={e => setUnit(i, { price: e.target.value === '' ? undefined : Number(e.target.value) })} aria-label={`${u.uom || 'Unit'} price`} data-testid={`iu-price-${i}`} /></td>
+          <td><button className="icon-btn" aria-label={`Remove ${u.uom || 'unit'}`} onClick={() => setF(x => ({ ...x, uoms: (x.uoms ?? []).filter((_, j) => j !== i) }))}><Trash2 size={15} /></button></td>
+        </tr>)}</tbody></table>
+      <div className="inline-form"><button className="link small" onClick={() => setF(x => ({ ...x, uoms: [...(x.uoms ?? []), { uom: '', factor: 0 }] }))} data-testid="iu-add">Add a unit</button></div>
+      {(f.uoms ?? []).length > 0 && <div className="form-grid">
+        <Field label="Buy in" hint="Purchase orders and requests start in this unit"><select value={f.buyUom ?? f.uom} onChange={e => setF(x => ({ ...x, buyUom: e.target.value }))} data-testid="item-buy-uom">{[f.uom, ...(f.uoms ?? []).map(u => u.uom).filter(Boolean)].map(u => <option key={u}>{u}</option>)}</select></Field>
+        <Field label="Sell in" hint="Quotations and sales orders start in this unit"><select value={f.sellUom ?? f.uom} onChange={e => setF(x => ({ ...x, sellUom: e.target.value }))} data-testid="item-sell-uom">{[f.uom, ...(f.uoms ?? []).map(u => u.uom).filter(Boolean)].map(u => <option key={u}>{u}</option>)}</select></Field>
+      </div>}
+      <h3 className="form-sub">Tracking</h3>
       <div className="form-grid">
         <label className="check-row"><input type="checkbox" checked={!!f.batchTracked} onChange={e => setF(x => ({ ...x, batchTracked: e.target.checked }))} data-testid="item-batch" /> Track by batch (lot)</label>
         <Field label="Shelf life (days)" hint="0 or blank: lots do not expire"><input type="number" min={0} value={f.shelfLifeDays ?? ''} disabled={!f.batchTracked} onChange={e => setF(x => ({ ...x, shelfLifeDays: Number(e.target.value) || 0 }))} data-testid="item-shelf" /></Field>
         <label className="check-row"><input type="checkbox" checked={!!f.serialTracked} onChange={e => setF(x => ({ ...x, serialTracked: e.target.checked }))} data-testid="item-serial" /> Track each unit by serial number</label>
         <Field label="Serial prefix"><input value={f.serialPrefix ?? ''} disabled={!f.serialTracked} placeholder={f.sku.replace(/[^A-Z0-9]/gi, '')} onChange={e => setF(x => ({ ...x, serialPrefix: e.target.value.toUpperCase() }))} /></Field>
-        <Field label="Also bought and sold in" hint="For example BOX of 10. Quantities are kept in the stock unit."><span className="uom-pair"><input value={f.uoms?.[0]?.uom ?? ''} placeholder="BOX" onChange={e => setF(x => ({ ...x, uoms: e.target.value ? [{ uom: e.target.value.toUpperCase(), factor: x.uoms?.[0]?.factor ?? 10 }] : [] }))} data-testid="item-alt-uom" />
-          <span className="muted">of</span><input type="number" min={2} value={f.uoms?.[0]?.factor ?? ''} disabled={!f.uoms?.[0]} onChange={e => setF(x => ({ ...x, uoms: x.uoms?.[0] ? [{ uom: x.uoms[0].uom, factor: Math.max(2, Math.floor(Number(e.target.value))) }] : [] }))} data-testid="item-alt-factor" /><span className="muted">{f.uom}</span></span></Field>
       </div>
     </Drawer>
   )
@@ -140,6 +159,20 @@ export function AccountForm({ pick, type }: { pick?: string; type?: AccountType 
         <Field label="Ledger code"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="e.g. 6300" /></Field>
         <Field label="Account name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Account type"><select value={f.type} onChange={e => setF({ ...f, type: e.target.value as AccountType })}>{(['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const).map(t => <option key={t}>{t}</option>)}</select></Field>
+      </div>
+    </Drawer>
+  )
+}
+
+export function UnitForm({ pick }: { pick?: string }) {
+  const { act, closeDrawer, setPicked } = useApp()
+  const [f, setF] = useState({ code: '', name: '', whole: true })
+  return (
+    <Drawer title="New unit" footer={<Actions><Btn variant="primary" onClick={() => { let code = ''; if (act(d => { code = addUnit(d, f) }, `Unit ${f.code.toUpperCase()} added.`)) { if (pick) setPicked(pick, code); closeDrawer() } }} data-testid="unit-save">Create unit</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Code" hint="Short, as printed on documents: BOX, CTN, PKT"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="e.g. PLT" data-testid="unit-code" /></Field>
+        <Field label="Name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Pallet" data-testid="unit-name" /></Field>
+        <label className="check-row"><input type="checkbox" checked={f.whole} onChange={e => setF({ ...f, whole: e.target.checked })} /> Whole units only (no 2.5 of it)</label>
       </div>
     </Drawer>
   )

@@ -6,35 +6,47 @@ import { journalFor } from '../lib/accounting'
 import { Btn } from '../components/ui'
 import { fmtAED, fmtDate } from '../lib/util'
 import type { Item } from '../lib/types'
+import { compound, compoundHint, docUnit, factorOf, findByCode, nestedLabel, parseQty, unitDef, unitPrice, unitsOf } from '../lib/units'
 
-export interface EditLine { sku: string; qty: number; amount?: number }
+/** A document line. qty is always in the item's stock unit and amount is per stock unit; uom is the unit it was
+ *  entered in (BOX, CTN …) and mix shows the quantity as mixed units ("2 CTN 3 BOX 5 PCS"). */
+export interface EditLine { sku: string; qty: number; amount?: number; uom?: string; mix?: boolean }
 
 export function findItem(items: Item[], code: string): Item | undefined {
-  const c = code.trim().toLowerCase()
-  if (!c) return undefined
-  return items.find(i => i.barcode === c) ?? items.find(i => i.sku.toLowerCase() === c)
+  return findByCode(items, code)?.it
 }
 
-/** Line entry with barcode/SKU scanning. Keyboard-style scanners type the code and press Enter. */
-export function LineEditor({ lines, onChange, amountLabel, defaultAmount, info }: {
+const MIX = '__mix__'
+/** Line entry with barcode/SKU scanning. Keyboard-style scanners type the code and press Enter. A carton's own barcode
+ *  adds a carton. Each line can be entered in any of the item's units, or as mixed units. */
+export function LineEditor({ lines, onChange, amountLabel, defaultAmount, info, side = 'stock' }: {
   lines: EditLine[]; onChange: (l: EditLine[]) => void; amountLabel?: string; defaultAmount?: (it: Item) => number
   info?: (sku: string, qty: number) => React.ReactNode
+  /** buy: purchase documents start in the item's buying unit; sell: sales documents in its selling unit (at that unit's price). */
+  side?: 'buy' | 'sell' | 'stock'
 }) {
   const { idx, toast } = useApp()
   const [code, setCode] = useState('')
-  // lines are always in the stock unit; a line can be entered in a bigger unit (BOX of 10) and is converted
-  const [unit, setUnit] = useState<Record<string, string>>({})
-  const factorOf = (sku: string) => idx.items.get(sku)?.uoms?.find(u => u.uom === unit[sku])?.factor ?? 1
-  const add = (it: Item) => {
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const fOf = (l: EditLine) => factorOf(idx.items.get(l.sku), l.mix ? undefined : l.uom)
+  /** per-stock-unit amount for a line in unit u: a sales line in a unit with its own price uses that price */
+  const amountIn = (it: Item, u: string, base: number | undefined) => {
+    const f = factorOf(it, u)
+    if (side === 'sell' && base != null && f > 1 && base === it.price && it.uoms?.find(x => x.uom === u)?.price != null) return Math.round(unitPrice(it, u) / f * 10000) / 10000
+    return base
+  }
+  const add = (it: Item, uom?: string) => {
+    const u = uom ?? docUnit(it, side), f = factorOf(it, u)
     const ex = lines.find(l => l.sku === it.sku)
-    if (ex) onChange(lines.map(l => (l.sku === it.sku ? { ...l, qty: l.qty + 1 } : l)))
-    else onChange([...lines, { sku: it.sku, qty: 1, amount: defaultAmount?.(it) }])
+    if (ex) onChange(lines.map(l => (l.sku === it.sku ? { ...l, qty: l.qty + f } : l)))
+    else onChange([...lines, { sku: it.sku, qty: f, uom: u, amount: amountIn(it, u, defaultAmount?.(it)) }])
   }
   const scan = () => {
-    const it = findItem(idx.data.items, code)
-    if (!it) { toast('err', `No item found for “${code}”. Try a barcode such as 100002 or a SKU such as LED-12.`); return }
-    add(it); setCode('')
+    const hit = findByCode(idx.data.items, code)
+    if (!hit) { toast('err', `No item found for “${code}”. Try a barcode such as 100002 or a SKU such as LED-12.`); return }
+    add(hit.it, hit.uom === hit.it.uom ? undefined : hit.uom); setCode('')
   }
+  const setLine = (i: number, patch: Partial<EditLine>) => onChange(lines.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   return (
     <div className="lines">
       <div className="scan-row">
@@ -51,16 +63,30 @@ export function LineEditor({ lines, onChange, amountLabel, defaultAmount, info }
           {lines.length === 0 && <tr><td colSpan={5} className="empty-cell">No lines yet. Scan a barcode or pick an item above.</td></tr>}
           {lines.map((l, i) => {
             const it = idx.items.get(l.sku)
+            const f = fOf(l)
+            const whole = !it || unitDef(idx.data, it.uom)?.whole !== false
+            const hint = l.mix ? (l.qty ? `= ${l.qty} ${it?.uom}` : '') : f > 1 ? `= ${l.qty} ${it?.uom}` : compoundHint(it, l.qty) ? `= ${compoundHint(it, l.qty)}` : ''
             return (
               <tr key={l.sku}>
                 <td><b>{l.sku}</b> <span className="muted">{it?.name}</span></td>
-                <td className="num"><span className="qty-in"><input type="number" min={1} step={1} value={l.qty ? l.qty / factorOf(l.sku) : ''} aria-label={`Quantity for ${l.sku}`} data-testid={`qty-${l.sku}`}
-                  onChange={e => onChange(lines.map((x, j) => (j === i ? { ...x, qty: Math.max(0, Math.floor(Number(e.target.value))) * factorOf(l.sku) } : x)))} />
-                  {it?.uoms?.length ? <select className="uom-sel" value={unit[l.sku] ?? it.uom} aria-label={`Unit for ${l.sku}`} data-testid={`uom-${l.sku}`} onChange={e => { const f = it.uoms?.find(u => u.uom === e.target.value)?.factor ?? 1; setUnit({ ...unit, [l.sku]: e.target.value }); onChange(lines.map((x, j) => j === i ? { ...x, qty: Math.max(1, Math.round(x.qty / factorOf(l.sku))) * f } : x)) }}>
-                    <option value={it.uom}>{it.uom}</option>{it.uoms.map(u => <option key={u.uom} value={u.uom}>{u.uom} of {u.factor}</option>)}</select> : <span className="muted">{it?.uom}</span>}
-                  {factorOf(l.sku) > 1 && <small className="muted uom-eq" data-testid={`uom-eq-${l.sku}`}>= {l.qty} {it?.uom}</small>}</span></td>
-                {amountLabel && <td className="num"><input type="number" min={0} step={0.01} className="amt" value={l.amount ?? ''} aria-label={`${amountLabel} for ${l.sku}`}
-                  onChange={e => onChange(lines.map((x, j) => (j === i ? { ...x, amount: Number(e.target.value) } : x)))} /></td>}
+                <td className="num"><span className="qty-in">
+                  {l.mix && it
+                    ? <input className="qty-mix" value={draft[l.sku] ?? (l.qty ? compound(it, l.qty) : '')} placeholder={`e.g. 2 ${it.uoms?.[it.uoms.length - 1]?.uom ?? ''} 5 ${it.uom}`} aria-label={`Quantity for ${l.sku} in mixed units`} data-testid={`qty-mix-${l.sku}`}
+                      onChange={e => { const v = e.target.value; setDraft({ ...draft, [l.sku]: v }); try { setLine(i, { qty: parseQty(it, v) }) } catch { /* still typing */ } }}
+                      onBlur={() => setDraft(({ [l.sku]: _, ...rest }) => rest)} />
+                    : <input type="number" min={0} step={whole || f > 1 ? 1 : 'any'} value={l.qty ? Math.round(l.qty / f * 10000) / 10000 : ''} aria-label={`Quantity for ${l.sku}`} data-testid={`qty-${l.sku}`}
+                      onChange={e => { const n = Math.max(0, Number(e.target.value)); setLine(i, { qty: (whole || f > 1 ? Math.floor(n) : Math.round(n * 1000) / 1000) * f }) }} />}
+                  {it?.uoms?.length ? <select className="uom-sel" value={l.mix ? MIX : l.uom ?? it.uom} aria-label={`Unit for ${l.sku}`} data-testid={`uom-${l.sku}`} onChange={e => {
+                    const v = e.target.value
+                    if (v === MIX) { setLine(i, { mix: true, uom: it.uom }); return }
+                    const nf = factorOf(it, v)
+                    setLine(i, { mix: false, uom: v, qty: Math.max(1, Math.round(l.qty / f)) * nf, amount: amountIn(it, v, defaultAmount && side === 'sell' ? defaultAmount(it) : l.amount) })
+                  }}>
+                    {unitsOf(it).map(u => <option key={u.uom} value={u.uom}>{u.factor === 1 ? u.uom : nestedLabel(it, u)}</option>)}
+                    <option value={MIX}>Mixed units…</option></select> : <span className="muted">{it?.uom}</span>}
+                  {hint && <small className="muted uom-eq" data-testid={`uom-eq-${l.sku}`}>{hint}</small>}</span></td>
+                {amountLabel && <td className="num"><input type="number" min={0} step={0.01} className="amt" value={l.amount != null ? Math.round(l.amount * f * 100) / 100 : ''} aria-label={`${amountLabel} for ${l.sku}`} data-testid={`amt-${l.sku}`}
+                  onChange={e => setLine(i, { amount: Number(e.target.value) / f })} />{(f > 1 || l.mix) && <small className="muted uom-eq">per {l.mix ? it?.uom : l.uom}</small>}</td>}
                 {info && <td className="small">{info(l.sku, l.qty)}</td>}
                 <td><button className="icon-btn" aria-label={`Remove ${l.sku}`} onClick={() => onChange(lines.filter((_, j) => j !== i))}><Trash2 size={16} /></button></td>
               </tr>

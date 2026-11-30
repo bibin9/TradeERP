@@ -1260,3 +1260,40 @@ test('check-in: late against the shift, hours less a break, overtime; the month 
     assert.throws(() => C.toTimesheet(d, s.id, 'u5'), /Already on the timesheet/)
   }
 })
+
+test('units: packs, mixed quantities, pack barcodes, and box prices that come back exact; stock and cost stay in pieces', async () => {
+  const U = await import('../src/lib/units')
+  const E = await import('../src/lib/engine')
+  const d = seedData()
+  const blb = d.items.find(i => i.sku === 'BLB-09')!
+  assert.equal(blb.sellUom, 'BOX'); assert.equal(blb.buyUom, 'CTN')
+  assert.equal(U.compound(blb, 557), '2 CTN 3 BOX 5 PCS')
+  assert.equal(U.compound(blb, 24), '1 BOX')
+  assert.equal(U.compound(blb, 7), '7 PCS')
+  assert.equal(U.parseQty(blb, '2 ctn 3 box 5'), 557)
+  assert.equal(U.parseQty(blb, '2CTN 3BOX 5PCS'), 557)
+  assert.equal(U.parseQty(blb, '3', 'BOX'), 72)
+  assert.throws(() => U.parseQty(blb, '2 KG'), /not kept in KG/)
+  assert.throws(() => U.parseQty(blb, 'two boxes'), /Could not read/)
+  assert.deepEqual(U.findByCode(d.items, '100010-240'), { it: blb, uom: 'CTN' })
+  assert.equal(U.findByCode(d.items, '100010')?.uom, 'PCS')
+  assert.equal(U.nestedLabel(blb, blb.uoms!.find(u => u.uom === 'CTN')!), 'CTN = 10 BOX (240 PCS)')
+  assert.equal(U.unitPrice(blb, 'BOX'), 204)
+  // validation on the item's units
+  assert.throws(() => U.saveItemUnits(d, 'BLB-09', [{ uom: 'BOX', factor: 24 }, { uom: 'BOX', factor: 48 }]), /listed twice/)
+  assert.throws(() => U.saveItemUnits(d, 'BLB-09', [{ uom: 'BOX', factor: 1 }]), /more than 1/)
+  assert.throws(() => U.saveItemUnits(d, 'BLB-09', [{ uom: 'XYZ', factor: 6 }]), /not in the Units list/)
+  assert.throws(() => U.saveItemUnits(d, 'BLB-09', [{ uom: 'BOX', factor: 24, barcode: '100002' }]), /already used/)
+  assert.throws(() => U.saveItemUnits(d, 'BLB-09', [{ uom: 'BOX', factor: 24 }], 'CTN'), /not one of this item/)
+  assert.equal(U.addUnit(d, { code: 'bdl', name: 'Bundle', whole: true }), 'BDL')
+  assert.throws(() => U.addUnit(d, { code: 'BDL', name: 'Bundle', whole: true }), /already exists/)
+  // a sales order of 5 boxes at 200 a box, saved per piece, totals 1000 exactly
+  const so = E.createSO(d, { customerId: d.customers.find(c => !c.internal)!.id, wh: MAIN, lines: [{ sku: 'BLB-09', qty: 5 * 24, price: 200 / 24 }] })
+  assert.equal(Math.round(so.lines[0].qty * so.lines[0].price * 100) / 100, 1000)
+  // buying 2 cartons at 1,080 a carton: stock goes up 480 pieces at 4.50 each
+  const before = balance(d, 'BLB-09', MAIN)
+  const po = E.createPO(d, { supplierId: d.suppliers.find(s => !s.internal)!.id, wh: MAIN, lines: [{ sku: 'BLB-09', qty: 480, cost: 1080 / 240 }] })
+  receivePO(d, po.id, [{ sku: 'BLB-09', qty: 480 }])
+  assert.equal(balance(d, 'BLB-09', MAIN), before + 480)
+  assert.equal(po.lines[0].cost, 4.5)
+})

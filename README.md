@@ -372,13 +372,24 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   month's present, absent, leave and late days into Attendance, which payroll uses, and a site day can be added to the
   project timesheet in one click. Seeded: four warehouse and logistics staff this month, one on mobile at a project
   site, with today's check-ins still open.
-- **Masters (Masters menu; every edition):** all master data in one menu: items, item variants, price lists,
-  customers, suppliers, contacts, employees, chart of accounts, payment terms, currencies, bills of materials, and
+- **Masters (Masters menu; every edition):** all master data in one menu: items, item variants, units of measure, item categories, price lists,
+  customers, suppliers, contacts, employees, departments, chart of accounts, payment terms, currencies, bills of materials, and
   branches and warehouses. Each list still follows its industry, edition and role switches, keeps its usual address and
   is no longer repeated in its module's menu. *All Masters* shows every list with its record count and a New button.
   In documents, the customer, supplier, item, warehouse and account lists end with **+ New …**: a short form opens on
   top of the document, and once saved the new record is selected, with nothing typed on the document lost. **Open**
   next to a chosen customer, supplier or item shows its full record, and Back returns to the document.
+- **Units, packs and mixed quantities (Masters › Units of Measure; every edition):** a Units master (PCS, BOX, CTN,
+  PKT, DZN, SET, PLT, ROLL, LEN, MTR, KG, LTR, and add your own). Each item keeps stock, cost and FIFO layers in its
+  smallest unit, and can have any number of packs, each holding a whole number of stock units, with its own barcode and
+  selling price (for example BOX = 24 PCS, CTN = 10 BOX). Items have a default buying unit and selling unit. Document
+  lines start in that unit (sales at the pack's price unless the customer has a price list), can switch to any pack,
+  or take **Mixed units** such as `2 CTN 3 BOX 5`. Scanning a pack's barcode adds one pack, on documents and at the
+  till. Stock by Location (*Show in cartons and boxes*), the item drawer, stock count entry, the valuation report
+  (*In packs*) and order lines show quantities as packs. Unit prices and costs keep four decimals, so a box at 200
+  totals exactly 200. Masters also gained *Item Categories* (rename a group across all items) and *Departments* (with
+  job titles, headcount and pay). Seeded: LED bulbs bought by the carton and sold by the box, sockets in boxes and
+  cartons, and sealant in boxes of 24.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

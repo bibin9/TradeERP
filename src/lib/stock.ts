@@ -1,11 +1,11 @@
 /* Stock depth: material issue and receipt, physical counts, landed cost, batches with expiry, serial numbers and units of measure.
    Batches and serials are assigned automatically from the stock movements (first expiry first out, then first in first out),
    so every delivery, transfer and return knows which lots and units it carried. Ideas follow ERPNext's stock module; the code is our own. */
-import type { Bill, Data, Item, LandedCost, Movement, StockEntry, StockPurpose } from './types'
+import type { Bill, Data, LandedCost, Movement, StockEntry, StockPurpose } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, balance, buildIndex, createPO, createSO, deliverSO, key, nextNo, post, receivePO, reservedQty, type Index } from './engine'
 import { ACC, createBillFromPO } from './accounting'
 import { audit } from './approvals'
-import { addDays, daysBetween, round2, today, uid } from './util'
+import { addDays, daysBetween, round2, round4, today, uid } from './util'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
 export const STOCK_ACC = { adjust: '5100', consumed: '6750', received: '4100' } as const
@@ -28,7 +28,7 @@ export function createStockEntry(d: Data, p: { purpose: Exclude<StockPurpose, 'S
       if (l.qty > avail) fail(`Only ${Math.max(0, avail)} × ${l.sku} free in ${wh.name} (the rest is on hand for customer orders).`)
     } else if (!(Number(l.cost) > 0)) fail(`Enter the unit cost for ${l.sku}.`)
   }
-  const e: StockEntry = { id: uid('ste'), no: nextNo(d, 'STE'), date, purpose: p.purpose, wh: p.wh, account, reason: p.reason.trim(), by, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost ? round2(l.cost) : undefined })), ...(p.projectId ? { projectId: p.projectId } : {}) }
+  const e: StockEntry = { id: uid('ste'), no: nextNo(d, 'STE'), date, purpose: p.purpose, wh: p.wh, account, reason: p.reason.trim(), by, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost ? round4(l.cost) : undefined })), ...(p.projectId ? { projectId: p.projectId } : {}) }
   for (const l of e.lines) post(d, { date, sku: l.sku, wh: p.wh, qty: p.purpose === 'Material Issue' ? -l.qty : l.qty, kind: p.purpose === 'Material Issue' ? 'ADJUST_OUT' : 'ADJUST_IN', docType: 'STE', docId: e.id, docNo: e.no, refNo: e.no, unitCost: l.cost, party: e.reason })
   d.stockEntries = [...(d.stockEntries ?? []), e]
   audit(d, by, e.id, e.no, p.purpose, `${wh.name} · ${e.lines.length} lines · ${e.reason}`)
@@ -92,16 +92,6 @@ export function createLandedCost(d: Data, p: { poId: string; receiptNo: string; 
   d.landedCosts = [...(d.landedCosts ?? []), lc]
   audit(d, by, lc.id, lc.no, 'Landed cost added', `${r.no} · AED ${total.toFixed(2)} by ${p.method === 'qty' ? 'quantity' : 'value'}`)
   return lc
-}
-
-/* ---------------- units of measure ---------------- */
-export const unitsOf = (it?: Item) => it ? [{ uom: it.uom as string, factor: 1 }, ...(it.uoms ?? [])] : []
-/** "120 PCS = 12 BOX" style hint for a stock quantity. */
-export function uomHint(it: Item | undefined, qty: number) {
-  const alt = it?.uoms?.find(u => qty >= u.factor)
-  if (!alt) return ''
-  const whole = Math.floor(qty / alt.factor), rest = qty - whole * alt.factor
-  return `${whole} ${alt.uom}${rest ? ` + ${rest} ${it!.uom}` : ''}`
 }
 
 /* ---------------- batches and serial numbers (derived from movements) ---------------- */
@@ -188,8 +178,6 @@ export function seedStock(d: Data, T: string) {
   const it = (sku: string) => d.items.find(i => i.sku === sku)
   const db = it('DB-12W'); if (db) { db.serialTracked = true; db.serialPrefix = 'DB12' }
   for (const s of ['CBL-25', 'CBL-40']) { const c = it(s); if (c) { c.batchTracked = true; c.shelfLifeDays = 0 } }
-  const led = it('LED-12'); if (led) led.uoms = [{ uom: 'BOX', factor: 10 }]
-  const skt = it('SKT-13A'); if (skt) skt.uoms = [{ uom: 'BOX', factor: 20 }]
   const sil = it('SIL-300')
   if (sil) {
     for (const [ago, qty] of [[330, 120], [150, 96], [25, 144]] as const) {

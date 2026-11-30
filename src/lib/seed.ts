@@ -27,6 +27,7 @@ import { seedSubcontracting } from './subcontract'
 import { seedCrm } from './crm'
 import { seedTalent } from './talent'
 import { seedTerms } from './terms'
+import { seedUnits } from './units'
 import { seedCheckins } from './checkin'
 import { createExpenseBill } from './accounting'
 import { seedVariants, variantsOf } from './variants'
@@ -35,7 +36,7 @@ import { seedBankFeed } from './cashai'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 29
+export const DATA_VERSION = 30
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -296,6 +297,7 @@ export function seedData(): Data {
   seedSubcontracting(d, T)
   seedCrm(d, T)
   seedTalent(d, T)
+  seedUnits(d)
   seedTerms(d, T, { createExpenseBill })
   seedCheckins(d, T)
   seedReminders(d, T)

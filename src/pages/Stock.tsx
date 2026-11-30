@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { compoundHint, parseQty } from '../lib/units'
 import { Plus, Printer, ClipboardCheck, AlertTriangle, Search, PackageMinus, PackagePlus, ShieldCheck } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { countSheet, postStockCount, tracking, expirySummary, receiptsForLanded } from '../lib/stock'
@@ -35,11 +36,13 @@ export function StockCountPage() {
   const [blind, setBlind] = useState(false)
   const [q, setQ] = useState('')
   const sheet = useMemo(() => countSheet(idx.data, wh), [idx, wh])
-  const entered = sheet.filter(s => counts[s.sku] !== undefined && counts[s.sku] !== '')
-  const diffs = entered.map(s => ({ ...s, counted: Number(counts[s.sku]), diff: Number(counts[s.sku]) - s.book })).filter(s => s.diff !== 0)
+  // a count can be typed in mixed units for packed items: "3 CTN 2 BOX 7"
+  const read = (sku: string): number | null => { const c = counts[sku]; if (c === undefined || c === '') return null; const it = idx.items.get(sku); try { return it?.uoms?.length ? parseQty(it, c) : Number.isFinite(Number(c)) ? Number(c) : null } catch { return null } }
+  const entered = sheet.filter(s => read(s.sku) !== null)
+  const diffs = entered.map(s => ({ ...s, counted: read(s.sku)!, diff: read(s.sku)! - s.book })).filter(s => s.diff !== 0)
   const value = round2(diffs.reduce((s, x) => s + x.diff * x.cost, 0))
   const shown = sheet.filter(s => !q || s.sku.toLowerCase().includes(q.toLowerCase()) || s.name.toLowerCase().includes(q.toLowerCase()) || idx.items.get(s.sku)?.barcode === q)
-  const post = () => { let id = ''; if (act(d => { id = postStockCount(d, { wh, counts: Object.fromEntries(entered.map(s => [s.sku, Number(counts[s.sku])])) }, user.id).id }, () => `Count posted. ${diffs.length} differences booked to Stock Adjustments.`)) { setCounts({}); openDrawer({ kind: 'ste', id }) } }
+  const post = () => { let id = ''; if (act(d => { id = postStockCount(d, { wh, counts: Object.fromEntries(entered.map(s => [s.sku, read(s.sku)!])) }, user.id).id }, () => `Count posted. ${diffs.length} differences booked to Stock Adjustments.`)) { setCounts({}); openDrawer({ kind: 'ste', id }) } }
   const last = [...(idx.data.stockEntries ?? [])].reverse().find(e => e.purpose === 'Stock Count' && e.wh === wh)
   return (
     <div>
@@ -53,9 +56,11 @@ export function StockCountPage() {
         <div className={cx('ob-check', diffs.length ? 'warn' : 'ok')} data-testid="count-summary"><span>{diffs.length} differences</span><b>{fmtAED(value)}</b></div>
       </div>
       <div className="card table-card"><table className="dt line-table"><thead><tr><th>SKU</th><th>Item</th><th>Unit</th>{!blind && <th className="num">System</th>}<th className="num">Counted</th>{!blind && <th className="num">Difference</th>}{!blind && <th className="num">Value</th>}</tr></thead><tbody>
-        {shown.map(s => { const c = counts[s.sku]; const diff = c === undefined || c === '' ? null : Number(c) - s.book
-          return <tr key={s.sku} className={diff ? 'row-warn' : undefined}><td><b>{s.sku}</b></td><td>{s.name}</td><td>{s.uom}</td>{!blind && <td className="num">{s.book}</td>}
-            <td className="num"><input type="number" min={0} className="amt" value={c ?? ''} onChange={e => setCounts({ ...counts, [s.sku]: e.target.value })} aria-label={`Counted ${s.sku}`} data-testid={`count-${s.sku}`} /></td>
+        {shown.map(s => { const c = counts[s.sku]; const it = idx.items.get(s.sku); const packed = !!it?.uoms?.length; const n = read(s.sku); const diff = n === null ? null : n - s.book; const bad = c !== undefined && c !== '' && n === null
+          return <tr key={s.sku} className={diff ? 'row-warn' : undefined}><td><b>{s.sku}</b></td><td>{s.name}</td><td>{s.uom}{packed && <div className="muted small">{it!.uoms!.map(u => `${u.uom} ${u.factor}`).join(' · ')}</div>}</td>{!blind && <td className="num">{s.book}{packed && compoundHint(it, s.book) && <div className="muted small">{compoundHint(it, s.book)}</div>}</td>}
+            <td className="num">{packed
+              ? <><input className={cx('amt qty-mix', bad && 'input-bad')} value={c ?? ''} placeholder={`e.g. 2 ${it!.uoms![it!.uoms!.length - 1].uom} 3 ${it!.uom}`} onChange={e => setCounts({ ...counts, [s.sku]: e.target.value })} aria-label={`Counted ${s.sku}`} data-testid={`count-${s.sku}`} />{n !== null && /[a-z]/i.test(c ?? '') && <div className="muted small" data-testid={`count-eq-${s.sku}`}>= {n} {it!.uom}</div>}</>
+              : <input type="number" min={0} className="amt" value={c ?? ''} onChange={e => setCounts({ ...counts, [s.sku]: e.target.value })} aria-label={`Counted ${s.sku}`} data-testid={`count-${s.sku}`} />}</td>
             {!blind && <td className={cx('num', !!diff && diff < 0 && 'bad-text')}>{diff === null ? '' : diff > 0 ? `+${diff}` : diff}</td>}{!blind && <td className="num">{diff ? fmtAED(diff * s.cost) : ''}</td>}</tr> })}
       </tbody></table></div>
     </div>

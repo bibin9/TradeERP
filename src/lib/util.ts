@@ -39,6 +39,8 @@ export const fmtAEDShort = (v: number) => {
 export const fmtNum = (v: number) => aedFmt.format(round2(v))
 export const fmtQty = (v: number) => qtyFmt.format(v)
 export const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100
+/** Unit prices and costs keep 4 decimals, so a box of 24 at 200 is exactly 200 again on the document. */
+export const round4 = (v: number) => Math.round((v + Number.EPSILON) * 10000) / 10000
 export function uid(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 }
