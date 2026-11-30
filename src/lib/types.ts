@@ -1,6 +1,6 @@
 export type ModuleId =
   | 'reports' | 'inventory' | 'procurement' | 'sales'
-  | 'finance' | 'crm' | 'hr' | 'projects' | 'branches' | 'settings'
+  | 'finance' | 'crm' | 'hr' | 'projects' | 'manufacturing' | 'branches' | 'settings'
 
 export interface Branch { id: string; code: string; name: string; city: string }
 export interface Warehouse { id: string; code: string; name: string; branchId: string }
@@ -29,7 +29,7 @@ export interface Party {
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
-export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN' | 'STE'
+export type DocType = 'OPEN' | 'PO' | 'TRF' | 'SO' | 'PRN' | 'SRN' | 'STE' | 'WO'
 export interface Movement {
   id: string; seq: number; date: string; sku: string; wh: string; qty: number
   kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
@@ -153,6 +153,7 @@ export interface Data {
   stockEntries?: StockEntry[]; landedCosts?: LandedCost[]
   budgets?: Budget[]; assets?: Asset[]; claims?: ExpenseClaim[]
   projects?: Project[]; tasks?: ProjectTask[]; timesheets?: TimeEntry[]; shiftTypes?: ShiftType[]; shifts?: ShiftAssignment[]; serviceCalls?: ServiceCall[]
+  boms?: BOM[]; workOrders?: WorkOrder[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
@@ -235,6 +236,17 @@ export type ServiceStatus = 'Open' | 'Scheduled' | 'Resolved' | 'Closed'
 export interface ServiceCall {
   id: string; no: string; customerId: string; opened: string; issue: string; sku?: string; serial?: string; priority: ServicePriority; status: ServiceStatus
   empId?: string; visitDate?: string; resolution?: string; resolvedOn?: string; charge?: number; invoiceId?: string; warranty?: boolean
+}
+/* ---------- manufacturing (ERPNext BOM and Work Order ideas) ---------- */
+export interface BOM {
+  id: string; no: string; sku: string; qty: number; lines: { sku: string; qty: number }[]
+  operations: { name: string; minutes: number; ratePerHour: number }[]; isDefault: boolean; active: boolean; createdOn: string
+}
+export type WOStatus = 'Not started' | 'In process' | 'Completed' | 'Cancelled'
+export interface WorkOrder {
+  id: string; no: string; bomId: string; sku: string; qty: number; wh: string; fgWh: string; planned: string; status: WOStatus; projectId?: string; mrIds?: string[]
+  /** Each production run: quantity made, unit cost put on the finished goods, and the operations cost absorbed. */
+  entries: { id: string; no: string; date: string; qty: number; unitCost: number; opsCost: number; inspection?: { passed: boolean; note: string; by: string } }[]
 }
 export interface FxRate { id: string; date: string; currency: string; rate: number }
 export interface Budget { id: string; year: string; account: string; cc: string; amount: number }

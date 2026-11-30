@@ -17,7 +17,7 @@ const snap = (d: Data): Base => ({
   leavesDecided: d.leaves.filter(l => l.status !== 'Requested').length, payrolls: d.payrolls.length, payrollsPaid: d.payrolls.filter(p => p.status === 'Paid').length,
   reports: (d.customReports ?? []).length, journals: d.journals.length,
   pdcs: (d.pdcs ?? []).length, pdcMoves: (d.pdcs ?? []).reduce((s, c) => s + c.history.length, 0), salesReturns: (d.salesReturns ?? []).length, openings: (d.openingBatches ?? []).length, counts: (d.stockEntries ?? []).filter(e => e.purpose === 'Stock Count').length, landed: (d.landedCosts ?? []).length,
-  assets: (d.assets ?? []).length, deps: (d.assets ?? []).reduce((s, a) => s + a.depreciated.length, 0), claims: (d.claims ?? []).length, claimsDecided: (d.claims ?? []).filter(c => c.status !== 'Submitted').length, budgets: (d.budgets ?? []).reduce((s, b) => s + b.amount, 0), lock: d.company.lockDate ? 1 : 0, fxPays: d.payments.filter(p => p.fx).length, revals: (d.fxRevaluations ?? []).length, projects: (d.projects ?? []).length, time: (d.timesheets ?? []).length, projInv: d.invoices.filter(i => i.projectId).length, calls: (d.serviceCalls ?? []).length, resolved: (d.serviceCalls ?? []).filter(c => c.resolvedOn).length,
+  assets: (d.assets ?? []).length, deps: (d.assets ?? []).reduce((s, a) => s + a.depreciated.length, 0), claims: (d.claims ?? []).length, claimsDecided: (d.claims ?? []).filter(c => c.status !== 'Submitted').length, budgets: (d.budgets ?? []).reduce((s, b) => s + b.amount, 0), lock: d.company.lockDate ? 1 : 0, fxPays: d.payments.filter(p => p.fx).length, revals: (d.fxRevaluations ?? []).length, projects: (d.projects ?? []).length, wos: (d.workOrders ?? []).length, runs: (d.workOrders ?? []).reduce((s, w) => s + w.entries.length, 0), boms: (d.boms ?? []).length, time: (d.timesheets ?? []).length, projInv: d.invoices.filter(i => i.projectId).length, calls: (d.serviceCalls ?? []).length, resolved: (d.serviceCalls ?? []).filter(c => c.resolvedOn).length,
 })
 const KEY = 'qanat.demo.base'
 interface Step { label: string; done: boolean; go?: Route }
@@ -92,6 +92,12 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'Period close: checklist, then lock the month', done: seen('finance', 'period-close'), go: R('finance', 'period-close') },
       { label: 'Pay a yuan bill at today\'s rate: see the exchange gain or loss', done: grew('fxPays'), go: R('finance', 'currencies') },
       { label: 'Revalue open foreign balances at month end', done: grew('revals') || seen('finance', 'fx-revaluation'), go: R('finance', 'fx-revaluation') },
+    ] },
+    { id: 'make', title: 'Make and assemble', minutes: 3, steps: [
+      { label: 'Bill of materials: what a wired board is made of and what it costs', done: seen('manufacturing', 'boms') || grew('boms'), go: R('manufacturing', 'boms') },
+      { label: 'Work order short of materials: request them in one click', done: grew('mrs'), go: R('manufacturing', 'work-orders') },
+      { label: 'Book production with a quality check', done: grew('runs'), go: R('manufacturing', 'work-orders') },
+      { label: 'Production plan: needs of all open orders against stock', done: seen('manufacturing', 'plan'), go: R('manufacturing', 'plan') },
     ] },
     { id: 'projects', title: 'Projects and service', minutes: 4, steps: [
       { label: 'Projects home: open jobs, hours to bill, service calls', done: seen('projects', 'home'), go: R('projects', 'home') },

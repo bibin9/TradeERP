@@ -7,15 +7,15 @@ const none: PermAction[] = []
 export function seedRoles(): Role[] {
   return [
     { id: 'owner', name: 'Owner', locked: true, description: 'Full access to every module, branch and setting.',
-      perms: { reports: ALL, inventory: ALL, procurement: ALL, sales: ALL, finance: ALL, crm: ALL, hr: ALL, projects: ALL, branches: ALL, settings: ALL } },
+      perms: { reports: ALL, inventory: ALL, procurement: ALL, sales: ALL, finance: ALL, crm: ALL, hr: ALL, projects: ALL, manufacturing: ALL, branches: ALL, settings: ALL } },
     { id: 'finance', name: 'Finance Manager', description: 'Reports, finance and purchasing. Views stock but does not move it.',
-      perms: { reports: VE, inventory: V, procurement: ['view', 'create', 'export'], sales: VE, finance: ALL, crm: V, hr: ['view', 'post', 'export'], projects: ['view', 'post', 'export'], branches: V, settings: none } },
+      perms: { reports: VE, inventory: V, procurement: ['view', 'create', 'export'], sales: VE, finance: ALL, crm: V, hr: ['view', 'post', 'export'], projects: ['view', 'post', 'export'], manufacturing: ['view', 'export'], branches: V, settings: none } },
     { id: 'warehouse', name: 'Warehouse Supervisor', description: 'Moves stock: transfers, goods receipts and deliveries for assigned branches.',
-      perms: { reports: VE, inventory: ALL, procurement: ['view', 'post'], sales: ['view', 'post'], finance: none, crm: none, hr: none, projects: ['view', 'create'], branches: V, settings: none } },
+      perms: { reports: VE, inventory: ALL, procurement: ['view', 'post'], sales: ['view', 'post'], finance: none, crm: none, hr: none, projects: ['view', 'create'], manufacturing: ALL, branches: V, settings: none } },
     { id: 'sales', name: 'Sales', description: 'Pipeline, customers and sales orders. Sees stock availability.',
-      perms: { reports: V, inventory: V, procurement: none, sales: ['view', 'create'], finance: none, crm: ['view', 'create', 'post'], hr: none, projects: ['view', 'create'], branches: none, settings: none } },
+      perms: { reports: V, inventory: V, procurement: none, sales: ['view', 'create'], finance: none, crm: ['view', 'create', 'post'], hr: none, projects: ['view', 'create'], manufacturing: V, branches: none, settings: none } },
     { id: 'hr', name: 'HR & Payroll Officer', description: 'Employees, documents, attendance, leave and monthly payroll. Finance approves and pays salaries.',
-      perms: { reports: V, inventory: none, procurement: none, sales: none, finance: none, crm: none, hr: ['view', 'create', 'export'], projects: ['view', 'create'], branches: V, settings: none } },
+      perms: { reports: V, inventory: none, procurement: none, sales: none, finance: none, crm: none, hr: ['view', 'create', 'export'], projects: ['view', 'create'], manufacturing: none, branches: V, settings: none } },
   ]
 }
 export function seedUsers(): AppUser[] {

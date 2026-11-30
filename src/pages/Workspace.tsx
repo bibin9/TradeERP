@@ -2,6 +2,7 @@
 // one trend chart, and link cards for every screen, report and create action of the module.
 import { useMemo, type ReactNode } from 'react'
 import { projectSummary, slaDue } from '../lib/projects'
+import { woNeeds, produced } from '../lib/manufacturing'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowRight, BarChart3, FilePlus2, LayoutGrid, Wand2 } from 'lucide-react'
 import { useApp, moduleById, type DrawerSpec } from '../lib/store'
@@ -14,7 +15,7 @@ import { billBalance, cashPosition, journalFor, vatPeriods, vatSummary } from '.
 import { pdcMaturity } from '../lib/tax'
 import { LIBRARY, builderLink, LIST_SOURCE, sourceById } from '../reports/builder'
 
-export const WORKSPACE_MODULES: ModuleId[] = ['sales', 'procurement', 'inventory', 'finance', 'crm', 'hr', 'projects']
+export const WORKSPACE_MODULES: ModuleId[] = ['sales', 'procurement', 'inventory', 'finance', 'crm', 'hr', 'projects', 'manufacturing']
 interface Card { label: string; value: string; sub?: string; tone?: 'warn' | 'good'; go?: [ModuleId, string] }
 interface Short { page: string; count?: string; tone?: 'warn' }
 interface WS { blurb: string; cards: Card[]; shorts: Short[]; chart: { title: string; aed: boolean; data: { name: string; value: number }[] }; create: { label: string; spec: DrawerSpec; perm: ModuleId }[] }
@@ -124,6 +125,24 @@ function build(m: ModuleId, idx: Index): WS {
         shorts: [{ page: 'pipeline', count: `${open.length} open` }, { page: 'customers' }, { page: 'suppliers' }],
         chart: { title: 'New enquiries by month', aed: false, data: byMonth(d.enquiries, e => e.date, () => 1) },
         create: [{ label: 'Customer', spec: { kind: 'party-new', type: 'customers' }, perm: 'crm' }, { label: 'Supplier', spec: { kind: 'party-new', type: 'suppliers' }, perm: 'crm' }, { label: 'Deal', spec: { kind: 'deal-new' }, perm: 'crm' }],
+      }
+    }
+    case 'manufacturing': {
+      const wos = d.workOrders ?? []
+      const live = wos.filter(w => w.status === 'Not started' || w.status === 'In process')
+      const short = live.filter(w => woNeeds(d, w).some(x => x.short > 0))
+      const runs = wos.flatMap(w => w.entries.map(e => ({ date: e.date, v: e.qty * e.unitCost })))
+      return {
+        blurb: 'Bills of materials, work orders and the production plan: assemble kits and boards from stock components.',
+        cards: [
+          { label: 'Open work orders', value: n(live.length), sub: `${live.reduce((s, w) => s + w.qty - produced(w), 0)} units to make`, go: ['manufacturing', 'work-orders'] },
+          { label: 'Waiting for materials', value: n(short.length), sub: short.length ? 'Request the shortages' : 'All materials in stock', tone: short.length ? 'warn' : 'good', go: ['manufacturing', 'plan'] },
+          { label: 'Bills of materials', value: n((d.boms ?? []).filter(b => b.active).length), sub: 'Active recipes', go: ['manufacturing', 'boms'] },
+          { label: 'Made, last 30 days', value: fmtAEDShort(runs.filter(r => r.date >= addDays(t, -30)).reduce((s, r) => s + r.v, 0)), sub: 'At cost', go: ['manufacturing', 'work-orders'] },
+        ],
+        shorts: [{ page: 'work-orders', count: `${live.length} open` }, { page: 'boms' }, { page: 'plan', count: short.length ? `${short.length} short` : undefined, tone: short.length ? 'warn' : undefined }],
+        chart: { title: 'Production value by month', aed: true, data: byMonth(runs, r => r.date, r => r.v) },
+        create: [{ label: 'Work order', spec: { kind: 'wo-new' }, perm: 'manufacturing' }, { label: 'Bill of materials', spec: { kind: 'bom-new' }, perm: 'manufacturing' }],
       }
     }
     case 'projects': {

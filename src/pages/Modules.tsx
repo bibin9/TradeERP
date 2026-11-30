@@ -11,6 +11,7 @@ import { invoiceStatus } from '../lib/selling'
 import { quoteStatus } from '../drawers/Quotes'
 import { ProfitLoss, BalanceSheetPage, TrialBalancePage, GeneralLedger, JournalEntries, ChartOfAccounts, Bills, PaymentsList, BankCash } from './Finance'
 import { StockEntries, StockCountPage, BatchesPage, SerialsPage, LandedCostsPage } from './Stock'
+import { BOMsPage, WorkOrdersPage, ProductionPlanPage } from './Manufacturing'
 import { ProjectsList, TasksPage, TimesheetsPage, ServiceCallsPage, ShiftsPage } from './Projects'
 import { CurrenciesPage, RevaluationPage } from './Fx'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -338,6 +339,9 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/period-close': return <PeriodClosePage />
     case 'hr/claims': return <ClaimsPage />
     case 'hr/shifts': return <ShiftsPage />
+    case 'manufacturing/boms': return <BOMsPage />
+    case 'manufacturing/work-orders': return <WorkOrdersPage />
+    case 'manufacturing/plan': return <ProductionPlanPage />
     case 'projects/list': return <ProjectsList />
     case 'projects/tasks': return <TasksPage />
     case 'projects/timesheets': return <TimesheetsPage />

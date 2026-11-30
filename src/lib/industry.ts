@@ -8,7 +8,7 @@ export const INDUSTRIES: IndustryProfile[] = [
   { id: 'trading', name: 'Trading and distribution', blurb: 'Buy and sell goods from warehouses: stock, transfers, receipts, returns and stock reports.' },
   { id: 'retail', name: 'Retail', blurb: 'Shops and showrooms selling from stock.', later: 'Point of sale is on the roadmap.' },
   { id: 'services', name: 'Services', blurb: 'Sell time, contracts or projects: quotations, invoices, bills, HR and finance. No stock screens.' },
-  { id: 'manufacturing', name: 'Manufacturing', blurb: 'Buy raw materials, hold stock and sell finished goods.', later: 'Bills of materials and work orders are on the roadmap.' },
+  { id: 'manufacturing', name: 'Manufacturing', blurb: 'Buy raw materials, hold stock and sell finished goods.', },
   { id: 'contracting', name: 'Contracting', blurb: 'Fit-out and MEP contractors: material requests to site, purchasing and stock.', },
 ]
 const STOCK: IndustryId[] = ['trading', 'retail', 'manufacturing', 'contracting']
@@ -16,6 +16,7 @@ const STOCK: IndustryId[] = ['trading', 'retail', 'manufacturing', 'contracting'
 export const PAGE_NEEDS: Record<string, IndustryId[]> = {
   'reports:stock-valuation': STOCK, 'reports:ledger': STOCK, 'reports:in-transit': STOCK, 'reports:low-stock': STOCK, 'reports:stock-aging': STOCK,
   'inventory:stock': STOCK, 'inventory:transfers': STOCK,
+  'manufacturing:home': ['manufacturing', 'trading', 'contracting'], 'manufacturing:boms': ['manufacturing', 'trading', 'contracting'], 'manufacturing:work-orders': ['manufacturing', 'trading', 'contracting'], 'manufacturing:plan': ['manufacturing', 'trading', 'contracting'],
   'procurement:receipts': STOCK, 'procurement:returns': STOCK, 'procurement:requests': ['trading', 'manufacturing', 'contracting', 'retail'],
 }
 export const pageKey = (m: ModuleId, p: string) => `${m}:${p}`

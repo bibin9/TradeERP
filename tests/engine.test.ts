@@ -426,3 +426,34 @@ test('projects: tasks, timesheet limits, costing, billing by hours and by stage;
   assert.ok(entries.some(e => e.source.id === inv.id && e.lines.some(l => l.account === '4050' && l.credit === 1200)))
   void vatSummary
 })
+
+test('manufacturing: BOM cost, work order shortages and material request, production consumes components and receives at cost; QC fail blocks; books balance', async () => {
+  const M = await import('../src/lib/manufacturing')
+  const { journalFor, trialBalance } = await import('../src/lib/accounting')
+  const d = seedData(), t = today()
+  const bom = d.boms!.find(b => b.sku === 'DBA-12')!
+  const c = M.bomCost(buildIndex(d), bom)
+  assert.ok(c.materials > 250 && c.ops === 115, 'materials plus 90 min at 60 and 20 min at 75')
+  assert.throws(() => M.addBOM(d, { sku: 'DBA-12', qty: 1, lines: [{ sku: 'DBA-12', qty: 1 }], operations: [] }, 'u3'), /component of itself/)
+  // the big order is short; request it
+  const big = d.workOrders!.find(w => w.status === 'Not started')!
+  assert.ok(M.woNeeds(d, big).some(n => n.short > 0))
+  assert.throws(() => M.produce(d, big.id, { qty: big.qty }, 'u3'), /Not enough materials/)
+  const mrs = d.materialRequests.length
+  M.requestShortages(d, big.id, 'u3')
+  assert.equal(d.materialRequests.length, mrs + 1)
+  // make 2 boards: stock moves both ways at cost
+  const W = 'WH-DXB-MAIN'
+  const db0 = balance(d, 'DB-12W', W), mcb0 = balance(d, 'MCB-32', W), fg0 = balance(d, 'DBA-12', W)
+  assert.throws(() => M.produce(d, big.id, { qty: 2, inspection: { passed: false, note: 'Earth fault' } }, 'u3'), /inspection failed/)
+  const e = M.produce(d, big.id, { qty: 2, inspection: { passed: true, note: 'OK' } }, 'u3')
+  assert.equal(balance(d, 'DB-12W', W), db0 - 2); assert.equal(balance(d, 'MCB-32', W), mcb0 - 16); assert.equal(balance(d, 'DBA-12', W), fg0 + 2)
+  assert.equal(big.status, 'In process')
+  assert.ok(Math.abs(e.unitCost - M.bomCost(buildIndex(d), bom, t).unit) < 5)
+  assert.throws(() => M.cancelWorkOrder(d, big.id, 'u3'), /Close it short/)
+  M.closeShort(d, big.id, 'u3'); assert.equal(big.status, 'Completed'); assert.equal(big.qty, 2)
+  const idx = buildIndex(d), entries = journalFor(idx)
+  assert.ok(trialBalance(idx, entries, t).balanced, 'books balance')
+  const je = entries.find(x => x.ref === e.no)!
+  assert.ok(je.lines.some(l => l.account === '5200' && l.credit === e.opsCost), 'operations absorbed')
+})

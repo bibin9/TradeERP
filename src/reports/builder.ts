@@ -371,6 +371,12 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Expense Claim Summary', what: 'Claims by employee and status.', target: P('claims', ['employee', 'total'], { groupBy: 'employee', chart: 'bar' }) },
     { name: 'Shift Roster', erp: 'Shift Assignment', what: 'Who works which shift each day.', target: { page: ['hr', 'shifts'] } },
   ] },
+  { area: 'Manufacturing', module: 'manufacturing', reports: [
+    { name: 'BOM Explorer', erp: 'BOM Search', what: 'Components, operations and unit cost of each item made.', target: { page: ['manufacturing', 'boms'] } },
+    { name: 'BOM Stock Report', what: 'Can the stock on hand cover each open work order?', target: { page: ['manufacturing', 'plan'] } },
+    { name: 'Work Order Summary', what: 'Open, in process and completed orders with what is short.', target: { page: ['manufacturing', 'work-orders'] } },
+    { name: 'Production Planning Report', what: 'Material needs of all open work orders against free stock.', target: { page: ['manufacturing', 'plan'] } },
+  ] },
   { area: 'Projects', module: 'projects', reports: [
     { name: 'Project Summary', what: 'Hours, cost, billing and margin per project.', target: { page: ['projects', 'list'] } },
     { name: 'Daily Timesheet Summary', what: 'Hours logged per person per day.', target: P('timesheets', ['date', 'employee', 'project', 'task', 'hours', 'billable']) },

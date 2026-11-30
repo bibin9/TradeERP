@@ -46,6 +46,8 @@ export const CHART: Account[] = [
   { code: '4300', name: 'Exchange Gain / (Loss), Realised', type: 'Income', system: true },
   { code: '4310', name: 'Exchange Gain / (Loss), Unrealised', type: 'Income', system: true },
   { code: '5000', name: 'Cost of Goods Sold', type: 'Expense', system: true },
+  { code: '5200', name: 'Manufacturing Overhead Absorbed', type: 'Expense', system: true },
+  { code: '5210', name: 'Manufacturing Variance', type: 'Expense', system: true },
   { code: '5100', name: 'Stock Adjustments (count differences)', type: 'Expense', system: true },
   { code: '6100', name: 'Warehouse Rent', type: 'Expense' },
   { code: '6200', name: 'Freight & Logistics', type: 'Expense' },
@@ -62,7 +64,7 @@ export const CHART: Account[] = [
   { code: '6960', name: 'Loss on Sale of Assets', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo'
 export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
@@ -118,6 +120,15 @@ export function journalFor(idx: Index): JournalEntry[] {
     if (!v) continue
     const memo = `${e.purpose} · ${idx.whs.get(e.wh)?.name} · ${e.reason}`
     out.push({ id: e.id, date: e.date, docNo: e.no, ref: e.no, memo, source: { kind: 'ste', id: e.id }, lines: v > 0 ? [L(ACC.inventory, v), L(e.account, 0, v)] : [L(e.account, -v), L(ACC.inventory, 0, -v)] })
+  }
+  // production runs: components out and finished goods in at cost; operations are absorbed, rounding goes to variance
+  for (const wo of d.workOrders ?? []) for (const e of wo.entries) {
+    const mv = idx.sorted.filter(m => m.docId === wo.id && m.refNo === e.no)
+    const mat = round2(mv.filter(m => m.qty < 0).reduce((s, m) => s - m.qty * (idx.movCost.get(m.id) ?? 0), 0))
+    const fg = round2(mv.filter(m => m.qty > 0).reduce((s, m) => s + m.qty * (idx.movCost.get(m.id) ?? 0), 0))
+    const varc = round2(fg - mat - e.opsCost)
+    out.push({ id: e.id, date: e.date, docNo: wo.no, ref: e.no, memo: `Made ${e.qty} × ${wo.sku}`, source: { kind: 'wo', id: wo.id }, cc: idx.whs.get(wo.wh)?.branchId,
+      lines: [L(ACC.inventory, fg), L(ACC.inventory, 0, mat), L('5200', 0, e.opsCost), ...(varc > 0 ? [L('5210', 0, varc)] : varc < 0 ? [L('5210', -varc)] : [])].filter(l => l.debit || l.credit) })
   }
   for (const c of d.pdcs ?? []) {
     const name = c.direction === 'in' ? idx.customers.get(c.partyId)?.name : idx.suppliers.get(c.partyId)?.name

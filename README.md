@@ -236,6 +236,16 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **Manufacturing module (Operations › Manufacturing):** ideas from ERPNext's BOM, Work Order and Production Plan.
+  Shown for trading, manufacturing and contracting companies (assembly and kitting).
+  - *Bills of materials:* components and operations (minutes at an hourly rate), with the cost of one unit at
+    today's average costs and the margin against the selling price. Seeded: a wired 12-way distribution board and a
+    site lighting kit.
+  - *Work orders:* materials needed against free stock, with shortages flagged; Request missing materials raises a
+    material request (shown on the order). Book production with a quality inspection (a failed check blocks it):
+    components leave stock, the finished goods arrive at material plus operations cost; operations are absorbed to
+    5200 and any difference goes to 5210. Close short or cancel.
+  - *Production plan:* needs of all open orders added up against free stock, and Request all shortages.
 - **Projects module (People › Projects):** ideas from ERPNext's Projects, HR shifts and Support, written from scratch.
   - *Projects:* customer, manager, branch (cost centre), dates, cost budget and billing: time and materials at an
     hourly rate, or fixed price billed in stages. Each project shows tasks done, hours, labour (each person's hourly
@@ -256,10 +266,10 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   salary register, fixed assets, expense claims, timesheets and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
   pie chart, click a group to drill in, then save it for the company, export to Excel (CSV), print to PDF or email.
 - **All reports:** Reports › All Reports lists ERPNext's standard reports by area (Accounts, Selling, Buying, Stock,
-  HR, Projects) with a search. All 82 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
+  HR, Projects, Manufacturing) with a search. All 86 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** nine short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Projects and service, People, Reports & setup), 59 steps
+- **Demo checklist with scripts:** ten short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Projects and service, People, Reports & setup), 63 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu
