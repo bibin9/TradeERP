@@ -1,3 +1,4 @@
+import { AiHighlights } from '../pages/AiTools'
 import { t as tr } from '../lib/i18n'
 import { chartAnim } from '../lib/motion'
 import { chart } from '../lib/theme'
@@ -95,6 +96,7 @@ export function Insights() {
       <Greeting />
       <PageHeader title="Company Insights" subtitle={<><ScopeBadge /> <span className="muted">{P.label} compared with the {days} days before</span></>}
         actions={<div className="seg" role="tablist" aria-label="Period">{PERIODS.map(p => <button key={p.id} role="tab" aria-selected={p.id === period} className={cx('seg-btn', p.id === period && 'on')} onClick={() => setPeriod(p.id)} data-testid={`period-${p.id}`}>{tr(p.label)}</button>)}</div>} />
+      <AiHighlights />
       <div className="kpis kpis-6">
         <Kpi testid="ins-sales" label="Sales" value={fmtAEDShort(m.cur.revenue)} sub={`${m.cur.orders} deliveries`} icon={<Banknote size={18} />} spark={m.months.map(x => x.revenue)} delta={<Delta value={dS} />} onClick={() => goReport('sales-margin', salesRange)} />
         <Kpi testid="ins-margin" label="Gross margin" value={pct(m.cur.pct)} sub={`${fmtAEDShort(m.cur.margin)} gross profit`} tone="green" icon={<Percent size={18} />} spark={m.months.map(x => x.margin)} delta={<Delta value={dM} points />} onClick={() => goReport('sales-margin', salesRange)} />

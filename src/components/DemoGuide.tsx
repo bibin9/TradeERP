@@ -27,7 +27,7 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
   const app = useApp()
   const { data, views, prefs, setPrefs, demoProgress, navigate, available, can, route } = app
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState('stock')
+  const [tab, setTab] = useState('ai')
   const base = useMemo<Base>(() => {
     try { const s = sessionStorage.getItem(KEY); if (s) { const b = JSON.parse(s) as Base & { seededOn?: string }; if ((b as { seededOn?: string }).seededOn === data.seededOn + data.version) return b } } catch { /* ignore */ }
     const b = snap(data); try { sessionStorage.setItem(KEY, JSON.stringify({ ...b, seededOn: data.seededOn + data.version })) } catch { /* ignore */ }
@@ -40,6 +40,15 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
   const R = (module: ModuleId, page?: string): Route => ({ module, page })
   const trf = [...data.transfers].reverse().find(x => x.date >= data.seededOn && x.fromWh === DEMO.fromWh && x.toWh === DEMO.toWh && x.lines.some(l => l.sku === DEMO.sku))
   const scripts: Script[] = [
+    { id: 'ai', title: 'AI highlights', minutes: 5, steps: [
+      { label: 'Home: the AI highlights strip shows what the AI does for this company', done: seen('reports', 'insights'), go: R('reports', 'insights') },
+      { label: 'Read a supplier bill (or Emirates ID) into a draft and book it', done: !!demoProgress['ai:doc'], go: R('reports', 'assist') },
+      { label: 'Tell it: "Create a quote for Corniche with last month\'s prices"', done: !!demoProgress['ai:cmd'], go: R('reports', 'assist') },
+      { label: 'Ask: "Who owes us the most?"', done: !!demoProgress['ai:ask'], go: R('reports', 'assist') },
+      { label: 'Bank matching: accept a suggested match', done: !!demoProgress['ai:bank'], go: R('reports', 'assist') },
+      { label: 'Cash flow, next 13 weeks: click the lowest week', done: seen('reports', 'assist'), go: R('reports', 'assist') },
+      { label: 'Drawing take-off: sample villa plan into BOQ lines (contracting)', done: !!demoProgress['ai:takeoff'], go: R('projects', 'estimates') },
+    ] },
     { id: 'stock', title: 'Stock', minutes: 3, steps: [
       { label: 'Reports › Sharjah › Low Stock KPI, open LED-12', done: !!demoProgress.lowstock && !!demoProgress.item, go: R('reports', 'overview') },
       { label: 'Start a transfer of 20 from Dubai Main to Sharjah', done: !!trf, go: R('reports', 'low-stock') },
@@ -49,6 +58,8 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'Batches & Expiry: the sealant lot that expires first sells first', done: seen('inventory', 'batches'), go: R('inventory', 'batches') },
       { label: 'Add freight and duty to an import as landed cost', done: grew('landed') || seen('procurement', 'landed-costs'), go: R('procurement', 'landed-costs') },
       { label: 'Save “Sharjah Operations”, export, pin Reports', done: views.some(v => v.name.toLowerCase() === 'sharjah operations') && prefs.pinned.includes('reports'), go: R('reports', 'low-stock') },
+      { label: 'Item variants: stock by wattage and colour', done: seen('inventory', 'variants'), go: R('inventory', 'variants') },
+      { label: 'Inspect a goods receipt, reject units and decide the non-conformance', done: seen('inventory', 'quality'), go: R('inventory', 'quality') },
     ] },
     { id: 'sell', title: 'Sell', minutes: 4, steps: [
       { label: 'Open Sales home: shortcuts, numbers and trend', done: seen('sales', 'home'), go: R('sales', 'home') },
@@ -60,6 +71,7 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'Tax invoice with 5% VAT, then record the receipt', done: grew('receipts'), go: R('sales', 'invoices') },
       { label: 'Customer returns goods: credit note against the invoice', done: grew('salesReturns'), go: R('sales', 'invoices') },
       { label: 'Customer portal: the customer pays an invoice by card', done: grew('portalPays'), go: R('sales', 'portal') },
+      { label: 'Point of sale: open a shift, sell, close the drawer (retail)', done: seen('sales', 'pos'), go: R('sales', 'pos') },
     ] },
     { id: 'buy', title: 'Buy', minutes: 4, steps: [
       { label: 'Site raises a material request for Sharjah', done: grew('mrs'), go: R('procurement', 'requests') },
@@ -69,6 +81,7 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'Receive the goods, part now and part later', done: now.poReceipts > base.poReceipts, go: R('procurement', 'orders') },
       { label: 'Book the supplier bill; a total that does not match is held', done: grew('bills'), go: R('finance', 'bills') },
       { label: 'Return damaged goods with a debit note', done: grew('returns'), go: R('procurement', 'returns') },
+      { label: 'Supplier scorecards: on time, quality, filled, price', done: seen('procurement', 'scorecards'), go: R('procurement', 'scorecards') },
     ] },
     { id: 'money', title: 'Money', minutes: 3, steps: [
       { label: 'Finance home: cash, receivables, payables', done: seen('finance', 'home'), go: R('finance', 'home') },
@@ -110,12 +123,6 @@ export function DemoGuide({ collapsed }: { collapsed: boolean }) {
       { label: 'API: create a key, then call it in the explorer', done: grew('apiKeys'), go: R('settings', 'api') },
     ] },
     { id: 'projects', title: 'Projects and service', minutes: 4, steps: [
-      { label: 'Item variants: stock by wattage and colour', done: seen('inventory', 'variants'), go: R('inventory', 'variants') },
-      { label: 'Point of sale: open a shift, sell, close the drawer (retail)', done: seen('sales', 'pos'), go: R('sales', 'pos') },
-      { label: 'Inspect a goods receipt, reject units and decide the non-conformance', done: seen('inventory', 'quality'), go: R('inventory', 'quality') },
-      { label: 'Supplier scorecards: on time, quality, filled, price', done: seen('procurement', 'scorecards'), go: R('procurement', 'scorecards') },
-      { label: 'AI: read a supplier bill or Emirates ID into a draft, match the bank feed, see 13-week cash', done: seen('reports', 'assist'), go: R('reports', 'assist') },
-      { label: 'Qanat Assist: ask who owes the most, see the forecast and the duplicate bill check', done: seen('reports', 'assist'), go: R('reports', 'assist') },
       { label: 'Estimate a job from its BOQ: build-up, subcontract bids, margin', done: grew('estimates') || seen('projects', 'estimates'), go: R('projects', 'estimates') },
       { label: 'Projects home: open jobs, hours to bill, service calls', done: seen('projects', 'home'), go: R('projects', 'home') },
       { label: 'Open a project: cost, budget used, margin', done: seen('projects', 'list'), go: R('projects', 'list') },

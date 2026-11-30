@@ -1,3 +1,4 @@
+import { AiBadge, AI_PAGES } from './components/AiBadge'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory } from 'lucide-react'
 import { Notifications } from './components/Notifications'
@@ -78,7 +79,7 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
                           const cur = route.module === id && (route.page ?? app.defaultPage(id)) === p.id
                           const off = editing && me.pageHidden(id, p.id)
                           return <div key={p.id} className={cx('sb-subrow', off && 'menu-off')}>
-                            <button className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate({ module: id, page: p.id }); onNavigate?.() }}>{t(p.label)}</button>
+                            <button className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate({ module: id, page: p.id }); onNavigate?.() }}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
                             {editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}
                           </div>
                         })}
@@ -360,7 +361,7 @@ export function TopNav() {
                         <div className="tn-row"><button role="menuitem" className={cx('tn-mod', route.module === id && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
                           {me.editing && m.optional && <Eye_ hidden={modOff} label={m.label} onClick={() => me.toggleMod(id)} testid={`eye-${id}`} />}</div>
                         {!modOff && me.pages(id).map(p => { const off = me.editing && me.pageHidden(id, p.id); return <div key={p.id} className={cx('tn-row', off && 'menu-off')}>
-                          <button role="menuitem" className={cx('tn-page', route.module === id && (route.page ?? app.defaultPage(id)) === p.id && 'active')} onClick={() => go({ module: id, page: p.id })}>{t(p.label)}</button>
+                          <button role="menuitem" className={cx('tn-page', route.module === id && (route.page ?? app.defaultPage(id)) === p.id && 'active')} onClick={() => go({ module: id, page: p.id })}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
                           {me.editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}</div> })}
                         {id === 'reports' && views.length > 0 && <>
                           <div className="tn-sub"><Bookmark size={12} /> Saved views</div>

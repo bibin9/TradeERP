@@ -1,3 +1,4 @@
+import { AiBadge } from './AiBadge'
 import { ArrowRight, Boxes, Globe2, IdCard, Landmark, ShieldCheck, Users } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { t } from '../lib/i18n'
@@ -26,6 +27,7 @@ export function Login() {
         <p>{ar ? 'المبيعات والمشتريات والمخزون والمالية والموارد البشرية لشركات الإمارات، من المتجر الصغير إلى المجموعة' : 'Sales, buying, stock, finance and HR for UAE businesses of every kind, from a small shop to a group.'}</p>
         <div className="login-art"><Art name="warehouse" size={300} /></div>
         <ul className="login-points">
+          <li className="login-ai" data-testid="login-ai"><AiBadge />{ar ? ' يقرأ الفواتير والهوية الإماراتية، ويعدّ عروض الأسعار، ويطابق البنك، ويتوقع النقد' : ' Reads bills and Emirates IDs, drafts quotes on request, matches the bank, forecasts cash'}</li>
           <li>{ar ? 'اختر نشاطك: تجارة، تجزئة، خدمات، تصنيع أو مقاولات' : 'Set up for trading, retail, services, manufacturing or contracting'}</li>
           <li>{ar ? 'ضريبة القيمة المضافة 5٪ والعملة بالدرهم' : '5% VAT and AED built in'}</li>
           <li>{ar ? 'صلاحيات حسب الدور ولوحات لكل فريق' : 'Role-based access and dashboards for each team'}</li>

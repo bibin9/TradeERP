@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Sparkles, Plus, Calculator, Send, CheckCircle2, Copy, Trophy, XCircle, Printer, Trash2, Package } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Plus, Calculator, Send, CheckCircle2, Copy, Trophy, XCircle, Printer, Trash2, Package } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { TRADES, UNITS, CREW_RATES, estimateTotals, takeOff, bestOption, createEstimate, addLine, removeLine, setTerms, addBid, chooseSub, submitEstimate, approveEstimate, markSent, reviseEstimate, winEstimate, loseEstimate, type Estimate, type Trade } from '../lib/estimate'
 import { printHtml } from '../lib/printDoc'
 import { suggestRates } from '../lib/ai'
 import { DrawingTakeoff } from './AiTools'
+import { AiBadge, takeFocus } from '../components/AiBadge'
 import { DataTable, type Row } from '../components/DataTable'
 import { Btn, PageHeader, Section, Field, StatusBadge, EmptyState } from '../components/ui'
 import { Kpi } from '../components/Kpi'
@@ -24,6 +25,16 @@ export function EstimatesPage() {
   const decided = list.filter(e => e.status === 'Won' || e.status === 'Lost')
   const won = decided.filter(e => e.status === 'Won')
   const rows: Row[] = list.map(e => { const t = estimateTotals(e); return { _id: e.id, no: `${e.no}${e.rev ? ` rev ${e.rev}` : ''}`, date: e.date, cust: cust(e.customerId), title: e.title, trade: TRADES.find(x => x.id === e.trade)?.label ?? e.trade, sell: t.sell, margin: t.marginPct / 100, status: e.status } })
+  // arriving from the AI highlights: open a draft for the drawing take-off, or start one
+  useEffect(() => {
+    let f: string | null = null; try { f = sessionStorage.getItem('qanat-focus') } catch { /* private mode */ }
+    if (f === 'ai-takeoff') {
+      const dr = list.find(e => e.status === 'Draft')
+      if (dr) setSel(dr.id)
+      else if (can('projects', 'create')) { try { sessionStorage.setItem('qanat-focus', 'est-form') } catch { /* ignore */ } setNw({ customerId: '', title: 'Villa electrical works from drawing E-101', trade: 'mep', site: '' }) }
+    }
+    takeFocus()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const create = () => { let id = ''; if (nw && act(dd => { id = createEstimate(dd, nw, user.id).id }, 'Estimate started: add the BOQ.')) { setSel(id); setNw(null) } }
   const e = (d.estimates ?? []).find(x => x.id === sel)
   return (
@@ -37,7 +48,7 @@ export function EstimatesPage() {
         <Kpi icon={<CheckCircle2 size={18} />} label="Average margin" value={list.length ? `${Math.round(list.reduce((s, x) => s + estimateTotals(x).marginPct, 0) / list.length * 10) / 10}%` : '—'} sub={`minimum ${d.company.approvals?.minMarginPct ?? 15}% before owner approval`} />
       </div>
       {nw && <Section title="New estimate">
-        <div className="form-grid" data-testid="est-form">
+        <div className="form-grid" id="est-form" data-testid="est-form">
           <Field label="Customer"><select value={nw.customerId} onChange={x => setNw({ ...nw, customerId: x.target.value })} data-testid="estf-customer"><option value="">Choose…</option>{d.customers.filter(c => !c.internal).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Job"><input value={nw.title} onChange={x => setNw({ ...nw, title: x.target.value })} placeholder="e.g. Warehouse lighting upgrade" data-testid="estf-title" /></Field>
           <Field label="Trade"><select value={nw.trade} onChange={x => setNw({ ...nw, trade: x.target.value as Trade })} data-testid="estf-trade">{TRADES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
@@ -140,7 +151,7 @@ function EstimateDetail({ e, onSelect }: { e: Estimate; onSelect: (id: string) =
             <input type="number" value={ln.labourHrs} onChange={x => setLn({ ...ln, labourHrs: x.target.value })} placeholder="Hrs / unit" aria-label="Labour hours per unit" data-testid="estl-hrs" />
             <select value={ln.crew} onChange={x => setLn({ ...ln, crew: x.target.value })} aria-label="Trade">{Object.entries(CREW_RATES).map(([k, v]) => <option key={k} value={k}>{k} {v}/h</option>)}</select>
             <Btn variant="primary" icon={<Plus size={15} />} disabled={busy} onClick={add} data-testid="estl-add">Add</Btn>
-            {ln.description.trim().length > 3 && (() => { const sg = suggestRates(d, ln.description, ln.unit).filter(x => x.score >= 0.3); return sg.length ? <div className="est-suggest" data-testid="est-suggest"><Sparkles size={14} aria-hidden /> From past estimates: {sg.map((x, i) =>
+            {ln.description.trim().length > 3 && (() => { const sg = suggestRates(d, ln.description, ln.unit).filter(x => x.score >= 0.3); return sg.length ? <div className="est-suggest" data-testid="est-suggest"><AiBadge /> From past estimates: {sg.map((x, i) =>
               <button key={i} className="link small" onClick={() => setLn({ ...ln, unit: x.unit, matRate: String(x.matRate), labourHrs: String(x.labourHrs), crew: x.crew })} data-testid={`est-use-${i}`}>{x.description} ({x.est}): material {fmtNum(x.matRate)}, {x.labourHrs} h/{x.unit}</button>)}</div> : null })()}
           </div>}
           {draft && <DrawingTakeoff estimateId={e.id} />}

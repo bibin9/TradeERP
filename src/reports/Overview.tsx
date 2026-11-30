@@ -1,3 +1,4 @@
+import { AiHighlights } from '../pages/AiTools'
 import { t as tr } from '../lib/i18n'
 import { chartAnim } from '../lib/motion'
 import { chart } from '../lib/theme'
@@ -100,6 +101,7 @@ function OperationsDash({ warehouse }: { warehouse: boolean }) {
       <Greeting />
       <PageHeader title={warehouse ? 'Warehouse Dashboard' : 'Operations Overview'} subtitle={<><ScopeBadge /> <span className="muted">Live position as of today, {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}. Click any figure to see the numbers behind it.</span></>}
         actions={<span className="muted small">Change branch or warehouse in the top bar</span>} />
+      {!warehouse && <AiHighlights />}
       <div className="kpis">
         <Kpi testid="kpi-value" label="Inventory value" value={fmtAEDShort(k.value)} sub={`${k.skus} SKUs on hand · Stock Valuation`} icon={<Boxes size={18} />} onClick={() => goReport('stock-valuation')} />
         <Kpi testid="kpi-low" label="Low-stock SKUs" value={String(k.lowSkus)} sub={`${k.low.length} location${k.low.length === 1 ? '' : 's'} below reorder · Low Stock`} tone={k.low.length ? 'red' : 'green'} icon={<AlertTriangle size={18} />} onClick={() => goReport('low-stock')} />

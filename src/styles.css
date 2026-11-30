@@ -1308,3 +1308,17 @@ h4.mt { margin-top: 14px; }
 .cf-k { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .cf-k b { font-size: 18px; }
 .cf-k b.neg { color: #c0392b; }
+
+/* AI badge and highlights */
+.ai-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px 1px 5px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; line-height: 16px; vertical-align: middle;
+  color: #fff; background: linear-gradient(90deg, #7c3aed, #0d9488); white-space: nowrap; }
+.ai-highlights { margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #7c3aed 30%, var(--line)); background: linear-gradient(100deg, color-mix(in srgb, #7c3aed 7%, var(--surface, #fff)), color-mix(in srgb, #0d9488 7%, var(--surface, #fff))); }
+.aih-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.aih-head .ai-badge { margin-left: 0; font-size: 12px; padding: 3px 10px 3px 8px; }
+.aih-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.aih-item { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: inherit; font: inherit; cursor: pointer; }
+.aih-item:hover { border-color: #7c3aed; box-shadow: 0 0 0 2px color-mix(in srgb, #7c3aed 18%, transparent); }
+.aih-item b { font-size: 13px; }
+.ai-flash { animation: aiflash 2s ease-out; border-radius: 12px; }
+@keyframes aiflash { 0%, 40% { box-shadow: 0 0 0 4px color-mix(in srgb, #7c3aed 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.login-ai .ai-badge { margin-left: 0; }

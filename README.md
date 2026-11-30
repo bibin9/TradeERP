@@ -74,6 +74,23 @@ Optional extras after the three minutes, if time allows:
   approve, pay and see the journal land in **Finance › Trial Balance**.
 - **Finance › Bank & Cash:** tick the last few uncleared items to bring the difference to zero.
 
+## AI demo script (5 minutes)
+
+Look for the purple **AI** badge: it marks every screen, section and button that uses Qanat's AI.
+
+1. **Home (Reports › Company Insights):** the *AI highlights* strip lists the AI features for this company's
+   industries. Each card jumps to the feature.
+2. **Read a document:** *Freight invoice (photo)* → the supplier is matched by TRN, the amounts are checked, and the
+   account is guessed → *Book the bill*. Try *Emirates ID* → the ID check digit is verified → *Add the employee*.
+3. **Tell it what to do:** "Create a quote for Corniche with last month's prices" → *Create the draft quotation*.
+   "Reorder low stock from Brightway" → draft purchase orders.
+4. **Bank matching:** accept a suggested match; the customer transfer quoting an invoice records the receipt.
+5. **Cash flow, next 13 weeks:** click the lowest week to see what drives it.
+6. **Drawing take-off (contracting):** Estimates → new estimate → *Use the sample villa drawing* → *Add 7 lines to
+   the BOQ*.
+
+The demo checklist (top right) has this as its first script, *AI highlights*, and the product tour has an AI step.
+
 ## Sample barcodes
 
 | Barcode | SKU |

@@ -4,16 +4,17 @@ import { useApp } from '../lib/store'
 import { classify, readBill, readDelivery, readEid, samples, postBillDraft, postDeliveryDraft, addEmployeeFromEid, type BillDraft, type DeliveryDraft, type EidDraft } from '../lib/docread'
 import { parseDxf, takeoff, addTakeoffToEstimate, sampleDxf, RULES, type DxfModel } from '../lib/takeoff'
 import { suggestMatches, acceptMatch, cashForecast } from '../lib/cashai'
-import { industriesOf } from '../lib/industry'
+import { industriesOf, INDUSTRIES } from '../lib/industry'
 import { DataTable } from '../components/DataTable'
 import { Btn, Section, Field, Badge } from '../components/ui'
 import { fmtAED, fmtAEDShort, fmtDate, cx } from '../lib/util'
+import { AiBadge, focusNext } from '../components/AiBadge'
 
 const sureCls = (sure: boolean) => cx(!sure && 'ai-unsure')
 
 /* ---------------- read a document ---------------- */
 export function DocReader() {
-  const { idx, act, user, busy, navigate } = useApp()
+  const { idx, act, user, busy, navigate, markDemo } = useApp()
   const d = idx.data
   const stock = industriesOf(d.company).some(i => i !== 'services')
   const list = samples(d).filter(s => stock || s.kind !== 'delivery')
@@ -38,10 +39,10 @@ export function DocReader() {
     const t = await f.text(); setText(t); setPreview(null); read(t)
   }
   const set = <T extends BillDraft | DeliveryDraft | EidDraft>(patch: Partial<T>) => setDraft(x => (x ? { ...x, ...patch } as T : x))
-  const done = (msg: string, module: string, page: string) => { setDraft(null); setText(''); setNote(msg); navigate({ module: module as never, page }) }
+  const done = (msg: string, module: string, page: string) => { markDemo('ai:doc'); setDraft(null); setText(''); setNote(msg); navigate({ module: module as never, page }) }
 
   return (
-    <Section title={<span><FileScan size={16} aria-hidden /> Read a document</span>}>
+    <div id="ai-doc"><Section title={<span><FileScan size={16} aria-hidden /> Read a document <AiBadge /></span>}>
       <p className="small muted">Upload or snap a supplier tax invoice, a delivery note or an Emirates ID. The fields are filled in for you to check; amber fields need a look. Nothing posts until you press the button.</p>
       <div className="inline-form">
         {list.map(s => <Btn key={s.id} onClick={() => { setText(s.text); setPreview(null); read(s.text) }} data-testid={`doc-sample-${s.id}`}>{s.label}</Btn>)}
@@ -93,13 +94,13 @@ export function DocReader() {
           </div>}
         </div>
       </div>
-    </Section>
+    </Section></div>
   )
 }
 
 /* ---------------- drawing take-off (estimates) ---------------- */
 export function DrawingTakeoff({ estimateId }: { estimateId: string }) {
-  const { act, user, busy } = useApp()
+  const { act, user, busy, markDemo } = useApp()
   const [name, setName] = useState('')
   const [model, setModel] = useState<DxfModel | null>(null)
   const [err, setErr] = useState('')
@@ -117,7 +118,7 @@ export function DrawingTakeoff({ estimateId }: { estimateId: string }) {
   }, [model, name])
   return (
     <div className="takeoff" data-testid="takeoff">
-      <h4><Ruler size={15} aria-hidden /> Take-off from a drawing</h4>
+      <h4 id="ai-takeoff"><Ruler size={15} aria-hidden /> Take-off from a drawing <AiBadge /></h4>
       <p className="small muted">Load the plan as DXF (exported from AutoCAD, Revit or any MEP tool). Symbols are counted by block name and cable and conduit runs measured by layer, then added as BOQ lines with material and labour.</p>
       <div className="inline-form">
         <Btn onClick={() => load(sampleDxf(), 'Villa ground floor, electrical layout E-101')} data-testid="takeoff-sample">Use the sample villa drawing</Btn>
@@ -129,7 +130,7 @@ export function DrawingTakeoff({ estimateId }: { estimateId: string }) {
         <div>
           <DataTable compact cols={[{ key: 'source', label: 'In the drawing' }, { key: 'qty', label: 'Qty', type: 'num' }, { key: 'unit', label: 'Unit' }, { key: 'line', label: 'BOQ line', render: r => r.line ? String(r.line) : <Badge tone="amber">Not mapped</Badge> }]}
             rows={rows.map(r => ({ _id: r.key, source: r.source, qty: r.qty, unit: r.rule?.unit ?? (r.by === 'layer' ? 'm' : 'No'), line: r.rule?.description ?? '' }))} />
-          <Btn variant="primary" disabled={busy} onClick={() => { if (act(dd => addTakeoffToEstimate(dd, estimateId, rows, name, user.id), `${rows.filter(r => r.rule).length} BOQ lines added from the drawing.`)) setModel(null) }} data-testid="takeoff-add">Add {rows.filter(r => r.rule).length} lines to the BOQ</Btn>
+          <Btn variant="primary" disabled={busy} onClick={() => { if (act(dd => addTakeoffToEstimate(dd, estimateId, rows, name, user.id), `${rows.filter(r => r.rule).length} BOQ lines added from the drawing.`)) { setModel(null); markDemo('ai:takeoff') } }} data-testid="takeoff-add">Add {rows.filter(r => r.rule).length} lines to the BOQ</Btn>
         </div>
       </div>}
     </div>
@@ -138,17 +139,17 @@ export function DrawingTakeoff({ estimateId }: { estimateId: string }) {
 
 /* ---------------- bank matching ---------------- */
 export function BankMatch() {
-  const { idx, act, user, busy } = useApp()
+  const { idx, act, user, busy, markDemo } = useApp()
   const list = useMemo(() => suggestMatches(idx), [idx])
   const done = (idx.data.bankFeed ?? []).filter(f => f.matched)
   return (
-    <Section title={<span><Landmark size={16} aria-hidden /> Bank matching</span>}>
+    <Section title={<span id="ai-bank"><Landmark size={16} aria-hidden /> Bank matching <AiBadge /></span>}>
       <p className="small muted">Today's bank feed against the books: same amount, close dates and words in the narrative. Lines with nothing in the books get a suggestion to record. Accepting ticks the entry as cleared for the reconciliation.</p>
       <div data-testid="bank-match"><DataTable compact cols={[
         { key: 'narrative', label: 'Bank narrative' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'amount', label: 'Amount', type: 'aed' },
         { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; match by hand on Bank & Cash</span> },
         { key: 'score', label: 'Confidence', render: r => r.kind ? `${Math.round(Number(r.score) * 100)}%` : '' },
-        { key: 'go', label: '', noSort: true, render: r => r.kind ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), 'Matched and ticked as cleared.') }} data-testid={`bm-accept-${r.i}`}>Accept</button> : null },
+        { key: 'go', label: '', noSort: true, render: r => r.kind ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; if (act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), 'Matched and ticked as cleared.')) markDemo('ai:bank') }} data-testid={`bm-accept-${r.i}`}>Accept</button> : null },
       ]} rows={list.map((x, i) => ({ _id: x.line.id, i, date: x.line.date, narrative: x.line.narrative, amount: x.line.amount, kind: x.best?.kind ?? '', doc: x.best?.docNo ?? '', why: x.best?.why ?? '', score: x.best?.score ?? 0 }))} empty="Every line in the feed is matched." /></div>
       {done.length > 0 && <p className="small muted"><CheckCircle2 size={13} aria-hidden /> {done.length} matched today: {done.map(f => f.matched!.docNo).join(', ')}</p>}
     </Section>
@@ -166,7 +167,7 @@ export function CashForecast() {
   const yb = (v: number) => H - (v / max) * (H - 20)
   const yl = (v: number) => H - ((v - bot) / (top - bot || 1)) * (H - 20)
   return (
-    <Section title={<span><LineChart size={16} aria-hidden /> Cash flow, next 13 weeks</span>}>
+    <Section title={<span id="ai-cash"><LineChart size={16} aria-hidden /> Cash flow, next 13 weeks <AiBadge /></span>}>
       <p className="small muted">From {fmtAED(f.opening)} in bank and cash today: customer invoices on the day each customer usually pays, cheques on their dates, supplier bills when due, salaries on the 28th and the VAT return.</p>
       <div className="kpis kpis-4">
         <div className="cf-k"><span>Money in</span><b>{fmtAEDShort(f.totalIn)}</b></div>
@@ -186,5 +187,29 @@ export function CashForecast() {
       {open !== null && <div data-testid="cf-week"><DataTable compact cols={[{ key: 'label', label: `Week of ${fmtDate(f.weeks[open].start)}` }, { key: 'in', label: 'In', type: 'aed', total: true }, { key: 'out', label: 'Out', type: 'aed', total: true }]}
         rows={f.weeks[open].items.sort((a, b) => b.amount - a.amount).map((x, i) => ({ _id: String(i), label: x.label, in: x.kind === 'in' ? x.amount : 0, out: x.kind === 'out' ? x.amount : 0 }))} /></div>}
     </Section>
+  )
+}
+
+/* ---------------- AI highlights on the home dashboard ---------------- */
+export function AiHighlights() {
+  const { idx, navigate, can } = useApp()
+  const inds = industriesOf(idx.data.company)
+  const has = (...x: string[]) => x.some(i => (inds as string[]).includes(i))
+  const all = [
+    { id: 'ai-doc', title: 'Read a document', sub: 'Supplier bill, delivery note or Emirates ID into a draft', page: 'assist', show: true },
+    { id: 'ai-ask', title: 'Tell it what to do', sub: '"Create a quote for Corniche with last month\'s prices"', page: 'assist', show: true },
+    { id: 'ai-takeoff', title: 'Drawing take-off', sub: 'MEP plan to BOQ: points counted, cable measured', page: 'estimates', show: has('contracting') },
+    { id: 'ai-bank', title: 'Bank matching', sub: 'Each bank line matched or a fix suggested', page: 'assist', show: true },
+    { id: 'ai-cash', title: 'Cash in 13 weeks', sub: 'Receivables, cheques, bills, salaries, VAT', page: 'assist', show: true },
+    { id: 'ai-forecast', title: 'Demand forecast', sub: 'What to reorder before it runs out', page: 'assist', show: has('trading', 'retail', 'manufacturing', 'contracting') },
+    { id: 'ai-projects', title: 'Project cost at completion', sub: 'Earned value flags jobs going over', page: 'assist', show: has('services', 'contracting') },
+    { id: 'ai-checks', title: 'Checks on the books', sub: 'Duplicate bills and unusual entries', page: 'assist', show: true },
+  ].filter(x => x.show && (x.page !== 'estimates' || can('projects', 'view')))
+  return (
+    <section className="ai-highlights" data-testid="ai-highlights" aria-label="AI highlights">
+      <div className="aih-head"><AiBadge label="AI highlights" /><span className="small muted">Built in and chosen for {inds.length ? INDUSTRIES.filter(i => inds.includes(i.id)).map(i => i.name.toLowerCase()).join(' and ') : 'your business'}. Click one to see it.</span></div>
+      <div className="aih-list">{all.map(x => <button key={x.id} className="aih-item" onClick={() => { focusNext(x.id); navigate(x.page === 'estimates' ? { module: 'projects', page: 'estimates' } : { module: 'reports', page: 'assist' }) }} data-testid={`aih-${x.id}`}>
+        <b>{x.title}</b><span className="small muted">{x.sub}</span></button>)}</div>
+    </section>
   )
 }
