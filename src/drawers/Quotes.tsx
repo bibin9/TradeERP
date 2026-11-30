@@ -6,24 +6,24 @@ import { createEnquiry, quoteEnquiry, loseEnquiry, acceptQuote, declineQuote, qu
 import { priceFor } from '../lib/engine'
 import { ENQUIRY_SOURCES, type EnquirySource, type Quotation } from '../lib/types'
 import { Drawer, Field, Section, StatusBadge, DocStepper, AsideBlock, AsideRow } from '../components/ui'
-import { Btn, LineEditor, Actions, type EditLine } from './common'
+import { Btn, LineEditor, Actions, type EditLine, lineUnit, QtyShown } from './common'
 import { PartyBlock } from './Docs'
 import { ApprovalBox, History } from '../components/Approvals'
 import { InlineNumber } from '../components/TableBits'
 import { audit, quoteChecks, sendQuote, setQuotePrice, rulesOf } from '../lib/approvals'
-import type { Data } from '../lib/types'
+import type { Data, LineUnit } from '../lib/types'
 const rulesMin = (d: Data) => rulesOf(d).minMarginPct / 100
 import { fmtAED, fmtDate, today } from '../lib/util'
 import { fail } from '../lib/engine'
 
 export const quoteStatus = (q: Quotation) => (quoteExpired(q) ? 'Expired' : q.status)
 
-function Lines({ lines }: { lines: { sku: string; qty: number; price: number }[] }) {
+function Lines({ lines }: { lines: ({ sku: string; qty: number; price: number } & LineUnit)[] }) {
   const { idx, openDrawer } = useApp()
   const net = docValue(lines)
   return <>
     <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Line total</th></tr></thead>
-      <tbody>{lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{l.qty}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+      <tbody>{lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
     <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
   </>
 }
@@ -73,7 +73,7 @@ export function EnquiryNew() {
   const owners = [...new Set(idx.data.enquiries.map(x => x.owner))].sort()
   const [f, setF] = useState<{ customerId: string; source: EnquirySource; subject: string; owner: string; wh: string; campaignId?: string }>({ customerId: '', source: 'Phone' as EnquirySource, subject: '', owner: owners.includes(user.name.split(' ')[0]) ? user.name.split(' ')[0] : owners[0] ?? '', wh: prefs.warehouse !== 'all' ? prefs.warehouse : 'WH-DXB-MAIN' })
   const [lines, setLines] = useState<EditLine[]>([])
-  const save = () => { let id = ''; if (act(d => { const e = createEnquiry(d, { ...f, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }); if (f.campaignId) e.campaignId = f.campaignId; id = e.id; audit(d, user.id, e.id, e.no, 'Recorded', `via ${e.source}`) }, 'Enquiry recorded.')) openDrawer({ kind: 'enquiry', id }, true) }
+  const save = () => { let id = ''; if (act(d => { const e = createEnquiry(d, { ...f, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...lineUnit(l) })) }); if (f.campaignId) e.campaignId = f.campaignId; id = e.id; audit(d, user.id, e.id, e.no, 'Recorded', `via ${e.source}`) }, 'Enquiry recorded.')) openDrawer({ kind: 'enquiry', id }, true) }
   return (
     <Drawer wide title="New enquiry" subtitle="Record what the customer asked for. Prepare the quotation from it in one click." footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="enq-save">Save enquiry</Btn></Actions>}>
       <div className="form-grid">
@@ -102,7 +102,7 @@ export function QuoteNew() {
     let qid = ''
     const ok = act(d => {
       const e = mode === 'enquiry' ? d.enquiries.find(x => x.id === enq) ?? fail('Choose an enquiry.')
-        : (() => { if (!f.customerId) fail('Choose a customer.'); const e = createEnquiry(d, { ...f, subject: 'Direct quotation', owner, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }); audit(d, user.id, e.id, e.no, 'Recorded', `direct quotation via ${e.source}`); return e })()
+        : (() => { if (!f.customerId) fail('Choose a customer.'); const e = createEnquiry(d, { ...f, subject: 'Direct quotation', owner, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...lineUnit(l) })) }); audit(d, user.id, e.id, e.no, 'Recorded', `direct quotation via ${e.source}`); return e })()
       const q = quoteEnquiry(d, e.id, { draft: true, by: user.id }); qid = q.id
       audit(d, user.id, q.id, q.no, 'Created from ' + e.no); audit(d, user.id, e.id, e.no, 'Quotation prepared', q.no)
     }, 'Draft quotation prepared. Check the prices, then send it.')
@@ -120,7 +120,7 @@ export function QuoteNew() {
           <Field label="Enquiry" wide><select value={enq} onChange={e => setEnq(e.target.value)} data-testid="qn-enquiry">{open.map(e => <option key={e.id} value={e.id}>{e.no} · {idx.customers.get(e.customerId)?.name} · {e.subject}</option>)}</select></Field>
         </div>
         {pick && <Section title="Lines from the enquiry"><table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Price</th></tr></thead>
-          <tbody>{pick.lines.map(l => <tr key={l.sku}><td>{l.sku} <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{l.qty}</td><td className="num">{fmtAED(l.price)}</td></tr>)}</tbody></table>
+          <tbody>{pick.lines.map(l => <tr key={l.sku}><td>{l.sku} <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtAED(l.price)}</td></tr>)}</tbody></table>
           <p className="small muted">You can change prices on the draft before sending it.</p></Section>}
       </> : <>
         <div className="form-grid" style={{ marginTop: 12 }}>
@@ -168,7 +168,7 @@ export function QuoteView({ id }: { id: string }) {
       {q.approvalId && <ApprovalBox approvalId={q.approvalId} />}
       {st === 'Draft' || st === 'Awaiting approval' ? <Section title="Quoted lines">
         <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">List</th><th className="num">Unit price</th><th className="num">Discount</th><th className="num">Margin</th><th className="num">Line total</th></tr></thead>
-          <tbody>{q.lines.map(l => { const c = checks.lines.find(x => x.sku === l.sku)!; const lim = mine.limit; return <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{l.qty}</td><td className="num">{fmtAED(c.list)}</td>
+          <tbody>{q.lines.map(l => { const c = checks.lines.find(x => x.sku === l.sku)!; const lim = mine.limit; return <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtAED(c.list)}</td>
             <td className="num">{st === 'Draft' ? <InlineNumber value={l.price} money label={`Unit price for ${l.sku}`} testid={`qprice-${l.sku}`} onSave={v => act(d => setQuotePrice(d, q.id, l.sku, v, user.id))} /> : fmtAED(l.price)}</td>
             <td className="num"><span className={`q-disc ${c.disc > lim + 1e-9 ? 'over' : ''}`}>{(c.disc * 100).toFixed(1)}%</span></td><td className="num"><span className={`q-disc ${c.margin < rulesMin(idx.data) ? 'over' : ''}`}>{(c.margin * 100).toFixed(1)}%</span></td><td className="num">{fmtAED(l.qty * l.price)}</td></tr> })}</tbody></table>
         <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>

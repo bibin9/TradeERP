@@ -1,7 +1,8 @@
 // Printable documents (tax invoice, proforma, credit note, delivery note, statement of account) as a clean bilingual A4 page.
+import { compound, factorOf } from './units'
 // Printed through a hidden frame so it works offline and without pop-ups; "Save as PDF" in the print dialog gives the PDF.
 import qrcode from 'qrcode-generator'
-import type { Data } from './types'
+import type { Data, Item } from './types'
 import { VAT_RATE } from './engine'
 import { statementOfAccount } from './tax'
 
@@ -21,7 +22,7 @@ const AR: Record<string, string> = {
 const bi = (en: string) => `${esc(en)}${AR[en] ? `<span class="ar" dir="rtl">${AR[en]}</span>` : ''}`
 export interface PrintSpec {
   kind: DocKind; no: string; date: string; customerId: string
-  meta: [string, string][]; lines: { sku: string; qty: number; price?: number }[]; note?: string
+  meta: [string, string][]; lines: { sku: string; qty: number; price?: number; uom?: string; mix?: boolean }[]; note?: string
   /** VAT rate on the document: 0 for a zero-rated export. Defaults to the standard 5%. */
   rate?: number
 }
@@ -63,13 +64,20 @@ const header = (d: Data, title: [string, string]) => {
   <h1>${esc(title[0])}<span dir="rtl">${title[1]}</span></h1></div>`
 }
 
+/** "3 BOX" (or mixed units) with the pieces underneath, for lines entered in packs. */
+function qtyPrint(it: Item | undefined, l: { qty: number; uom?: string; mix?: boolean }) {
+  const f = factorOf(it, l.uom)
+  if (!it || (!l.mix && f === 1)) return `${l.qty} ${esc(it?.uom ?? '')}`
+  const main = !l.mix && l.qty % f === 0 ? `${l.qty / f} ${l.uom}` : compound(it, l.qty)
+  return `${esc(main)}<br><span class="m">${l.qty} ${esc(it.uom)}</span>`
+}
 export function docHtml(d: Data, p: PrintSpec): string {
   const c = d.company, cust = d.customers.find(x => x.id === p.customerId)
   const priced = p.kind !== 'delivery-note'
   const rate = p.rate ?? VAT_RATE
   const rows = p.lines.map((l, i) => {
     const it = d.items.find(x => x.sku === l.sku); const net = l.qty * (l.price ?? 0); const vat = net * rate
-    return `<tr><td>${i + 1}</td><td><b>${esc(l.sku)}</b><br><span class="m">${esc(it?.name)}</span></td><td class="n">${l.qty} ${esc(it?.uom ?? '')}</td>${priced ? `<td class="n">${aed(l.price ?? 0)}</td><td class="n">${aed(net)}</td><td class="n">${rate ? `${Math.round(rate * 100)}%` : '0%'}</td><td class="n">${aed(vat)}</td><td class="n">${aed(net + vat)}</td>` : ''}</tr>`
+    return `<tr><td>${i + 1}</td><td><b>${esc(l.sku)}</b><br><span class="m">${esc(it?.name)}</span></td><td class="n">${qtyPrint(it, l)}</td>${priced ? `<td class="n">${aed(l.price ?? 0)}</td><td class="n">${aed(net)}</td><td class="n">${rate ? `${Math.round(rate * 100)}%` : '0%'}</td><td class="n">${aed(vat)}</td><td class="n">${aed(net + vat)}</td>` : ''}</tr>`
   }).join('')
   const net = Math.round(p.lines.reduce((s, l) => s + l.qty * (l.price ?? 0), 0) * 100) / 100, vat = Math.round(net * rate * 100) / 100
   const sign = p.kind === 'credit-note' ? '−' : ''

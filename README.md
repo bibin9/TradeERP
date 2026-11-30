@@ -386,7 +386,10 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   lines start in that unit (sales at the pack's price unless the customer has a price list), can switch to any pack,
   or take **Mixed units** such as `2 CTN 3 BOX 5`. Scanning a pack's barcode adds one pack, on documents and at the
   till. Stock by Location (*Show in cartons and boxes*), the item drawer, stock count entry, the valuation report
-  (*In packs*) and order lines show quantities as packs. Unit prices and costs keep four decimals, so a box at 200
+  (*In packs*) and order lines show quantities as packs. Each line keeps the unit it was entered in, so a finished
+  order, quotation, deal, enquiry, transfer or invoice (on screen and printed) shows `3 BOX` or `2 CTN 3 BOX 5 PCS`
+  with the stock-unit total underneath. Goods receipts against a purchase order, transfer receipts and stock counts
+  also take mixed units, and show what they come to before posting. Unit prices and costs keep four decimals, so a box at 200
   totals exactly 200. Masters also gained *Item Categories* (rename a group across all items) and *Departments* (with
   job titles, headcount and pay). Seeded: LED bulbs bought by the carton and sold by the box, sockets in boxes and
   cartons, and sealant in boxes of 24.
@@ -579,7 +582,7 @@ and documents, so they update immediately after a receipt, dispatch or delivery.
   and your bank's SIF specification before relying on them.
 - Arabic covers the main labels; some longer help text, notes and generated sentences stay in
   English.
-- One unit of measure per item, no unit conversions, batches, serials or bin locations.
+- Quantities are whole numbers of the stock unit (no metres or kilos with decimals); no batches, serials or bin locations.
 - Transfers have no in-transit cost differences, cancellation or reversal; posted documents
   cannot be edited or voided.
 - Seed transactions are dated relative to the day you reset, so dates move with the calendar.
@@ -606,6 +609,6 @@ The code is already split so it can move to a backend: `src/lib/types.ts` (data 
 - **UAE compliance:** FTA-compliant VAT (tax invoices, credit notes, VAT return, reverse charge,
   e-invoicing readiness), proper double-entry accounting with purchase invoices, payments and
   bank statement import and matching, and a full Arabic translation.
-- **Operations:** units of measure, batches and serials, bins, landed cost, barcode printing,
+- **Operations:** fractional units (metres, kilos), batches and serials, bins, landed cost, barcode printing,
   mobile scanning, notifications, scheduled reports, integrations (banks, e-commerce, shipping)
   and monitoring.

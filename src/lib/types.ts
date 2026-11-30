@@ -57,19 +57,21 @@ export interface Movement {
 }
 
 export interface DocLine { sku: string; qty: number }
+/** The unit a line was entered in, for showing it back (3 BOX); mix: entered as mixed units. qty stays in stock units. */
+export interface LineUnit { uom?: string; mix?: boolean }
 export interface PostingEvent { id: string; no: string; date: string; lines: DocLine[]; wh?: string }
 
 export type TransferStatus = 'Draft' | 'In Transit' | 'Partially Received' | 'Received'
 export interface Transfer {
   id: string; no: string; date: string; fromWh: string; toWh: string; status: TransferStatus
-  lines: { sku: string; qty: number; received: number }[]
+  lines: ({ sku: string; qty: number; received: number } & LineUnit)[]
   dispatch?: PostingEvent; receipts: PostingEvent[]; note: string
 }
 
 export type POStatus = 'Awaiting approval' | 'Open' | 'Partially Received' | 'Received'
 export interface PurchaseOrder {
   id: string; no: string; date: string; expected: string; supplierId: string; wh: string
-  status: POStatus; lines: { sku: string; qty: number; cost: number; received: number }[]
+  status: POStatus; lines: ({ sku: string; qty: number; cost: number; received: number } & LineUnit)[]
   receipts: PostingEvent[]; note: string; approvalId?: string; createdBy?: string
 }
 
@@ -78,7 +80,7 @@ export type SOStatus = 'Confirmed' | 'Partly delivered' | 'Delivered' | 'On cred
 export interface SODelivery { event: PostingEvent; invoiceId: string }
 export interface SalesOrder {
   id: string; no: string; date: string; customerId: string; wh: string; status: SOStatus
-  lines: { sku: string; qty: number; price: number }[]
+  lines: ({ sku: string; qty: number; price: number } & LineUnit)[]
   /** First delivery and its invoice (kept for older saved data); every delivery, including the first, is in deliveries. */
   delivery?: PostingEvent; invoiceId?: string; quoteId?: string
   deliveries?: SODelivery[]; approvalId?: string; createdBy?: string
@@ -90,14 +92,14 @@ export type EnquirySource = typeof ENQUIRY_SOURCES[number]
 export type EnquiryStatus = 'Open' | 'Quoted' | 'Lost'
 export interface Enquiry {
   id: string; no: string; date: string; customerId: string; source: EnquirySource; subject: string; owner: string; wh: string
-  lines: { sku: string; qty: number; price: number }[]; status: EnquiryStatus; quoteId?: string; lostReason?: string
+  lines: ({ sku: string; qty: number; price: number } & LineUnit)[]; status: EnquiryStatus; quoteId?: string; lostReason?: string
   /** The marketing campaign that brought it in. */
   campaignId?: string
 }
 export type QuoteStatus = 'Draft' | 'Awaiting approval' | 'Sent' | 'Accepted' | 'Declined' | 'Expired'
 export interface Quotation {
   id: string; no: string; date: string; validUntil: string; customerId: string; wh: string; owner: string
-  enquiryId?: string; lines: { sku: string; qty: number; price: number }[]; status: QuoteStatus; decidedOn?: string; soId?: string; approvalId?: string; createdBy?: string
+  enquiryId?: string; lines: ({ sku: string; qty: number; price: number } & LineUnit)[]; status: QuoteStatus; decidedOn?: string; soId?: string; approvalId?: string; createdBy?: string
 }
 export interface Invoice {
   id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
@@ -340,7 +342,7 @@ export const STAGE_PROBABILITY: Record<DealStage, number> = { Lead: 0.1, Qualifi
 export interface Deal {
   id: string; no: string; title: string; customerId: string; owner: string; stage: DealStage
   created: string; expectedClose: string; wh: string
-  lines: { sku: string; qty: number; price: number }[]
+  lines: ({ sku: string; qty: number; price: number } & LineUnit)[]
   soId?: string; history: { date: string; stage: DealStage }[]
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { QtyInput } from '../components/QtyInput'
 import { compound, compoundHint, factorOf, nestedLabel, unitDef, unitPrice, unitsOf } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
 import { CustomFieldsSection, WorkflowBar } from '../components/Customize'
@@ -13,7 +14,7 @@ import { printDocument } from '../lib/printDoc'
 import type { Invoice } from '../lib/types'
 import { Drawer, StatusBadge, KV, Field, Section, Badge, DocStepper, AsideBlock, AsideRow, type DocNav } from '../components/ui'
 import type { DrawerSpec } from '../lib/store'
-import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
+import { Btn, LineEditor, Postings, Actions, type EditLine, lineUnit, QtyShown } from './common'
 import { ApprovalBox, History } from '../components/Approvals'
 import { audit, createPOWithApproval } from '../lib/approvals'
 import { addDays, cx, daysBetween, fmtAED, fmtDate, fmtQty, round2, today } from '../lib/util'
@@ -273,11 +274,10 @@ export function TransferView({ id }: { id: string }) {
             return (
               <tr key={l.sku}>
                 <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{it?.name}</span></td>
-                <td className="num">{fmtQty(l.qty)} {it?.uom}</td><td className="num">{fmtQty(l.received)}</td>
+                <td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} unit /></td><td className="num">{fmtQty(l.received)}</td>
                 <td className="num" data-testid={`transit-${l.sku}`}><b>{fmtQty(out)}</b></td>
                 <td className="num" data-testid={`src-${l.sku}`}>{fmtQty(st.onHand(l.sku, t.fromWh))}</td><td className="num" data-testid={`dst-${l.sku}`}>{fmtQty(st.onHand(l.sku, t.toWh))}</td>
-                {canReceive && <td className="num">{out > 0 ? <input type="number" className="amt" min={0} max={out} step={1} value={recQty(l.sku, out)} aria-label={`Receive quantity for ${l.sku}`} data-testid={`receive-${l.sku}`}
-                  onChange={e => setRec(r => ({ ...r, [l.sku]: Math.max(0, Math.floor(Number(e.target.value))) }))} /> : <span className="muted">Done</span>}</td>}
+                {canReceive && <td className="num">{out > 0 ? <QtyInput it={it} max={out} value={recQty(l.sku, out)} label={`Receive quantity for ${l.sku}`} testid={`receive-${l.sku}`} onChange={n => setRec(r => ({ ...r, [l.sku]: n }))} /> : <span className="muted">Done</span>}</td>}
               </tr>)
           })}</tbody>
         </table>
@@ -303,7 +303,7 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
   const save = () => {
     let id = ''
     let waiting = false
-    if (act(d => { const po = createPOWithApproval(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0 })) }, user.id); id = po.id; waiting = po.status === 'Awaiting approval' }, () => waiting ? 'Purchase order sent for approval.' : 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
+    if (act(d => { const po = createPOWithApproval(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0, ...lineUnit(l) })) }, user.id); id = po.id; waiting = po.status === 'Awaiting approval' }, () => waiting ? 'Purchase order sent for approval.' : 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
   }
   return (
     <Drawer wide title="New purchase order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['procurement', 'create']} variant="primary" onClick={save}>Issue purchase order</Btn></Actions>}>
@@ -361,9 +361,9 @@ export function POView({ id }: { id: string }) {
             const rem = l.qty - l.received
             return (
               <tr key={l.sku}>
-                <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}{factorOf(idx.items.get(l.sku), idx.items.get(l.sku)?.buyUom) > 1 ? ` · ${fmtAED(l.cost * factorOf(idx.items.get(l.sku), idx.items.get(l.sku)?.buyUom))} per ${idx.items.get(l.sku)?.buyUom}` : ''}</div>}</td>
-                <td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.received)}</td><td className="num"><b>{fmtQty(rem)}</b></td><td className="num">{fmtAED(l.cost)}</td><td className="num">{fmtAED(l.qty * l.cost)}</td>
-                {canReceive && <td className="num">{rem > 0 ? <input type="number" className="amt" min={0} max={rem} value={q(l.sku, rem)} aria-label={`Receive quantity for ${l.sku}`} data-testid={`po-receive-${l.sku}`} onChange={e => setRec(r => ({ ...r, [l.sku]: Math.max(0, Math.floor(Number(e.target.value))) }))} /> : <span className="muted">Done</span>}</td>}
+                <td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">{l.uom || l.mix ? '' : `= ${compoundHint(idx.items.get(l.sku), l.qty)}`}{factorOf(idx.items.get(l.sku), idx.items.get(l.sku)?.buyUom) > 1 ? ` · ${fmtAED(l.cost * factorOf(idx.items.get(l.sku), idx.items.get(l.sku)?.buyUom))} per ${idx.items.get(l.sku)?.buyUom}` : ''}</div>}</td>
+                <td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtQty(l.received)}</td><td className="num"><b>{fmtQty(rem)}</b></td><td className="num">{fmtAED(l.cost)}</td><td className="num">{fmtAED(l.qty * l.cost)}</td>
+                {canReceive && <td className="num">{rem > 0 ? <QtyInput it={idx.items.get(l.sku)} max={rem} value={q(l.sku, rem)} label={`Receive quantity for ${l.sku}`} testid={`po-receive-${l.sku}`} onChange={n => setRec(r => ({ ...r, [l.sku]: n }))} /> : <span className="muted">Done</span>}</td>}
               </tr>)
           })}</tbody>
         </table>
@@ -396,7 +396,7 @@ export function SONew() {
   const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : idx.data.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
   const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
-  const save = () => { let id = '', held = false; if (act(d => { const so = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })), by: user.id }); id = so.id; held = so.status === 'On credit hold'; audit(d, user.id, so.id, so.no, 'Created') }, () => held ? 'Sales order saved on credit hold: it takes the customer over their credit limit. Finance has been asked to release it.' : 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  const save = () => { let id = '', held = false; if (act(d => { const so = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...lineUnit(l) })), by: user.id }); id = so.id; held = so.status === 'On credit hold'; audit(d, user.id, so.id, so.no, 'Created') }, () => held ? 'Sales order saved on credit hold: it takes the customer over their credit limit. Finance has been asked to release it.' : 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
   return (
     <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="so-save">Confirm sales order</Btn></Actions>}>
       <div className="form-grid">
@@ -456,7 +456,7 @@ export function SOView({ id }: { id: string }) {
       {hold && <ApprovalBox approvalId={so.approvalId} />}
       <Section title="Lines">
         <table className="dt"><thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Unit price</th><th className="num">Line total</th>{canDeliver && dels.length + 1 > 0 && <th className="num">Deliver now</th>}</tr></thead>
-          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}</div>}</td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtQty(l.qty - left)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
+          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{!l.uom && !l.mix && compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}</div>}</td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtQty(l.qty - left)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
             {canDeliver && <td className="num"><input type="number" min={0} max={left} disabled={!left} value={part[l.sku] ?? ''} placeholder={String(left)} style={{ width: 76 }} onChange={e => setPart({ ...part, [l.sku]: e.target.value })} aria-label={`Deliver now ${l.sku}`} data-testid={`so-part-${l.sku}`} /></td>}</tr> })}</tbody></table>
         <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
         {canDeliver && <div className="inline-form"><span className="muted small">Deliver only part of the order: enter the quantities going out now.</span>
@@ -489,7 +489,7 @@ export function InvoiceView({ id }: { id: string }) {
   const returns = (idx.data.salesReturns ?? []).filter(r => r.invoiceId === inv.id)
   const canReturn = returnableOnInvoice(idx.data, inv.id).some(l => l.left > 0) && !!inv.soId
   const so = idx.data.salesOrders.find(s => s.id === inv.soId)
-  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines: inv.serviceLines ? inv.serviceLines.map(l => ({ sku: l.description, qty: l.qty, price: l.price })) : lines, meta: [...(inv.fx ? [[`Total in ${inv.fx.currency}`, `${fmtFx(Math.round(inv.total / inv.fx.rate * 100) / 100, inv.fx.currency)} at ${inv.fx.rate}`] as [string, string]] : []), ['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? '']], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.${inv.zeroRated ? ' Zero-rated export: goods exported outside the UAE.' : ''}`, rate: inv.zeroRated ? 0 : undefined })
+  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines: inv.serviceLines ? inv.serviceLines.map(l => ({ sku: l.description, qty: l.qty, price: l.price })) : lines.map(l => ({ ...l, uom: so?.lines.find(x => x.sku === l.sku)?.uom, mix: so?.lines.find(x => x.sku === l.sku)?.mix })), meta: [...(inv.fx ? [[`Total in ${inv.fx.currency}`, `${fmtFx(Math.round(inv.total / inv.fx.rate * 100) / 100, inv.fx.currency)} at ${inv.fx.rate}`] as [string, string]] : []), ['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? '']], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.${inv.zeroRated ? ' Zero-rated export: goods exported outside the UAE.' : ''}`, rate: inv.zeroRated ? 0 : undefined })
   return (
     <Drawer wide nav={nav} title={<>{inv.no} <StatusBadge status={invoiceStatus(inv)} /></>}
       head={<DocStepper steps={[
@@ -513,7 +513,7 @@ export function InvoiceView({ id }: { id: string }) {
       </Section>}
       {lines.length > 0 && <Section title="Lines">
         <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Net</th></tr></thead>
-          <tbody>{lines.map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+          <tbody>{lines.map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={so?.lines.find(x => x.sku === l.sku)?.uom} mix={so?.lines.find(x => x.sku === l.sku)?.mix} /></td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
       </Section>}
       {returns.length > 0 && <Section title="Returns and credit notes">
         <table className="dt"><tbody>{returns.map(r => <tr key={r.id} className="clickable" onClick={() => openDrawer({ kind: 'srn', id: r.id })}><td className="link">{r.creditNoteNo}</td><td>{fmtDate(r.date)}</td><td>{r.reason}</td><td className="num">{fmtAED(r.total)}</td></tr>)}</tbody></table>

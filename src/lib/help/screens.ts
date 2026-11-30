@@ -557,6 +557,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ] },
     { title: 'Enter mixed units', clicks: [
       { do: 'On a document line, open the unit list and pick Mixed units…, then type for example 2 CTN 3 BOX 5.', see: 'The line shows = 557 PCS. Scanning a carton\'s barcode adds one carton.' },
+      { do: 'Save the order and open it again.', see: 'The quantity still reads 2 CTN 3 BOX 5 PCS, with 557 PCS underneath. Printed copies show it the same way.' },
+      { do: 'When goods arrive, type the received quantity the same way in the Receive box of the purchase order or transfer, for example 1 CTN 5 BOX.', see: 'It shows = 360 PCS before you post. A plain number means pieces.' },
     ] },
   ], mistakes: ['Changing what a pack holds after it has been used: past documents were saved in pieces, so they stay right, but people may be confused. Add a new unit instead.'], terms: ['Unit of measure', 'Stock unit', 'Pack', 'Mixed units'] },
   'inventory:categories': { purpose: 'The categories and groups items are filed under, such as Lighting › Indoor Lighting. Reports, filters and price lists use them.', steps: [

@@ -1447,3 +1447,5 @@ h4.mt { margin-top: 14px; }
 .unit-edit td { vertical-align: middle; }
 .qty-mix { width: 170px; }
 .input-bad { border-color: var(--red, #c0392b) !important; background: #fdf1f0; }
+.qty-inline { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.qty-shown { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }

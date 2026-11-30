@@ -3,7 +3,7 @@ import { fxTag } from './currency'
 import { wfGuard } from './customize'
 import type {
   Data, DocLine, Item, Movement, MovementKind, DocType, Transfer, PurchaseOrder, SalesOrder,
-  Invoice, Party, Branch, Warehouse, Account, Uom, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
+  Invoice, Party, Branch, Warehouse, Account, Uom, LineUnit, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
 } from './types'
 import { approvalsOn } from './industry'
 import { addDays, round2, round4, today, uid } from './util'
@@ -49,6 +49,8 @@ export function reservedQty(d: Data, sku: string, wh: string, excludeSo?: string
 }
 const item = (d: Data, sku: string): Item => d.items.find(i => i.sku === sku) ?? fail(`Unknown SKU ${sku}`)
 const whName = (d: Data, id: string) => d.warehouses.find(w => w.id === id)?.name ?? fail(`Unknown warehouse`)
+/** Keep the unit a line was entered in (only when it is a pack or mixed units). */
+const unitOf = (l: LineUnit) => (l.mix ? { mix: true } : l.uom ? { uom: l.uom } : {})
 function cleanLines<T extends DocLine>(lines: T[]): T[] {
   const out = lines.filter(l => l.sku && l.qty > 0)
   if (!out.length) fail('Add at least one line with a quantity above zero.')
@@ -64,7 +66,7 @@ function cleanLines<T extends DocLine>(lines: T[]): T[] {
 let dRef: Data | null = null
 
 /* ---------------- transfers ---------------- */
-export function createTransfer(d: Data, p: { fromWh: string; toWh: string; lines: DocLine[]; date?: string; note?: string }): Transfer {
+export function createTransfer(d: Data, p: { fromWh: string; toWh: string; lines: (DocLine & LineUnit)[]; date?: string; note?: string }): Transfer {
   dRef = d
   if (!p.fromWh || !p.toWh) fail('Choose both a source and a destination warehouse.')
   if (p.fromWh === p.toWh) fail('Source and destination must be different warehouses.')
@@ -72,7 +74,7 @@ export function createTransfer(d: Data, p: { fromWh: string; toWh: string; lines
   const lines = cleanLines(p.lines)
   const t: Transfer = {
     id: uid('trf'), no: nextNo(d, 'TRF'), date: p.date ?? today(), fromWh: p.fromWh, toWh: p.toWh,
-    status: 'Draft', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, received: 0 })), receipts: [], note: p.note ?? '',
+    status: 'Draft', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, received: 0, ...unitOf(l) })), receipts: [], note: p.note ?? '',
   }
   d.transfers.push(t)
   return t
@@ -123,7 +125,7 @@ export function receiveTransfer(d: Data, id: string, lines: DocLine[], date = to
 }
 
 /* ---------------- purchase orders ---------------- */
-export function createPO(d: Data, p: { supplierId: string; wh: string; lines: { sku: string; qty: number; cost: number }[]; date?: string; expected?: string; note?: string }): PurchaseOrder {
+export function createPO(d: Data, p: { supplierId: string; wh: string; lines: ({ sku: string; qty: number; cost: number } & LineUnit)[]; date?: string; expected?: string; note?: string }): PurchaseOrder {
   dRef = d
   if (!d.suppliers.find(s => s.id === p.supplierId)) fail('Choose a supplier.')
   whName(d, p.wh)
@@ -132,7 +134,7 @@ export function createPO(d: Data, p: { supplierId: string; wh: string; lines: { 
   const date = p.date ?? today()
   const po: PurchaseOrder = {
     id: uid('po'), no: nextNo(d, 'PO'), date, expected: p.expected ?? addDays(date, 7), supplierId: p.supplierId, wh: p.wh,
-    status: 'Open', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: round4(l.cost), received: 0 })), receipts: [], note: p.note ?? '',
+    status: 'Open', lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: round4(l.cost), received: 0, ...unitOf(l) })), receipts: [], note: p.note ?? '',
   }
   d.pos.push(po)
   return po
@@ -188,7 +190,7 @@ export function customerExposure(d: Data, customerId: string, excludeSo?: string
   const cheques = (d.pdcs ?? []).filter(c => c.direction === 'in' && c.partyId === customerId && (c.status === 'In hand' || c.status === 'Deposited')).reduce((s, c) => s + c.amount, 0)
   return round2(owed + open + cheques)
 }
-export function createSO(d: Data, p: { customerId: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string; by?: string }): SalesOrder {
+export function createSO(d: Data, p: { customerId: string; wh: string; lines: ({ sku: string; qty: number; price: number } & LineUnit)[]; date?: string; by?: string }): SalesOrder {
   dRef = d
   const cust = d.customers.find(c => c.id === p.customerId) ?? fail('Choose a customer.')
   whName(d, p.wh)

@@ -4,7 +4,7 @@ import { ScanLine, Trash2, Plus } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { journalFor } from '../lib/accounting'
 import { Btn } from '../components/ui'
-import { fmtAED, fmtDate } from '../lib/util'
+import { fmtAED, fmtDate, fmtQty } from '../lib/util'
 import type { Item } from '../lib/types'
 import { compound, compoundHint, docUnit, factorOf, findByCode, nestedLabel, parseQty, unitDef, unitPrice, unitsOf } from '../lib/units'
 
@@ -14,6 +14,18 @@ export interface EditLine { sku: string; qty: number; amount?: number; uom?: str
 
 export function findItem(items: Item[], code: string): Item | undefined {
   return findByCode(items, code)?.it
+}
+
+/** What to save about the unit a line was typed in: the pack, or that it was mixed units. */
+export const lineUnit = (l: EditLine) => (l.mix ? { mix: true } : l.uom ? { uom: l.uom } : {})
+/** A saved line's quantity as it was entered: "3 BOX" or "2 CTN 3 BOX 5 PCS", with the stock-unit total underneath. */
+export function QtyShown({ sku, qty, uom, mix, unit }: { sku: string; qty: number; uom?: string; mix?: boolean; unit?: boolean }) {
+  const { idx } = useApp()
+  const it = idx.items.get(sku)
+  const f = factorOf(it, uom)
+  if (!it || (!mix && f === 1)) return <>{fmtQty(qty)}{unit && it ? ` ${it.uom}` : ''}</>
+  const main = !mix && qty % f === 0 ? `${qty / f} ${uom}` : compound(it, qty)
+  return <span className="qty-shown"><b>{main}</b><small className="muted">{fmtQty(qty)} {it.uom}</small></span>
 }
 
 const MIX = '__mix__'

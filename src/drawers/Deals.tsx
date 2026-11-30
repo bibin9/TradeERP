@@ -6,7 +6,7 @@ import { createDeal, moveDeal, convertDeal, dealValue, VAT_RATE } from '../lib/e
 import { priceFor } from '../lib/engine'
 import { DEAL_STAGES, STAGE_PROBABILITY, type DealStage } from '../lib/types'
 import { Drawer, Field, KV, Section, Badge } from '../components/ui'
-import { Btn, LineEditor, Actions, type EditLine } from './common'
+import { Btn, LineEditor, Actions, type EditLine, lineUnit, QtyShown } from './common'
 import { addDays, fmtAED, fmtDate, today, cx } from '../lib/util'
 
 export function DealView({ id }: { id: string }) {
@@ -38,7 +38,7 @@ export function DealView({ id }: { id: string }) {
       </Section>
       <Section title="Quoted lines">
         <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Line total</th></tr></thead>
-          <tbody>{d.lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{l.qty}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+          <tbody>{d.lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
         <div className="totals"><span>Net {fmtAED(value)}</span><span>VAT 5% (demo) {fmtAED(value * VAT_RATE)}</span><b>Total {fmtAED(value * (1 + VAT_RATE))}</b></div>
       </Section>
       <Section title="Stage history">
@@ -54,7 +54,7 @@ export function DealNew({ preset }: { preset?: { stage?: string } }) {
   const [f, setF] = useState({ title: '', customerId: '', owner: owners[0] ?? '', stage: (preset?.stage ?? 'Lead') as DealStage, expectedClose: addDays(today(), 30), wh: prefs.warehouse !== 'all' ? prefs.warehouse : 'WH-DXB-MAIN' })
   const [lines, setLines] = useState<EditLine[]>([])
   const value = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
-  const save = () => { let id = ''; if (act(d => { id = createDeal(d, { ...f, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }).id }, 'Deal added to the pipeline.')) openDrawer({ kind: 'deal', id }, true) }
+  const save = () => { let id = ''; if (act(d => { id = createDeal(d, { ...f, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...lineUnit(l) })) }).id }, 'Deal added to the pipeline.')) openDrawer({ kind: 'deal', id }, true) }
   return (
     <Drawer wide title="New pipeline deal" footer={<Actions><Btn perm={['crm', 'create']} variant="primary" onClick={save} data-testid="deal-save">Add to pipeline</Btn></Actions>}>
       <div className="form-grid">
