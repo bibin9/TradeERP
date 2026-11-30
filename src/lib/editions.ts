@@ -21,7 +21,7 @@ export function editionGroups(): EdGroup[] {
     { label: 'Custom fields on customers, items and orders', ed: all() },
     { label: 'Users, roles and branch access', ed: all() },
     { label: 'Arabic and English, right to left', ed: all() },
-    { label: 'Bank statements: Excel, PDF, CSV, SWIFT MT940/MT950, ISO 20022 camt.052/053/054', ed: all() },
+    { label: 'Bank statements: Excel, PDF, MT940, camt', ed: all() },
     { label: 'Pick screens by industry, hide what you do not use', ed: all() },
   ] }
   const ai: EdGroup = { id: 'ai', label: 'AI built in', rows: [
@@ -54,7 +54,7 @@ export function editionSheetHtml(product = 'Qanat ERP') {
   const tables = groups.map(g => `<table><thead><tr class="g"><th colspan="4">${esc(g.label)}</th></tr>${th}</thead><tbody>` + g.rows.map(r => `<tr${differs(r) ? ' class="d"' : ''}><td>${r.ai ? '<span class="ai">AI</span> ' : ''}${esc(r.label)}${indNames(r.inds) ? ` <span class="ind">${esc(indNames(r.inds))}</span>` : ''}</td>${cell(r.ed.starter)}${cell(r.ed.business)}${cell(r.ed.enterprise)}</tr>`).join('') + '</tbody></table>').join('')
   const blurbs = EDITIONS.map(e => `<div><b>${e.name}</b> · ${esc(e.who)}<p>${esc(e.blurb)}</p></div>`).join('')
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(product)} editions</title><style>
-@page{size:A4;margin:9mm}body{font:7.9px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;color:#0f1b2d;margin:16px}h1{font-size:16px;margin:0 0 2px}.sub{color:#5a6678;margin:0 0 7px;font-size:9px}
+@page{size:A4;margin:9mm}body{font:7.7px/1.17 system-ui,-apple-system,Segoe UI,sans-serif;color:#0f1b2d;margin:12px}h1{font-size:16px;margin:0 0 2px}.sub{color:#5a6678;margin:0 0 7px;font-size:9px}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.cards div{border:1px solid #d9e0ea;border-radius:6px;padding:5px 8px;font-size:9px}.cards p{margin:2px 0 0;color:#5a6678}
 .cols{columns:2;column-gap:14px}table{width:100%;border-collapse:collapse;break-inside:avoid;margin-bottom:4px}th,td{padding:1px 4px;border-bottom:1px solid #edf0f4;text-align:left}
 thead tr:last-child th{font-weight:600;color:#5a6678;text-align:center;width:13%;font-size:7.8px}thead tr:last-child th:first-child{width:auto}tr.g th{background:#eef3f7;font-size:9px;padding:2.5px 4px}
