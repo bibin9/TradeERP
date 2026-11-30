@@ -183,6 +183,7 @@ export function DemoGuide({ collapsed, nav }: { collapsed: boolean; nav?: boolea
           })}</ol>
           <div className="demo-foot"><span className="muted small">{cur.id === 'stock' ? 'Sample barcode 100002 (LED-12)' : `${cur.minutes} minutes`}</span>
             <button className="link small" onClick={() => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } navigate({ module: 'settings', page: 'demo' }) }}>Reset demo…</button>
+            <button className="link small" onClick={() => app.signOut()} data-testid="demo-back-start">Back to start</button>
             <button className="link small" onClick={() => setPrefs(p => ({ ...p, demoGuide: false }))}>Hide</button></div>
         </div>
       )}

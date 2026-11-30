@@ -97,6 +97,7 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
           )
         })}
       </div>
+      {mobile && <button className="menu-edit-btn sb-signout" onClick={() => { onNavigate?.(); app.signOut() }} data-testid="sb-sign-out"><LogOut size={15} /><span>{t('Sign out')}</span></button>}
       {!collapsed && <button className={cx('menu-edit-btn', editing && 'on')} onClick={() => me.setEditing(!editing)} data-testid="menu-edit">
         <PencilLine size={15} /><span>{editing ? 'Done editing menu' : me.hiddenCount ? `Edit menu · ${me.hiddenCount} hidden` : 'Edit menu'}</span></button>}
       {!mobile && <DemoGuide collapsed={collapsed} />}
@@ -236,13 +237,15 @@ function UserMenu() {
   const [open, setOpen] = useState(false)
   return (
     <div className="popover-anchor">
-      <button className="user-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="user-menu" title="Switch user">
+      <button className="user-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="user-menu" title="Your account: switch user or sign out">
         <span className="avatar big">{user.name.split(' ').map(x => x[0]).join('').slice(0, 2)}</span>
         <span className="user-meta hide-sm"><b>{user.name.split(' ')[0]}</b><span>{role.name}</span></span>
       </button>
       {open && <>
         <div className="click-away" onClick={() => setOpen(false)} />
         <div className="popover menu right user-pop" role="menu">
+          <button role="menuitem" className="um-signout" onClick={() => { setOpen(false); signOut() }} data-testid="sign-out-top"><span><LogOut size={15} /> {t('Sign out')}</span><span className="muted small">{t('Back to the start screen')}</span></button>
+          <div className="menu-sep" />
           <div className="popover-title small muted">{t('Switch user (demo)')}</div>
           {data.users.filter(u => u.active).map(u => {
             const r = data.roles.find(x => x.id === u.roleId)
