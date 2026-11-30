@@ -598,7 +598,7 @@ test('sign-in screen with demo roles, guided tour and sign out', async ({ page }
   await page.getByTestId('tour-next').click()
   await expect(page.getByTestId('tour')).toBeVisible()
   await shot(page, `71-tour-${info.project.name}`)
-  for (let i = 0; i < 10 && await page.getByTestId('tour').count(); i++) await page.getByTestId('tour-next').click()
+  for (let i = 0; i < 25 && await page.getByTestId('tour').count(); i++) await page.getByTestId('tour-next').click()
   await expect(page.getByTestId('tour')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Company Insights' })).toBeVisible()
   // tour is remembered; sign out returns to the login screen
@@ -1001,4 +1001,19 @@ test('module home pages: shortcuts with counts, number cards, trend chart and li
   await page.goto('/#/procurement')
   await page.getByTestId('ws-card-Material requests open').click()
   await expect(page).toHaveURL(/#\/procurement\/requests/)
+})
+
+test('demo checklist: scripts for every area, arrows take you there and steps tick themselves', async ({ page }, info) => {
+  await page.goto('/#/reports/overview')
+  await page.getByTestId('demo-guide').click()
+  for (const id of ['stock', 'sell', 'buy', 'money', 'people', 'reports']) await expect(page.getByTestId('demo-tab-' + id)).toBeVisible()
+  await page.getByTestId('demo-tab-money').click()
+  await expect(page.getByTestId('demo-tab-money')).toContainText('0/5')
+  await page.getByTestId('demo-go-money-0').click()
+  await expect(page).toHaveURL(/#\/finance\/home/)
+  await expect(page.getByTestId('demo-tab-money')).toContainText('1/5')
+  await page.getByTestId('demo-go-money-3').click()
+  await expect(page).toHaveURL(/#\/finance\/vat/)
+  await expect(page.getByTestId('demo-tab-money')).toContainText('2/5')
+  await shot(page, `96-demo-scripts-${info.project.name}`)
 })

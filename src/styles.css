@@ -1093,3 +1093,13 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 @media (max-width: 600px) { .ws-cards, .ws-links { grid-template-columns: 1fr; } }
 .ws-links .ws-linkcard:last-child:nth-child(3) { grid-column: 1 / -1; }
 .ws-links .ws-linkcard:last-child:nth-child(3) ul { grid-template-columns: 1fr 1fr; }
+.demo-card { width: 390px; max-height: calc(100vh - 90px); overflow: auto; }
+.demo-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 8px; }
+.demo-tab { border: 1px solid var(--line); background: var(--card); color: var(--text-2); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.demo-tab span { opacity: .7; margin-inline-start: 2px; }
+.demo-tab.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.demo-tab.all:not(.on) { border-color: var(--teal); color: var(--teal); }
+.demo-step { flex: 1; }
+.demo-card li.done .demo-step { text-decoration: line-through; }
+.demo-card li.done { text-decoration: none; }
+.demo-go { width: 24px; height: 24px; flex: none; color: var(--teal); }

@@ -1,5 +1,5 @@
 import { AppProvider, useApp } from './lib/store'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sidebar, Topbar, TopNav, useScanner, Breadcrumbs, MobileBar, useMedia } from './Shell'
 import { Login } from './components/Login'
 import { Tour } from './components/Tour'
@@ -27,6 +27,9 @@ function Main() {
   const mobile = useMedia('(max-width: 760px)')
   const [menu, setMenu] = useState(false)
   useScanner()
+  const { markDemo } = useApp()
+  const vk = `v:${route.module}:${route.page ?? defaultPage(route.module)}`
+  useEffect(() => { markDemo(vk) }, [vk, markDemo])
   let page: React.ReactNode
   if (route.page && editionHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Not in this edition">This screen is part of the Business edition. You are on {editionName(data.company)}. An Owner can change the edition in Settings › Company Profile › Industry and features.</EmptyState>
   else if (route.page && companyHidesPage(data.company, route.module, route.page)) page = <EmptyState art="lock" title="Switched off for this company">This screen is not used for {industryLabel(data.company)}. An Owner can switch it back on in Settings › Company Profile › Industry and features.</EmptyState>

@@ -171,6 +171,24 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Industries:** Settings › Company Profile. Tick one or more of Trading, Retail, Services, Manufacturing and
   Contracting; screens none of them use are hidden for everyone (Services alone hides the stock screens).
   Single screens can be switched back on under *Fine-tune*.
+- **Set up on the sign-in screen:** before signing in, tick what the company does (Trading, Retail, Services,
+  Manufacturing, Contracting) and pick an edition. **Starter** (1 to 5 users) has no approval steps and leaves out
+  supplier quote comparison, the pipeline, payroll, attendance, gratuity and the audit log; **Business** has everything;
+  **Enterprise** is where multi-company, workflows and the API will go. Change it later in Settings › Company Profile.
+- **Module home pages:** Sales, Procurement, Inventory, Finance, CRM and HR open on a home page modelled on ERPNext
+  workspaces: shortcuts with live counts, four number cards that open the screen behind them, a six-month trend, and
+  links to every screen, create action and report of the module.
+- **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (19 of them: sales and
+  purchase invoices, order lines, quotations, stock balance and ledger, GL entries, payments, customers, employees,
+  salary register and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
+  pie chart, click a group to drill in, then save it for the company, export to Excel (CSV), print to PDF or email.
+- **All reports:** Reports › All Reports lists ERPNext's standard reports by area (Accounts, Selling, Buying, Stock,
+  HR) with a search. 58 of 68 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
+  Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). The rest
+  show the roadmap phase. Saved reports appear at the top.
+- **Demo checklist with scripts:** six short scripts (Stock, Sell, Buy, Money, People, Reports & setup), 36 steps
+  in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
+  covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu
   itself; hidden items show struck through while editing so they can be brought back.
 - **Period choices on charts:** chart cards have their own period dropdown (30, 90 or 365

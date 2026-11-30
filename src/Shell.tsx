@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, ListChecks, Check, X, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine } from 'lucide-react'
+import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
 import type { ModuleId } from './lib/types'
 import { cx } from './lib/util'
 import { findItem } from './drawers/common'
-import { DEMO } from './lib/seed'
 import { t } from './lib/i18n'
 import { LogoMark } from './components/Art'
+import { DemoGuide } from './components/DemoGuide'
+export { DemoGuide }
 
 export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
   reports: <BarChart3 size={19} />, inventory: <Boxes size={19} />, procurement: <ShoppingCart size={19} />, sales: <BadgeDollarSign size={19} />,
@@ -294,36 +295,6 @@ export function Topbar({ onMenu }: { onMenu?: () => void } = {}) {
   )
 }
 
-export function DemoGuide({ collapsed }: { collapsed: boolean }) {
-  const app = useApp()
-  const { data, views, prefs, setPrefs, demoProgress } = app
-  const [open, setOpen] = useState(false)
-  const trf = [...data.transfers].reverse().find(t => t.date >= data.seededOn && t.fromWh === DEMO.fromWh && t.toWh === DEMO.toWh && t.lines.some(l => l.sku === DEMO.sku))
-  const steps = [
-    { label: 'Reports › Sharjah › Low Stock KPI, open LED-12', done: !!demoProgress.lowstock && !!demoProgress.item },
-    { label: 'Start a transfer of 20 from Dubai Main to Sharjah', done: !!trf },
-    { label: 'Dispatch: Dubai 64, Sharjah 6, 20 in transit', done: !!trf && trf.status !== 'Draft' },
-    { label: 'Receive 20: Sharjah 26, LED-12 leaves low stock', done: trf?.status === 'Received' },
-    { label: 'Save “Sharjah Operations”, export, pin Reports', done: views.some(v => v.name.toLowerCase() === 'sharjah operations') && prefs.pinned.includes('reports') },
-  ]
-  if (!prefs.demoGuide) return null
-  const n = steps.filter(s => s.done).length
-  return (
-    <div className={cx('demo-guide', open && 'open')}>
-      {open ? (
-        <div className="demo-card" role="dialog" aria-label="Demo checklist">
-          <div className="demo-head"><b>Client demo · 3 minutes</b><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close checklist"><X size={16} /></button></div>
-          <ol>{steps.map((s, i) => <li key={i} className={s.done ? 'done' : ''}><span className="tick">{s.done ? <Check size={13} /> : i + 1}</span>{s.label}</li>)}</ol>
-          <div className="demo-foot"><span className="muted small">Sample barcode 100002 (LED-12)</span>
-            <button className="link small" onClick={() => app.navigate({ module: 'settings', page: 'demo' })}>Reset demo…</button>
-            <button className="link small" onClick={() => setPrefs(p => ({ ...p, demoGuide: false }))}>Hide</button></div>
-        </div>
-      ) : (
-        <button className="demo-pill" onClick={() => setOpen(true)} aria-label={`Demo checklist, ${n} of 5 done`} title="Demo checklist" data-testid="demo-guide"><ListChecks size={15} />{!collapsed && <><span className="dp-label"> {t('Demo checklist')}</span> <span className="demo-n">{n}/5</span></>}</button>
-      )}
-    </div>
-  )
-}
 
 /** Keyboard-style barcode scanners type digits very fast and end with Enter. Catch scans outside inputs and open the item. */
 export function useScanner() {
