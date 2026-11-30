@@ -342,3 +342,37 @@ test('cash flow: opening plus net movement equals the bank and cash balance', as
   assert.ok(Math.abs(cf.closing - cash) < 0.05, `closing ${cf.closing} vs ledger ${cash}`)
   assert.ok(cf.sections.Operating !== 0 && cf.rows.some(r => r.label === 'Received from customers'))
 })
+
+test('multi-currency: documents keep their rate, paying at a new rate books a realised difference, revaluation reverses next day; books balance', async () => {
+  const { settleForeign, revaluation, postRevaluation, setRate } = await import('../src/lib/fx')
+  const { rateOn } = await import('../src/lib/currency')
+  const { journalFor, trialBalance, billBalance } = await import('../src/lib/accounting')
+  const { invoiceBalance } = await import('../src/lib/engine')
+  const { addDays } = await import('../src/lib/util')
+  const d = seedData(), t = today()
+  assert.equal(rateOn(d, 'USD', t), 3.6725, 'dollar peg')
+  assert.ok(d.bills.some(b => b.fx?.currency === 'CNY') && d.invoices.some(i => i.fx?.currency === 'OMR'))
+  assert.ok((d.fxRevaluations ?? []).length === 1, 'month-end revaluation seeded')
+  assert.ok(d.payments.some(p => p.fx && p.fx.diff !== 0), 'seeded realised difference')
+  // pay a yuan bill in full at a stronger yuan: costs more dirhams, a realised loss
+  const bill = d.bills.find(b => b.fx && billBalance(b) > 0 && !b.hold)!
+  const foreign = Math.round(billBalance(bill) / bill.fx!.rate * 100) / 100
+  const rate = Math.round(bill.fx!.rate * 1.02 * 10000) / 10000
+  assert.throws(() => settleForeign(d, { kind: 'bill', docId: bill.id, amount: foreign + 50, rate, bankAccount: '1110' }, 'u2'), /more than/)
+  const pay = settleForeign(d, { kind: 'bill', docId: bill.id, amount: foreign, rate, bankAccount: '1110' }, 'u2')
+  assert.equal(billBalance(bill), 0, 'bill fully settled')
+  assert.ok(pay.fx!.diff < 0, 'loss when the currency strengthened')
+  // collect a rial invoice: rial is pegged, so no difference
+  const inv = d.invoices.find(i => i.fx && invoiceBalance(i) > 0)
+  if (inv) { const p2 = settleForeign(d, { kind: 'invoice', docId: inv.id, amount: Math.round(invoiceBalance(inv) / inv.fx!.rate * 100) / 100, rate: rateOn(d, 'OMR', t), bankAccount: '1110' }, 'u2'); assert.equal(p2.fx!.diff, 0) }
+  // a new rate today, then revalue: unrealised result posted and reversed tomorrow
+  setRate(d, { currency: 'CNY', date: t, rate: rateOn(d, 'CNY', t) * 1.03 }, 'u2')
+  const r = revaluation(d, t)
+  assert.ok(r.rows.length > 0 && r.total < 0, 'open yuan payables revalue to a loss')
+  const rec = postRevaluation(d, t, 'u2')
+  assert.throws(() => postRevaluation(d, t, 'u2'), /already revalued/)
+  const idx = buildIndex(d), entries = journalFor(idx)
+  assert.ok(trialBalance(idx, entries, addDays(t, 1)).balanced, 'books balance')
+  const net = entries.filter(e => e.source.id === rec.journalId || e.source.id === rec.reversalId).flatMap(e => e.lines).filter(l => l.account === '4310').reduce((s, l) => s + l.credit - l.debit, 0)
+  assert.ok(Math.abs(net) < 0.01, 'revaluation and reversal net to zero')
+})

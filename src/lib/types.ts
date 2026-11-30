@@ -24,6 +24,8 @@ export interface Party {
   creditLimit?: number; priceListId?: string
   /** VAT treatment: standard 5% in the UAE, zero-rated (export customer) or overseas supplier (reverse charge). */
   vatTreatment?: 'standard' | 'zero' | 'overseas'; country?: string
+  /** Billing currency for this party (blank = AED). */
+  currency?: string
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -84,6 +86,8 @@ export interface Invoice {
   credits?: number
   /** Zero-rated supply (export), and an invoice brought in by the opening balances tool. */
   zeroRated?: boolean; opening?: boolean
+  /** Foreign-currency invoice: currency and the AED rate on the invoice date (amounts stay in AED). */
+  fx?: { currency: string; rate: number }
 }
 /** Goods a customer sends back against an invoice, with the credit note that reverses the sale. */
 export interface SalesReturn {
@@ -146,6 +150,7 @@ export interface Data {
   pdcs?: PDC[]; vatReturns?: VatReturn[]; ct?: CtSettings; openingBatches?: OpeningBatch[]
   stockEntries?: StockEntry[]; landedCosts?: LandedCost[]
   budgets?: Budget[]; assets?: Asset[]; claims?: ExpenseClaim[]
+  fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
 export interface Cond { field: string; op: Op; value: string }
@@ -186,6 +191,7 @@ export interface Bill {
   supplierTotal?: number; hold?: string; releasedBy?: string
   /** Reverse charge: an overseas supplier charged no VAT, so we account for it ourselves (goods imported or services received). */
   rcm?: 'goods' | 'services'; opening?: boolean
+  fx?: { currency: string; rate: number }
 }
 /** Post-dated cheque: received from a customer or issued to a supplier, held until its date. */
 export type PDCStatus = 'In hand' | 'Deposited' | 'Cleared' | 'Bounced' | 'Issued' | 'Cancelled'
@@ -203,9 +209,12 @@ export interface CtSettings { entertainment: number; fines: number; exemptIncome
 /** Opening balances posted by the opening balances tool. */
 export interface OpeningBatch { id: string; no: string; date: string; by: string; postedOn: string; journalId: string; invoiceIds: string[]; billIds: string[] }
 export type PaymentKind = 'receipt' | 'supplier' | 'payroll' | 'refund'
-export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[] }
+export interface Payment { id: string; no: string; date: string; kind: PaymentKind; partyId: string; bankAccount: string; amount: number; ref: string; allocations: { docId: string; amount: number }[]
+  /** Paid or received in a foreign currency: amount in that currency, the rate on the day, and the realised exchange difference (AED, + = gain). */
+  fx?: { currency: string; rate: number; amount: number; diff: number; journalId?: string } }
 export interface ManualJournal { id: string; no: string; date: string; memo: string; lines: { account: string; debit: number; credit: number; cc?: string }[]; auto?: boolean; costCentre?: string }
 /** Budget for one expense or income account for a fiscal year, for the whole company or one branch (cost centre). */
+export interface FxRate { id: string; date: string; currency: string; rate: number }
 export interface Budget { id: string; year: string; account: string; cc: string; amount: number }
 /** Fixed asset with straight-line depreciation. */
 export interface Asset {

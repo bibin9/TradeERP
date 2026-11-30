@@ -1161,3 +1161,6 @@ h4.mt { margin-top: 14px; }
 .kpi.kpi-static { cursor: default; }
 .checklist li.check-row { margin: 0; }
 .checklist { margin-left: 0; padding-left: 0; }
+.fx-box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.fx-box > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line, #e3e7ee); border-radius: 8px; }
+.fx-box b { font-size: 16px; }

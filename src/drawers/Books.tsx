@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { costCentres, HO } from '../lib/control'
+import { ForeignPanel } from './Fx'
 import { useApp } from '../lib/store'
 import { Drawer, Section, KV, StatusBadge, Field, DocStepper, AsideBlock, AsideRow } from '../components/ui'
 import { Btn, Postings, Actions } from './common'
@@ -33,6 +34,7 @@ export function BillView({ id }: { id: string }) {
           <Btn perm={['finance', 'post']} variant="primary" disabled={busy} onClick={() => act(d => releaseHold(d, b.id, user, note), `${b.no} released for payment.`)} data-testid="hold-release">Release for payment</Btn></div></div>}
       <KV items={[['Bill date', fmtDate(b.date)], ['Due date', fmtDate(b.dueDate)], ['Branch', idx.branches.get(b.branchId)?.name ?? ''], ['Description', b.memo || '—']]} />
       {po && <p><button className="link" onClick={() => openDrawer({ kind: 'po', id: po.id })}>Open {po.no}</button> · covers {b.receiptIds.length} goods receipt{b.receiptIds.length === 1 ? '' : 's'}</p>}
+      <ForeignPanel kind="bill" id={b.id} />
       {pays.length > 0 && <Section title="Payments">{pays.map(p => <div key={p.id} className="wh-row"><span><b>{p.no}</b> · {fmtDate(p.date)}</span><span>{fmtAED(p.allocations.find(a => a.docId === b.id)?.amount ?? 0)}</span></div>)}</Section>}
       <Section title="Finance posting"><Postings sourceId={b.id} /></Section>
       <History docId={b.id} />

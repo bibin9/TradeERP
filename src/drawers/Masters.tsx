@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CURRENCIES } from '../lib/currency'
 import { useApp } from '../lib/store'
 import { addAccount, addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty, UOMS } from '../lib/engine'
 import type { AccountType, Item, LeadStage, Party, Uom } from '../lib/types'
@@ -64,6 +65,7 @@ export function PartyForm({ type, id }: { type: 'customers' | 'suppliers'; id?: 
         <Field label="City / emirate"><input value={f.city} onChange={s('city')} /></Field>
         <Field label="TRN (VAT number)"><input value={f.trn} onChange={s('trn')} /></Field>
         <Field label="Credit terms (days)"><input type="number" min={0} value={f.creditDays} onChange={s('creditDays')} /></Field>
+        <Field label="Billing currency" hint="New invoices or bills for this party carry the day's rate"><select value={f.currency ?? ''} onChange={e => setF(x => ({ ...x, currency: e.target.value || undefined }))} data-testid="party-currency"><option value="">AED</option>{CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></Field>
         {type === 'customers' && <Field label="Credit limit (AED, 0 = none)"><input type="number" min={0} step={1000} value={f.creditLimit ?? 0} onChange={s('creditLimit')} data-testid="party-credit-limit" /></Field>}
         {type === 'customers' && <Field label="Price list"><select value={f.priceListId ?? ''} onChange={s('priceListId')} data-testid="party-price-list"><option value="">Standard selling</option>{(idx.data.priceLists ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Lead stage"><select value={f.stage} onChange={s('stage')}>{STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>}

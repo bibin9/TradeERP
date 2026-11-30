@@ -228,6 +228,12 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   - *Period close:* a checklist (bank reconciled, VAT returns filed, receipts billed, depreciation posted, claims
     decided, no draft transfers) and Close the books through a date. Nothing can then be dated on or before it,
     including bills, receipts, payments and journals, until Finance reopens with a reason kept in the audit log.
+  - *Multi-currency:* Finance › Currencies & Rates keeps AED rates by date for USD, EUR, GBP, CNY, INR, SAR and OMR
+    (dollar-pegged ones flagged). A customer or supplier can have a billing currency; its invoices and bills keep the
+    rate of their own date and show the amount in that currency (also on the printed tax invoice). Pay in CNY or
+    Receive in OMR on the document clears it at its own rate and books the realised difference to 4300. Exchange
+    Revaluation restates open foreign balances at a date to 4310 and reverses it the next day. Seeded: the Shenzhen
+    supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
 - **Module home pages:** Sales, Procurement, Inventory, Finance, CRM and HR open on a home page modelled on ERPNext
@@ -241,7 +247,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   HR) with a search. all 75 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** eight short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, People, Reports & setup), 51 steps
+- **Demo checklist with scripts:** eight short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, People, Reports & setup), 53 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

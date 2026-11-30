@@ -1,5 +1,6 @@
 /* Double-entry ledger for the demo. Every entry is derived from the posted records, so the books always tie to the documents.
-   Demo scope: simplified UAE VAT at 5%, no multi-currency, no period locks, no statutory formats. */
+   Demo scope: simplified UAE VAT at 5%; foreign-currency documents are kept in AED at their own rate. */
+import { fxTag } from './currency'
 import type { Account, Bill, Data, Payment } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
@@ -41,6 +42,8 @@ export const CHART: Account[] = [
   { code: '4000', name: 'Sales – Electrical Goods', type: 'Income', system: true },
   { code: '4100', name: 'Other Income', type: 'Income' },
   { code: '4200', name: 'Gain on Sale of Assets', type: 'Income', system: true },
+  { code: '4300', name: 'Exchange Gain / (Loss), Realised', type: 'Income', system: true },
+  { code: '4310', name: 'Exchange Gain / (Loss), Unrealised', type: 'Income', system: true },
   { code: '5000', name: 'Cost of Goods Sold', type: 'Expense', system: true },
   { code: '5100', name: 'Stock Adjustments (count differences)', type: 'Expense', system: true },
   { code: '6100', name: 'Warehouse Rent', type: 'Expense' },
@@ -313,7 +316,7 @@ export function createBillFromPO(d: Data, poId: string, p: { supplierRef: string
   assertVatOpen(d, date, 'The bill')
   const terms = sup?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: po.supplierId,
-    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no + (returned ? ` less returns ${prns.map(r => r.no).join(', ')}` : ''), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'goods' as const } : {}) }
+    branchId: d.warehouses.find(w => w.id === po.wh)?.branchId ?? 'BR-DXB', poId, receiptIds: open.map(r => r.id), memo: po.no + (returned ? ` less returns ${prns.map(r => r.no).join(', ')}` : ''), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'goods' as const } : {}), ...fxTag(d, sup, date) }
   for (const r of prns) { r.billId = bill.id; r.applied = 0 }
   // three-way match: compare the supplier's own invoice total with PO price × quantity received
   if (p.supplierTotal !== undefined && p.supplierTotal > 0) {
@@ -336,7 +339,7 @@ export function createExpenseBill(d: Data, p: { supplierId: string; supplierRef:
   assertVatOpen(d, date, 'The bill')
   const terms = sup?.creditDays ?? 30
   const bill: Bill = { id: uid('bill'), no: nextNo(d, 'BILL'), supplierRef: p.supplierRef.trim(), date, dueDate: addDays(date, terms), supplierId: p.supplierId, branchId: p.branchId ?? 'BR-DXB',
-    receiptIds: [], expenseAccount: p.account, memo: p.memo.trim(), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'services' as const } : {}) }
+    receiptIds: [], expenseAccount: p.account, memo: p.memo.trim(), net, vat, total: round2(net + vat), paid: 0, ...(rcm ? { rcm: 'services' as const } : {}), ...fxTag(d, sup, date) }
   d.bills.push(bill)
   return bill
 }
