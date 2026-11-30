@@ -22,7 +22,7 @@ export function EmployeeView({ id }: { id: string }) {
       aside={<>
         <AsideBlock title="Monthly pay"><AsideRow label="Basic">{fmtAED(e.basic)}</AsideRow><AsideRow label="Housing">{fmtAED(e.housing)}</AsideRow><AsideRow label="Transport">{fmtAED(e.transport)}</AsideRow><AsideRow label="Other">{fmtAED(e.other)}</AsideRow><AsideRow label="Total">{fmtAED(fixedPay(e))}</AsideRow></AsideBlock>
         <AsideBlock title="End of service (estimate)"><AsideRow label="Service">{g.years.toFixed(1)} years</AsideRow><AsideRow label="Gratuity days">{g.days}</AsideRow><AsideRow label="Amount today">{fmtAED(g.amount)}</AsideRow></AsideBlock>
-        <AsideBlock title="WPS salary account"><AsideRow label="Bank">{e.bank}</AsideRow><AsideRow label="IBAN">{e.iban}</AsideRow><AsideRow label="Personal ID">{e.laborCardNo}</AsideRow></AsideBlock>
+        <AsideBlock title="WPS salary account">{e.payMethod === 'card' ? <><AsideRow label="Paid to">Payroll card</AsideRow><AsideRow label="Card">••••{e.cardNo?.slice(-4)}</AsideRow></> : <><AsideRow label="Bank">{e.bank}</AsideRow><AsideRow label="IBAN">{e.iban}</AsideRow></>}<AsideRow label="Personal ID">{e.laborCardNo}</AsideRow><AsideRow label="Visa">{e.visaType ?? 'Employment'}</AsideRow></AsideBlock>
       </>}
       footer={<Actions><Btn perm={['hr', 'create']} onClick={() => openDrawer({ kind: 'leave-new', empId: e.id })}>Request leave</Btn></Actions>}>
       <KV items={[['Nationality', e.nationality], ['Joined', fmtDate(e.joinDate)], ['Email', e.email], ['Phone', e.phone], ['Annual leave left', `${e.leaveBalance} days`], ['Salary advance outstanding', fmtAED(e.advance)]]} />

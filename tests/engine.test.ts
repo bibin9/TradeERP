@@ -648,3 +648,47 @@ test('estimation: build-up with wastage, labour and subcontract; free issue drop
   assert.deepEqual(d.materialRequests.find(m => m.id === r.mrId)!.lines.map(x => x.sku).sort(), E.takeOff(d, r).filter(x => x.short > 0).map(x => x.sku).sort())
   assert.ok((d.tasks ?? []).some(x => x.projectId === pr.id && x.title === 'Electrical'))
 })
+
+test('UAE workforce: final settlement by reason, notice, leave and advance; posting balances the books; payroll cards in the SIF; mission visas renew once', async () => {
+  const W = await import('../src/lib/eos')
+  const { sifFile } = await import('../src/lib/hr')
+  const { journalFor, trialBalance } = await import('../src/lib/accounting')
+  const d = seedData()
+  const e = d.employees.find(x => x.id === 'e2')!
+  Object.assign(e, { joinDate: '2020-01-01', basic: 6000, housing: 2000, transport: 1000, other: 0, leaveBalance: 10, advance: 500 })
+  const base = { lastDay: '2026-11-30', noticeDays: 30, noticeServed: 30, unpaidDays: 0, daysUnpaidThisMonth: 0, airTicket: 0, otherDeductions: 0 }
+  const res = W.computeSettlement(d, e.id, { ...base, reason: 'Resignation' })
+  const term = W.computeSettlement(d, e.id, { ...base, reason: 'Termination' })
+  const grat = (r: typeof res) => r.lines.find(l => l.label === 'End-of-service gratuity')!.amount
+  assert.equal(grat(res), grat(term), 'same gratuity for resignation and termination')
+  assert.equal(grat(W.computeSettlement(d, e.id, { ...base, reason: 'Dismissal (Article 44)' })), 0)
+  assert.equal(res.lines.find(l => l.label === 'Leave encashment')!.amount, 2000)
+  // resigning without serving notice costs the employee; terminating without notice costs the employer
+  const r2 = W.computeSettlement(d, e.id, { ...base, reason: 'Resignation', noticeServed: 20 })
+  assert.equal(r2.lines.find(l => l.label === 'Notice shortfall recovered')!.amount, -3000)
+  const t2 = W.computeSettlement(d, e.id, { ...base, reason: 'Termination', noticeServed: 0 })
+  assert.equal(t2.lines.find(l => l.label === 'Pay in lieu of notice')!.amount, 9000)
+  assert.throws(() => W.computeSettlement(d, e.id, { ...base, reason: 'Resignation', noticeDays: 10 }), /30 and 90/)
+  // unpaid leave shortens service
+  assert.ok(grat(W.computeSettlement(d, e.id, { ...base, reason: 'Resignation', unpaidDays: 365 })) < grat(res))
+  const s = W.postSettlement(d, e.id, { ...base, reason: 'Resignation', daysUnpaidThisMonth: 10 }, 'u5')
+  assert.equal(e.status, 'Left'); assert.equal(e.advance, 0)
+  W.paySettlement(d, s.id, '1110', 'u2')
+  let idx = buildIndex(d)
+  assert.ok(trialBalance(idx, journalFor(idx), today()).balanced, 'books balance')
+  assert.throws(() => W.postSettlement(d, e.id, { ...base, reason: 'Resignation' }, 'u5'), /already left/)
+  // payroll card: the card account and the agent routing go into the WPS file
+  const w = d.employees.find(x => x.id === 'e8')!
+  W.issuePayrollCard(d, w.id, 'ratibi', 'u5')
+  const run = d.payrolls.find(r => r.lines.some(l => l.empId === w.id))!
+  const edr = sifFile(d, run).split('\n').find(l => l.includes(w.laborCardNo))!
+  assert.ok(edr.includes(w.cardNo!) && edr.includes('803500001'))
+  assert.throws(() => W.payToBank(d, w.id, 'GB00123', 'u5'), /AE followed by 21/)
+  // mission visa
+  const pr = d.projects!.find(p => p.status === 'Open')!
+  W.startMission(d, 'e14', { projectId: pr.id, start: '2026-11-01' }, 'u5')
+  assert.equal(d.employees.find(x => x.id === 'e14')!.visaExpiry, '2027-01-29')
+  W.renewMission(d, 'e14', 'u5')
+  assert.throws(() => W.renewMission(d, 'e14', 'u5'), /only once/)
+  idx = buildIndex(d)
+})

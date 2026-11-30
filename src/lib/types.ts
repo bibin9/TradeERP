@@ -160,6 +160,7 @@ export interface Data {
   workflows?: import('./customize').Workflow[]; wfStates?: Record<string, import('./customize').WFState>
   portalUsers?: import('./portal').PortalUser[]
   estimates?: import('./estimate').Estimate[]
+  settlements?: import('./eos').Settlement[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
@@ -180,6 +181,10 @@ export interface Employee {
   basic: number; housing: number; transport: number; other: number
   visaExpiry: string; eidExpiry: string; passportExpiry: string; laborCardNo: string
   bank: string; iban: string; routingCode: string; leaveBalance: number; advance: number
+  /** Visa kind; mission (project) permits run 90 days, renewable once. */
+  visaType?: 'Employment' | 'Mission' | 'Own visa' | 'National'; missionProjectId?: string; missionStart?: string; missionRenewed?: boolean
+  /** Salary paid to a bank account or a prepaid payroll card through a WPS agent. */
+  payMethod?: 'bank' | 'card'; cardProvider?: import('./eos').CardProvider; cardNo?: string
 }
 export type LeaveType = 'Annual' | 'Sick' | 'Unpaid'
 export type LeaveStatus = 'Requested' | 'Approved' | 'Rejected'

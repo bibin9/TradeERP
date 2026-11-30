@@ -236,6 +236,16 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **UAE workforce pack (HR, UAE country pack):** reuses the White & Bright ERP settlement and WPS rules.
+  *Final settlement* (HR › End of Service): gratuity on basic pay by calendar-anniversary service with unpaid
+  leave taken off (the same for resignation and termination under the 2021 law; forfeited on dismissal under
+  Article 44), salary for days worked, leave encashment on basic, notice of 30 to 90 days with pay in lieu when the
+  employer cuts it short or a recovery when the employee does, air ticket, advance and other deductions. Posting
+  books gratuity against the end-of-service provision and the rest through salaries, marks the employee as left,
+  and Finance pays it from the bank. *Payroll cards* (HR › Payroll): staff without a bank account are paid to a
+  prepaid card through a WPS agent; the card account and the agent's routing code go into the same SIF file.
+  *Mission visas* (HR › Visas & Documents): 90-day project permits tied to the project, renewable once, with
+  days-left warnings.
 - **Estimates & BOQ (Projects › Estimates & BOQ, contracting companies):** follows the White & Bright ERP
   estimation requirements, with ideas from ERPNext's Opportunity, Quotation and Project costing. A bill of quantities
   by section (MEP: electrical, plumbing, HVAC, fire; fit-out; steel fabrication) in m, m², No, Ton, Lot or Point.

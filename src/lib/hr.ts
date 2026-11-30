@@ -1,3 +1,4 @@
+import { wpsAccount } from './eos'
 import { endOfService } from './country'
 /* HR and payroll for the demo. UAE-style rules, simplified: not a substitute for a payroll provider or legal advice. */
 import type { Attendance, Data, Employee, LeaveRequest, LeaveType, PayrollLine, PayrollRun } from './types'
@@ -155,7 +156,8 @@ export function sifFile(d: Data, r: PayrollRun, now = new Date()) {
   for (const l of r.lines) {
     const e = d.employees.find(x => x.id === l.empId)!
     const fixed = round2(l.basic + l.housing + l.transport + l.other - l.absenceDeduction - l.advanceDeduction)
-    lines.push(['EDR', e.laborCardNo, e.routingCode, e.iban, ms, me, String(workingDays(ms, me) - l.unpaidDays), fixed.toFixed(2), l.overtime.toFixed(2), String(l.unpaidDays)].join(','))
+    const acct = wpsAccount(e)
+    lines.push(['EDR', e.laborCardNo, acct.routing, acct.account, ms, me, String(workingDays(ms, me) - l.unpaidDays), fixed.toFixed(2), l.overtime.toFixed(2), String(l.unpaidDays)].join(','))
   }
   const total = round2(r.lines.reduce((s, l) => s + l.net, 0))
   const hhmm = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`

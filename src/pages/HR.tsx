@@ -7,8 +7,10 @@ import { DensityToggle, InlineNumber } from '../components/TableBits'
 import { Kpi } from '../components/Kpi'
 import { docAlerts, fixedPay, gratuity, monthOf, monthEnd, attendanceFor, setAttendance, decideLeave, createPayroll, runTotals, onLeave, prevMonth, workingDays, monthStart, leaveDaysIn } from '../lib/hr'
 import { monthName } from '../lib/accounting'
+import { countryOf } from '../lib/country'
 import { fmtAED, fmtAEDShort, fmtDate, today, cx } from '../lib/util'
 import { DemoScope } from './Finance'
+import { FinalSettlement, SalaryAccounts, MissionVisas } from './Workforce'
 
 const HRNote = () => <DemoScope>Demo scope: UAE-style payroll, leave and gratuity rules are simplified for illustration. Check current MOHRE rules and your WPS agent's file format before real use.</DemoScope>
 
@@ -73,6 +75,7 @@ export function Documents() {
         highlight={r => r.days < 15}
         cols={[{ key: 'no', label: 'No.' }, { key: 'name', label: 'Employee' }, { key: 'doc', label: 'Document' }, { key: 'date', label: 'Expires', type: 'date' },
           { key: 'days', label: 'Days left', type: 'num', render: r => <b className={r.days < 15 ? 'neg' : ''}>{r.days < 0 ? `Expired (${-r.days})` : r.days}</b> }, { key: 'nationality', label: 'Nationality' }, { key: 'branch', label: 'Branch' }]} /></div>
+      <MissionVisas />
     </div>
   )
 }
@@ -146,6 +149,7 @@ export function PayrollPage() {
         cols={[{ key: 'no', label: 'Run' }, { key: 'month', label: 'Month' }, { key: 'people', label: 'Employees', type: 'num' }, { key: 'gross', label: 'Gross pay', type: 'aed', total: true }, { key: 'deductions', label: 'Deductions', type: 'aed', total: true },
           { key: 'net', label: 'Net pay', type: 'aed', total: true }, { key: 'gratuity', label: 'Gratuity accrued', type: 'aed', total: true }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status === 'Approved' ? 'Confirmed' : r.status === 'Paid' ? 'Paid' : 'Draft'} /> }, { key: 'paidOn', label: 'Paid on', type: 'date' }]} /></div>
       {!can('finance', 'post') && <p className="muted small">Your role can prepare payroll. Approval and payment need a Finance Manager or the Owner.</p>}
+      <SalaryAccounts />
       <HRNote />
     </div>
   )
@@ -159,10 +163,11 @@ export function Gratuity() {
   const provision = idx.data.payrolls.filter(r => r.status !== 'Draft').reduce((s, r) => s + runTotals(r).gratuity, 0)
   return (
     <div>
-      <PageHeader title="End of Service" subtitle={<span className="muted">Gratuity estimate per employee as of today: 21 days of basic pay per year for the first five years, 30 days after, none before one year, capped at two years' pay.</span>} />
+      <PageHeader title="End of Service" subtitle={<span className="muted">{countryOf(idx.data.company).payroll.eos?.rule ?? 'No statutory end-of-service benefit in this country.'}</span>} />
       <div className="mini-stats fin-stats"><div><small>Estimated liability today</small><b data-testid="eosb-total">{fmtAED(total)}</b></div><div><small>Provision booked through payroll</small><b>{fmtAED(provision)}</b></div><div><small>Gap to book</small><b>{fmtAED(total - provision)}</b></div></div>
       <div className="card table-card"><DataTable rows={rows} onRowClick={r => openDrawer({ kind: 'employee', id: r._id })}
         cols={[{ key: 'name', label: 'Employee' }, { key: 'joinDate', label: 'Joined', type: 'date' }, { key: 'years', label: 'Years of service', type: 'num' }, { key: 'basic', label: 'Basic salary', type: 'aed' }, { key: 'days', label: 'Gratuity days', type: 'num' }, { key: 'amount', label: 'Gratuity estimate', type: 'aed', total: true }]} /></div>
+      <FinalSettlement />
       <HRNote />
     </div>
   )

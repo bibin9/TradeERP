@@ -649,7 +649,7 @@ test('KPIs settle on their final values and density applies to every table', asy
   await expect(page.getByTestId('density-comfortable')).toHaveAttribute('aria-pressed', 'true')
   // count-up ends on the same figure the data gives
   await page.goto('/#/hr/employees')
-  await expect(page.getByTestId('hr-headcount')).toContainText('14')
+  await expect(page.getByTestId('hr-headcount')).toContainText('16')
 })
 
 test('smarter tables: hover actions and inline edit of price and reorder level', async ({ page }, info) => {
@@ -1539,4 +1539,28 @@ test('estimation: BOQ build-up, subcontract choice, margin gate needs the owner,
   await expect(page.getByTestId('est-summary')).toContainText('Material take-off')
   await expect(page.getByTestId('est-sell')).not.toHaveText('AED 0.00')
   await shot(page, `139-estimate-new-${info.project.name}`)
+})
+
+test('UAE workforce: final settlement preview and posting, payroll cards in WPS, mission visa renewal', async ({ page }, info) => {
+  await page.goto('/#/hr/gratuity')
+  await page.getByTestId('fs-emp').selectOption('e8')
+  await page.getByTestId('fs-noticeServed').fill('20')
+  await expect(page.getByTestId('fs-preview')).toContainText('Notice shortfall recovered')
+  await page.getByTestId('fs-reason').selectOption('Termination')
+  await expect(page.getByTestId('fs-preview')).toContainText('Pay in lieu of notice')
+  await page.getByTestId('fs-net').scrollIntoViewIfNeeded()
+  await shot(page, `140-final-settlement-${info.project.name}`)
+  await page.getByTestId('fs-post').click()
+  await expect(page.getByRole('row', { name: /FS-0001/ })).toContainText('Termination')
+  await page.goto('/#/hr/payroll')
+  await expect(page.getByRole('row', { name: /Imran Qureshi/ })).toContainText('Payroll card')
+  await page.getByTestId('sa-card-e3').selectOption('c3')
+  await expect(page.getByRole('row', { name: /Yousuf Rahman/ })).toContainText('C3Pay')
+  await shot(page, `141-payroll-cards-${info.project.name}`)
+  await page.goto('/#/hr/documents')
+  const row = page.getByTestId('doc-alerts').locator('..').getByRole('row', { name: /Bishnu Gurung.*PRJ-/ })
+  await expect(row).toContainText('PRJ-')
+  await page.getByTestId('mv-renew-emp-m1').click()
+  await expect(row).toContainText('Renewed once')
+  await shot(page, `142-mission-visas-${info.project.name}`)
 })
