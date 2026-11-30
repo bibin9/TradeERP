@@ -10,7 +10,7 @@ import type { AppUser, PermAction, Role } from './types'
 
 export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: { id: string; label: string }[] }[] = [
   { id: 'reports', label: 'Reports', optional: false, pages: [
-    { id: 'insights', label: 'Company Insights' }, { id: 'overview', label: 'Dashboard' }, { id: 'stock-valuation', label: 'Stock on Hand & Valuation' },
+    { id: 'insights', label: 'Company Insights' }, { id: 'overview', label: 'Dashboard' }, { id: 'approvals', label: 'Approvals' }, { id: 'stock-valuation', label: 'Stock on Hand & Valuation' },
     { id: 'ledger', label: 'Stock Movement Ledger' }, { id: 'in-transit', label: 'Stock in Transit' }, { id: 'low-stock', label: 'Low Stock' },
     { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
     { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },
@@ -27,7 +27,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'employees', label: 'Employees' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' },
     { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'gratuity', label: 'End of Service' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
-  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'demo', label: 'Sample Data' }] },
+  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
 export const moduleById = (id: ModuleId) => MODULES.find(m => m.id === id)!
 export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
@@ -90,7 +90,7 @@ interface Ctx {
   data: Data; idx: Index; prefs: Prefs; views: SavedView[]
   route: Route; navigate: (r: Route) => void
   drawers: DrawerSpec[]; openDrawer: (d: DrawerSpec, replace?: boolean) => void; closeDrawer: () => void; closeAllDrawers: () => void
-  act: (fn: (d: Data) => unknown, ok?: string) => boolean
+  act: (fn: (d: Data) => unknown, ok?: string | (() => string)) => boolean
   setPrefs: (fn: (p: Prefs) => Prefs) => void
   setViews: (fn: (v: SavedView[]) => SavedView[]) => void
   reportState: Record<string, ReportState>; setReportState: (id: string, fn: (s: ReportState) => ReportState) => void
@@ -170,7 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts(t => [...t.slice(-1), { id, kind, text }])
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), kind === 'err' ? 6000 : 3800)
   }, [])
-  const act = useCallback((fn: (d: Data) => unknown, ok?: string) => {
+  const act = useCallback((fn: (d: Data) => unknown, ok?: string | (() => string)) => {
     const draft = structuredClone(dataRef.current)
     try {
       fn(draft)
@@ -182,7 +182,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setData(draft)
     // brief cool-down so a double click cannot hit the next posting button that replaces this one
     setBusy(true); setTimeout(() => setBusy(false), 700)
-    if (ok) toast('ok', ok)
+    if (ok) toast('ok', typeof ok === 'function' ? ok() : ok)
     return true
   }, [toast])
   const navigate = useCallback((r: Route) => {

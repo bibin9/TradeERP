@@ -200,7 +200,7 @@ export function SalesFunnel({ from, to, branch, testid = 'funnel' }: { from: str
   const steps = useMemo(() => {
     const whs = new Set(whInScope(idx, branch, 'all').map(w => w.id))
     const enq = idx.data.enquiries.filter(e => e.date >= from && e.date <= to && whs.has(e.wh))
-    const quotes = enq.map(e => idx.data.quotations.find(q => q.id === e.quoteId)).filter(Boolean) as typeof idx.data.quotations
+    const quotes = (enq.map(e => idx.data.quotations.find(q => q.id === e.quoteId)).filter(Boolean) as typeof idx.data.quotations).filter(q => q.status !== 'Draft' && q.status !== 'Awaiting approval')
     const sos = quotes.map(q => idx.data.salesOrders.find(so => so.id === q.soId)).filter(Boolean) as typeof idx.data.salesOrders
     const invs = sos.map(so => idx.data.invoices.find(i => i.id === so.invoiceId)).filter(Boolean) as typeof idx.data.invoices
     const paid = invs.filter(i => invoiceBalance(i) <= 0)

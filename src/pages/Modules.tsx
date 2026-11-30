@@ -154,7 +154,7 @@ function Quotations() {
   const decided = all.filter(q => q.status !== 'Sent')
   const winRate = decided.length ? decided.filter(q => q.status === 'Accepted').length / decided.length : 0
   return <ListPage title="Quotations" sub={`Quotes sent to customers. Accepting one creates the sales order with the same lines. Win rate ${Math.round(winRate * 100)}% of decided quotes.`} rows={rows} onRow={r => openDrawer({ kind: 'quote', id: r._id })}
-    tabs={{ value: tab, set: setTab, options: ['Sent', 'Accepted', 'Declined', 'Expired', 'All'] }}
+    tabs={{ value: tab, set: setTab, options: ['Draft', 'Awaiting approval', 'Sent', 'Accepted', 'Declined', 'Expired', 'All'] }}
     actions={<Btn perm={['sales', 'create']} icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'enquiry-new' })}>New enquiry</Btn>}
     cols={[{ key: 'no', label: 'Quotation' }, { key: 'date', label: 'Issued', type: 'date' }, { key: 'valid', label: 'Valid until', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'owner', label: 'Owner' },
       { key: 'value', label: 'Net value', type: 'aed', total: true }, { key: 'enquiry', label: 'Enquiry' }, { key: 'so', label: 'Sales order' }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />

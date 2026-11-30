@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send } from 'lucide-react'
 import { useApp, useScope, defaultFilters } from '../lib/store'
 import { recordPayment, unbilledReceipts } from '../lib/accounting'
-import { createTransfer, dispatchTransfer, receiveTransfer, createPO, receivePO, createSO, deliverSO, key, suggestQty, avgCostAsOf, invoiceBalance, VAT_RATE } from '../lib/engine'
+import { createTransfer, dispatchTransfer, receiveTransfer, receivePO, createSO, deliverSO, key, suggestQty, avgCostAsOf, invoiceBalance, VAT_RATE } from '../lib/engine'
 import { Drawer, StatusBadge, KV, Field, Section, Badge, DocStepper, AsideBlock, AsideRow, type DocNav } from '../components/ui'
 import type { DrawerSpec } from '../lib/store'
 import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
+import { ApprovalBox, History } from '../components/Approvals'
+import { audit, createPOWithApproval } from '../lib/approvals'
 import { addDays, cx, fmtAED, fmtDate, fmtQty, round2, today } from '../lib/util'
 
 function useStock() {
@@ -268,7 +270,7 @@ export function TransferView({ id }: { id: string }) {
 
 /* =================== PURCHASE ORDER =================== */
 export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: number } }) {
-  const { idx, prefs, act, openDrawer } = useApp()
+  const { idx, prefs, act, openDrawer, user } = useApp()
   const st = useStock()
   const supFor = (sku?: string) => idx.data.pos.slice().reverse().find(p => p.lines.some(l => l.sku === sku))?.supplierId ?? idx.data.suppliers[0]?.id
   const [supplierId, setSup] = useState(supFor(preset?.sku) ?? '')
@@ -279,7 +281,8 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
   const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
   const save = () => {
     let id = ''
-    if (act(d => { id = createPO(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0 })) }).id }, 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
+    let waiting = false
+    if (act(d => { const po = createPOWithApproval(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0 })) }, user.id); id = po.id; waiting = po.status === 'Awaiting approval' }, () => waiting ? 'Purchase order sent for approval.' : 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
   }
   return (
     <Drawer wide title="New purchase order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['procurement', 'create']} variant="primary" onClick={save}>Issue purchase order</Btn></Actions>}>
@@ -295,12 +298,12 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
 }
 
 export function POView({ id }: { id: string }) {
-  const { idx, act, openDrawer, busy } = useApp()
+  const { idx, act, openDrawer, busy, user } = useApp()
   const po = idx.data.pos.find(x => x.id === id)
   const nav = useDocNav('Purchase order', idx.data.pos, id, 'po')
   const [rec, setRec] = useState<Record<string, number>>({})
   if (!po) return <Drawer title="Purchase order not found"><p>This order no longer exists.</p></Drawer>
-  const canReceive = po.status !== 'Received'
+  const canReceive = po.status !== 'Received' && po.status !== 'Awaiting approval'
   const q = (sku: string, rem: number) => rec[sku] ?? rem
   const net = po.lines.reduce((s, l) => s + l.qty * l.cost, 0)
   const overdue = canReceive && po.expected < today()
@@ -308,6 +311,7 @@ export function POView({ id }: { id: string }) {
   return (
     <Drawer wide nav={nav} title={<>{po.no} <StatusBadge status={po.status} />{overdue && <Badge tone="red">Overdue</Badge>}</>}
       head={<DocStepper steps={[
+        ...(po.approvalId ? [{ label: 'Approved', sub: po.status === 'Awaiting approval' ? 'Waiting' : 'Done', state: po.status === 'Awaiting approval' ? 'current' as const : 'done' as const }] : []),
         { label: 'Ordered', sub: fmtDate(po.date), state: 'done' },
         { label: 'Partly received', sub: po.receipts.length ? fmtDate(po.receipts[0].date) : `Expected ${fmtDate(po.expected)}`, state: po.receipts.length ? 'done' : 'current' },
         { label: 'Fully received', sub: po.status === 'Received' ? fmtDate(po.receipts.at(-1)!.date) : `${fmtQty(rcv)} of ${fmtQty(ord)} units`, state: po.status === 'Received' ? 'done' : po.receipts.length ? 'current' : 'todo' },
@@ -325,7 +329,8 @@ export function POView({ id }: { id: string }) {
           <AsideRow label="Still to receive">{fmtAED(po.lines.reduce((a, l) => a + (l.qty - l.received) * l.cost, 0))}</AsideRow>
         </AsideBlock>
       </>} subtitle={<>{idx.suppliers.get(po.supplierId)?.name} · deliver to {idx.whs.get(po.wh)?.name} · ordered {fmtDate(po.date)} · expected {fmtDate(po.expected)}</>}
-      footer={canReceive ? <Actions><Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))), `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn></Actions> : undefined}>
+      footer={canReceive ? <Actions><Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => { receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))); audit(d, user.id, po.id, po.no, 'Goods received', po.receipts.at(-1)?.no) }, `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn></Actions> : undefined}>
+      {po.approvalId && <ApprovalBox approvalId={po.approvalId} />}
       <Section title="Lines">
         <table className="dt">
           <thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Received</th><th className="num">Remaining</th><th className="num">Unit cost</th><th className="num">Line value</th>{canReceive && <th className="num">Receive now</th>}</tr></thead>
@@ -351,19 +356,20 @@ export function POView({ id }: { id: string }) {
           : !idx.data.bills.some(b => b.poId === po.id) && <p className="muted small">Bills can be recorded once goods are received.</p>}
       </Section>
       <Section title="Finance posting (illustrative)"><Postings sourceId={po.id} /></Section>
+      <History docId={po.id} />
     </Drawer>
   )
 }
 
 /* =================== SALES ORDER =================== */
 export function SONew() {
-  const { idx, prefs, act, openDrawer } = useApp()
+  const { idx, prefs, act, openDrawer, user } = useApp()
   const st = useStock()
   const [customerId, setCust] = useState('')
   const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : idx.data.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
   const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
-  const save = () => { let id = ''; if (act(d => { id = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }).id }, 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  const save = () => { let id = ''; if (act(d => { const so = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }); id = so.id; audit(d, user.id, so.id, so.no, 'Created') }, 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
   return (
     <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save}>Confirm sales order</Btn></Actions>}>
       <div className="form-grid">
@@ -376,7 +382,7 @@ export function SONew() {
   )
 }
 export function SOView({ id }: { id: string }) {
-  const { idx, act, openDrawer, busy } = useApp()
+  const { idx, act, openDrawer, busy, user } = useApp()
   const so = idx.data.salesOrders.find(x => x.id === id)
   const nav = useDocNav('Sales order', idx.data.salesOrders, id, 'so')
   if (!so) return <Drawer title="Sales order not found"><p>This order no longer exists.</p></Drawer>
@@ -406,7 +412,7 @@ export function SOView({ id }: { id: string }) {
         </AsideBlock>
       </>} subtitle={<>{idx.customers.get(so.customerId)?.name} · ship from {idx.whs.get(so.wh)?.name} · ordered {fmtDate(so.date)}</>}
       footer={<Actions>
-        {so.status === 'Confirmed' && <Btn perm={['sales', 'post']} variant="primary" icon={<Truck size={16} />} disabled={busy} data-testid="so-deliver" onClick={() => act(d => deliverSO(d, so.id), 'Delivery confirmed. Stock issued and invoice raised.')}>Confirm delivery</Btn>}
+        {so.status === 'Confirmed' && <Btn perm={['sales', 'post']} variant="primary" icon={<Truck size={16} />} disabled={busy} data-testid="so-deliver" onClick={() => act(d => { const inv = deliverSO(d, so.id); audit(d, user.id, so.id, so.no, 'Delivered and invoiced', inv.no) }, 'Delivery confirmed. Stock issued and invoice raised.')}>Confirm delivery</Btn>}
         {inv && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'invoice', id: inv.id })}>Open invoice {inv.no}</Btn>}
       </Actions>}>
       <Section title="Lines">
@@ -416,6 +422,7 @@ export function SOView({ id }: { id: string }) {
         {so.delivery ? <p className="small">Delivered on {fmtDate(so.delivery.date)} under <b>{so.delivery.no}</b>. The issue appears in the Stock Movement Ledger.</p> : <p className="muted small">Confirmed orders reserve stock, reducing available quantity until delivery.</p>}
       </Section>
       <Section title="Finance posting (illustrative)"><Postings sourceId={so.id} /></Section>
+      <History docId={so.id} />
     </Drawer>
   )
 }

@@ -9,6 +9,7 @@ import { Overview } from './reports/Overview'
 import { Insights } from './reports/Insights'
 import { ReportView } from './reports/ReportView'
 import { reportById } from './reports/defs'
+import { ApprovalsPage, AuditLog } from './pages/Approvals'
 import { ModulePage } from './pages/Modules'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
 import { UsersRoles } from './pages/Users'
@@ -28,9 +29,9 @@ function Main() {
   else if (route.module === 'reports') {
     const rp = route.page ?? defaultPage('reports')
     page = rp === 'insights' ? (can('finance', 'view') ? <Insights /> : <EmptyState art="lock" title="No access">Company Insights includes receivables, payables and margin, so it needs view access to Finance. Your role ({role.name}) has its own dashboard under Reports.</EmptyState>)
-      : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
+      : rp === 'approvals' ? <ApprovalsPage /> : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
   }
-  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : <CompanySettings />
+  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : <CompanySettings />
   else page = <ModulePage key={route.module + route.page} route={route} />
   return (
     <div className={cx('app', mobile ? 'mobile-layout' : prefs.navLayout === 'top' ? 'top-layout' : (prefs.sidebarCollapsed || prefs.presentation) && 'sb-collapsed', prefs.density === 'compact' && 'dense')}>

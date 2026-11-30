@@ -3,6 +3,7 @@ import { ENQUIRY_SOURCES } from './types'
 import { seedRoles, seedUsers } from './access'
 import { CHART } from './accounting'
 import { seedPeopleAndBooks } from './seedBooks'
+import { defaultApprovalRules, seedApprovals } from './approvals'
 import { addDays, mulberry32, round2, today } from './util'
 import { createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
@@ -54,7 +55,7 @@ export function emptyData(): Data {
   return {
     version: DATA_VERSION, seededOn: today(),
     company: { name: 'Marwa Coast Trading', legalName: 'Marwa Coast Trading LLC', trn: '100458270300003', address: 'Warehouse 14, Al Qusais Industrial Area 2, Dubai, UAE',
-      phone: '+971 4 555 0100', email: 'accounts@marwacoast.example', currency: 'AED', vatRate: 0.05, fiscalYearStart: '01-01', docFooter: 'Thank you for your business.' },
+      phone: '+971 4 555 0100', email: 'accounts@marwacoast.example', currency: 'AED', vatRate: 0.05, fiscalYearStart: '01-01', docFooter: 'Thank you for your business.', approvals: defaultApprovalRules() },
     branches: [
       { id: 'BR-DXB', code: 'DXB', name: 'Dubai', city: 'Dubai' },
       { id: 'BR-SHJ', code: 'SHJ', name: 'Sharjah', city: 'Sharjah' },
@@ -69,7 +70,7 @@ export function emptyData(): Data {
     items: ITEMS.map(i => ({ ...i })),
     accounts: CHART.map(a => ({ ...a })),
     customers: CUSTOMERS.map(c => ({ ...c })), suppliers: SUPPLIERS.map(s => ({ ...s })),
-    pos: [], transfers: [], salesOrders: [], invoices: [], enquiries: [], quotations: [], openings: [], deals: [], roles: seedRoles(), users: seedUsers(), movements: [],
+    pos: [], transfers: [], salesOrders: [], invoices: [], enquiries: [], quotations: [], approvals: [], audit: [], openings: [], deals: [], roles: seedRoles(), users: seedUsers(), movements: [],
     employees: [], leaves: [], attendance: [], payrolls: [], bills: [], payments: [], journals: [], bankRecs: {},
     counters: { C: 10, S: 4 }, seq: 0,
   }
@@ -234,6 +235,7 @@ export function seedData(): Data {
     else inv.paid = r < 0.15 ? inv.total : 0
   }
   seedPeopleAndBooks(d, T, rnd)
+  seedApprovals(d, T)
   return d
 }
 

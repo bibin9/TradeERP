@@ -7,13 +7,15 @@ import { billBalance, monthName } from '../lib/accounting'
 import { useApp, type Route } from '../lib/store'
 import { invoiceBalance, lowStock, whInScope, dealValue } from '../lib/engine'
 import { daysBetween, fmtAED, today } from '../lib/util'
+import { pendingFor, userName } from '../lib/approvals'
+import { ShieldCheck } from 'lucide-react'
 
 interface Note { id: string; icon: React.ReactNode; tone: string; title: string; detail: string; go: () => void }
 const SEEN = 'qanat.seenAlerts'
 
 /** Alerts worked out from the records, filtered by what the signed-in role may see. */
 export function Notifications() {
-  const { idx, prefs, can, navigate, openDrawer, setReportState } = useApp()
+  const { idx, prefs, can, navigate, openDrawer, setReportState, user } = useApp()
   const [open, setOpen] = useState(false)
   const [seen, setSeen] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(SEEN) || '[]') } catch { return [] } })
   const ref = useRef<HTMLDivElement>(null)
@@ -28,6 +30,7 @@ export function Notifications() {
   const notes = useMemo(() => {
     const t = today(), out: Note[] = []
     const whs = new Set(whInScope(idx, prefs.branch, 'all').map(w => w.id))
+    for (const a of pendingFor(idx.data, user)) out.push({ id: `apr-${a.id}`, icon: <ShieldCheck size={16} />, tone: 'blue', title: `${a.docNo} needs your approval`, detail: `${userName(idx.data, a.requestedBy)} · ${a.reasons[0]}`, go: () => openDrawer(a.kind === 'quote' ? { kind: 'quote', id: a.docId } : { kind: 'po', id: a.docId }) })
     if (can('inventory', 'view')) {
       for (const l of lowStock(idx, whs)) out.push({ id: `low-${l.sku}-${l.wh}`, icon: <PackageSearch size={16} />, tone: 'red', title: `${l.sku} low at ${idx.whs.get(l.wh)?.name.replace(' Warehouse', '')}`, detail: `${l.available} available, reorder level ${l.reorder}`, go: () => report('low-stock') })
       for (const tr of idx.data.transfers) if (tr.dispatch && tr.status !== 'Received' && (whs.has(tr.toWh) || whs.has(tr.fromWh)) && daysBetween(tr.dispatch.date, t) >= 2)
@@ -52,7 +55,7 @@ export function Notifications() {
       out.push({ id: `bill-${b.id}`, icon: <Receipt size={16} />, tone: 'amber', title: `${b.no} overdue to supplier`, detail: `${idx.suppliers.get(b.supplierId)?.name} · ${fmtAED(billBalance(b))}`, go: () => openDrawer({ kind: 'bill', id: b.id }) })
     return out
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idx, prefs.branch, can])
+  }, [idx, prefs.branch, can, user])
   const unread = notes.filter(n => !seen.includes(n.id)).length
   const markAll = () => { const ids = notes.map(n => n.id); setSeen(ids); try { localStorage.setItem(SEEN, JSON.stringify(ids)) } catch { /* ignore */ } }
   return (

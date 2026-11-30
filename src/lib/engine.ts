@@ -126,6 +126,7 @@ export function receivePO(d: Data, id: string, lines: DocLine[], date = today())
   dRef = d
   const po = d.pos.find(x => x.id === id) ?? fail('Purchase order not found.')
   if (po.status === 'Received') fail(`${po.no} is already fully received. Duplicate posting was blocked.`)
+  if (po.status === 'Awaiting approval') fail(`${po.no} is waiting for approval. Goods cannot be received against it yet.`)
   const rec = lines.filter(l => l.qty > 0)
   if (!rec.length) fail('Enter a received quantity above zero for at least one line.')
   for (const r of rec) {
@@ -380,7 +381,7 @@ export function createEnquiry(d: Data, p: { customerId: string; source: EnquiryS
   d.enquiries.push(e)
   return e
 }
-export function quoteEnquiry(d: Data, id: string, p: { lines?: { sku: string; qty: number; price: number }[]; validDays?: number; date?: string } = {}): Quotation {
+export function quoteEnquiry(d: Data, id: string, p: { lines?: { sku: string; qty: number; price: number }[]; validDays?: number; date?: string; draft?: boolean; by?: string } = {}): Quotation {
   dRef = d
   const e = d.enquiries.find(x => x.id === id) ?? fail('Enquiry not found.')
   if (e.quoteId) fail(`${e.no} already has a quotation. A duplicate quotation was blocked.`)
@@ -389,7 +390,7 @@ export function quoteEnquiry(d: Data, id: string, p: { lines?: { sku: string; qt
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a price for ${l.sku}.`)
   const date = p.date ?? today()
   const q: Quotation = { id: uid('qt'), no: nextNo(d, 'QT'), date, validUntil: addDays(date, p.validDays ?? 14), customerId: e.customerId, wh: e.wh, owner: e.owner, enquiryId: e.id,
-    lines: lines.map(l => ({ ...l, price: round2(l.price) })), status: 'Sent' }
+    lines: lines.map(l => ({ ...l, price: round2(l.price) })), status: p.draft ? 'Draft' : 'Sent', createdBy: p.by }
   d.quotations.push(q)
   e.quoteId = q.id; e.status = 'Quoted'
   return q
@@ -402,14 +403,14 @@ export function loseEnquiry(d: Data, id: string, reason: string) {
 export const quoteExpired = (q: Quotation, on = today()) => q.status === 'Sent' && q.validUntil < on
 export function declineQuote(d: Data, id: string, date = today()) {
   const q = d.quotations.find(x => x.id === id) ?? fail('Quotation not found.')
-  if (q.status !== 'Sent') fail(`${q.no} is already ${q.status.toLowerCase()}.`)
+  if (q.status !== 'Sent') fail(`${q.no} is ${q.status.toLowerCase()}, not with the customer.`)
   q.status = 'Declined'; q.decidedOn = date
 }
 export function acceptQuote(d: Data, id: string, date = today()): SalesOrder {
   dRef = d
   const q = d.quotations.find(x => x.id === id) ?? fail('Quotation not found.')
   if (q.soId) fail(`${q.no} has already been converted. A duplicate sales order was blocked.`)
-  if (q.status !== 'Sent') fail(`${q.no} is ${q.status.toLowerCase()} and cannot be converted.`)
+  if (q.status !== 'Sent') fail(q.status === 'Draft' || q.status === 'Awaiting approval' ? `${q.no} has not been sent to the customer yet.` : `${q.no} is ${q.status.toLowerCase()} and cannot be converted.`)
   if (q.validUntil < date) fail(`${q.no} expired on ${q.validUntil}. Issue a new quotation.`)
   const so = createSO(d, { customerId: q.customerId, wh: q.wh, lines: q.lines, date })
   so.quoteId = q.id

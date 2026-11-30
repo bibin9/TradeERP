@@ -6,6 +6,11 @@ import { ENQUIRY_SOURCES, type EnquirySource, type Quotation } from '../lib/type
 import { Drawer, Field, Section, StatusBadge, DocStepper, AsideBlock, AsideRow } from '../components/ui'
 import { Btn, LineEditor, Actions, type EditLine } from './common'
 import { PartyBlock } from './Docs'
+import { ApprovalBox, History } from '../components/Approvals'
+import { InlineNumber } from '../components/TableBits'
+import { audit, quoteChecks, sendQuote, setQuotePrice, rulesOf } from '../lib/approvals'
+import type { Data } from '../lib/types'
+const rulesMin = (d: Data) => rulesOf(d).minMarginPct / 100
 import { fmtAED, fmtDate, today } from '../lib/util'
 
 export const quoteStatus = (q: Quotation) => (quoteExpired(q) ? 'Expired' : q.status)
@@ -36,12 +41,12 @@ function FlowSteps({ enquiryId, quoteId, soId }: { enquiryId?: string; quoteId?:
 }
 
 export function EnquiryView({ id }: { id: string }) {
-  const { idx, act, openDrawer, busy } = useApp()
+  const { idx, act, openDrawer, busy, user } = useApp()
   const e = idx.data.enquiries.find(x => x.id === id)
   const [reason, setReason] = useState('')
   if (!e) return <Drawer title="Enquiry not found"><p>This enquiry no longer exists.</p></Drawer>
   const q = idx.data.quotations.find(x => x.id === e.quoteId)
-  const quote = () => { let qid = ''; if (act(d => { qid = quoteEnquiry(d, e.id).id }, `Quotation prepared from ${e.no} and sent to the customer.`)) openDrawer({ kind: 'quote', id: qid }, true) }
+  const quote = () => { let qid = ''; if (act(d => { const q = quoteEnquiry(d, e.id, { draft: true, by: user.id }); qid = q.id; audit(d, user.id, q.id, q.no, 'Created from ' + e.no); audit(d, user.id, e.id, e.no, 'Quotation prepared', q.no) }, `Draft quotation prepared from ${e.no}. Check the prices, then send it.`)) openDrawer({ kind: 'quote', id: qid }, true) }
   return (
     <Drawer wide title={<>{e.no} <StatusBadge status={e.status} /></>} subtitle={<>{e.subject} · {idx.customers.get(e.customerId)?.name} · via {e.source}</>}
       head={<FlowSteps enquiryId={e.id} />}
@@ -51,10 +56,11 @@ export function EnquiryView({ id }: { id: string }) {
       footer={<Actions>
         {e.status === 'Open' && <Btn perm={['sales', 'create']} variant="primary" icon={<FileText size={16} />} disabled={busy} onClick={quote} data-testid="enq-quote">Prepare quotation</Btn>}
         {e.status === 'Open' && <><input className="inline-reason" value={reason} onChange={ev => setReason(ev.target.value)} placeholder="Reason, e.g. bought elsewhere" aria-label="Lost reason" />
-          <Btn perm={['sales', 'create']} variant="ghost" icon={<X size={15} />} onClick={() => act(d => loseEnquiry(d, e.id, reason), `${e.no} closed as lost.`)} data-testid="enq-lost">Mark lost</Btn></>}
+          <Btn perm={['sales', 'create']} variant="ghost" icon={<X size={15} />} onClick={() => act(d => { loseEnquiry(d, e.id, reason); audit(d, user.id, e.id, e.no, 'Closed as lost', reason) }, `${e.no} closed as lost.`)} data-testid="enq-lost">Mark lost</Btn></>}
         {q && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'quote', id: q.id })}>Open quotation {q.no}</Btn>}
       </Actions>}>
       <Section title="Requested items (list prices)"><Lines lines={e.lines} /></Section>
+      <History docId={e.id} />
     </Drawer>
   )
 }
@@ -64,7 +70,7 @@ export function EnquiryNew() {
   const owners = [...new Set(idx.data.enquiries.map(x => x.owner))].sort()
   const [f, setF] = useState({ customerId: '', source: 'Phone' as EnquirySource, subject: '', owner: owners.includes(user.name.split(' ')[0]) ? user.name.split(' ')[0] : owners[0] ?? '', wh: prefs.warehouse !== 'all' ? prefs.warehouse : 'WH-DXB-MAIN' })
   const [lines, setLines] = useState<EditLine[]>([])
-  const save = () => { let id = ''; if (act(d => { id = createEnquiry(d, { ...f, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }).id }, 'Enquiry recorded.')) openDrawer({ kind: 'enquiry', id }, true) }
+  const save = () => { let id = ''; if (act(d => { const e = createEnquiry(d, { ...f, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0 })) }); id = e.id; audit(d, user.id, e.id, e.no, 'Recorded', `via ${e.source}`) }, 'Enquiry recorded.')) openDrawer({ kind: 'enquiry', id }, true) }
   return (
     <Drawer wide title="New enquiry" subtitle="Record what the customer asked for. Prepare the quotation from it in one click." footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="enq-save">Save enquiry</Btn></Actions>}>
       <div className="form-grid">
@@ -80,13 +86,17 @@ export function EnquiryNew() {
 }
 
 export function QuoteView({ id }: { id: string }) {
-  const { idx, act, openDrawer, busy } = useApp()
+  const { idx, act, openDrawer, busy, user } = useApp()
+  const [note, setNote] = useState('')
   const q = idx.data.quotations.find(x => x.id === id)
   if (!q) return <Drawer title="Quotation not found"><p>This quotation no longer exists.</p></Drawer>
   const st = quoteStatus(q)
   const e = idx.data.enquiries.find(x => x.id === q.enquiryId)
   const so = idx.data.salesOrders.find(x => x.id === q.soId)
-  const accept = () => { let soId = ''; if (act(d => { soId = acceptQuote(d, q.id).id }, `${q.no} accepted. Sales order created with the quoted lines.`)) openDrawer({ kind: 'so', id: soId }, true) }
+  const accept = () => { let soId = ''; if (act(d => { const so = acceptQuote(d, q.id); soId = so.id; audit(d, user.id, q.id, q.no, 'Accepted by customer', so.no); audit(d, user.id, so.id, so.no, 'Created from ' + q.no) }, `${q.no} accepted. Sales order created with the quoted lines.`)) openDrawer({ kind: 'so', id: soId }, true) }
+  const checks = quoteChecks(idx.data, q, q.createdBy ?? user.id)
+  const mine = quoteChecks(idx.data, q, user.id)
+  const send = () => { let needed = false; if (act(d => { needed = !!sendQuote(d, q.id, user.id, note) }, mine.reasons.length ? `${q.no} sent for approval.` : `${q.no} sent to the customer.`)) setNote(''); void needed }
   const net = docValue(q.lines)
   return (
     <Drawer wide title={<>{q.no} <StatusBadge status={st} /></>} subtitle={<>{idx.customers.get(q.customerId)?.name} · valid until {fmtDate(q.validUntil)} · {q.owner}</>}
@@ -98,13 +108,24 @@ export function QuoteView({ id }: { id: string }) {
           {so && <AsideRow label="Sales order"><button className="link" onClick={() => openDrawer({ kind: 'so', id: so.id })}>{so.no}</button></AsideRow>}
           {q.decidedOn && <AsideRow label="Decided">{fmtDate(q.decidedOn)}</AsideRow>}</AsideBlock></>}
       footer={<Actions>
+        {st === 'Draft' && <><input className="inline-reason" value={note} onChange={ev => setNote(ev.target.value)} placeholder={mine.reasons.length ? 'Why this price? (for the approver)' : 'Note (optional)'} aria-label="Note" />
+          <Btn perm={['sales', 'create']} variant="primary" icon={<Send size={15} />} disabled={busy} onClick={send} data-testid="quote-send">{mine.reasons.length ? 'Send for approval' : 'Send to customer'}</Btn></>}
         {st === 'Sent' && <Btn perm={['sales', 'create']} variant="primary" icon={<CheckCircle2 size={16} />} disabled={busy} onClick={accept} data-testid="quote-accept">Accept and create sales order</Btn>}
-        {st === 'Sent' && <Btn perm={['sales', 'create']} variant="ghost" icon={<X size={15} />} onClick={() => act(d => declineQuote(d, q.id), `${q.no} marked as declined.`)} data-testid="quote-decline">Customer declined</Btn>}
+        {st === 'Sent' && <Btn perm={['sales', 'create']} variant="ghost" icon={<X size={15} />} onClick={() => act(d => { declineQuote(d, q.id); audit(d, user.id, q.id, q.no, 'Declined by customer') }, `${q.no} marked as declined.`)} data-testid="quote-decline">Customer declined</Btn>}
         {st === 'Sent' && <Btn variant="ghost" icon={<Send size={15} />} onClick={() => window.print()}>Print / PDF</Btn>}
         {so && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'so', id: so.id })}>Open {so.no}</Btn>}
         {st === 'Expired' && <span className="muted small"><MessageSquareText size={14} /> Expired on {fmtDate(q.validUntil)}. Record a new enquiry to quote again.</span>}
       </Actions>}>
-      <Section title="Quoted lines"><Lines lines={q.lines} /></Section>
+      {q.approvalId && <ApprovalBox approvalId={q.approvalId} />}
+      {st === 'Draft' || st === 'Awaiting approval' ? <Section title="Quoted lines">
+        <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">List</th><th className="num">Unit price</th><th className="num">Discount</th><th className="num">Margin</th><th className="num">Line total</th></tr></thead>
+          <tbody>{q.lines.map(l => { const c = checks.lines.find(x => x.sku === l.sku)!; const lim = mine.limit; return <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{l.qty}</td><td className="num">{fmtAED(c.list)}</td>
+            <td className="num">{st === 'Draft' ? <InlineNumber value={l.price} money label={`Unit price for ${l.sku}`} testid={`qprice-${l.sku}`} onSave={v => act(d => setQuotePrice(d, q.id, l.sku, v, user.id))} /> : fmtAED(l.price)}</td>
+            <td className="num"><span className={`q-disc ${c.disc > lim + 1e-9 ? 'over' : ''}`}>{(c.disc * 100).toFixed(1)}%</span></td><td className="num"><span className={`q-disc ${c.margin < rulesMin(idx.data) ? 'over' : ''}`}>{(c.margin * 100).toFixed(1)}%</span></td><td className="num">{fmtAED(l.qty * l.price)}</td></tr> })}</tbody></table>
+        <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+        {st === 'Draft' && <p className="small muted">Your discount limit is {(mine.limit * 100).toFixed(0)}%. {mine.reasons.length ? <b>{mine.reasons.join('. ')}. Sending will ask for approval.</b> : 'Within your limits: it goes straight to the customer.'}</p>}
+      </Section> : <Section title="Quoted lines"><Lines lines={q.lines} /></Section>}
+      <History docId={q.id} />
       {q.validUntil < today() && q.status === 'Sent' && <p className="muted small">This quotation has passed its validity date.</p>}
     </Drawer>
   )

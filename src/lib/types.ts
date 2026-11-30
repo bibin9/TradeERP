@@ -37,11 +37,11 @@ export interface Transfer {
   dispatch?: PostingEvent; receipts: PostingEvent[]; note: string
 }
 
-export type POStatus = 'Open' | 'Partially Received' | 'Received'
+export type POStatus = 'Awaiting approval' | 'Open' | 'Partially Received' | 'Received'
 export interface PurchaseOrder {
   id: string; no: string; date: string; expected: string; supplierId: string; wh: string
   status: POStatus; lines: { sku: string; qty: number; cost: number; received: number }[]
-  receipts: PostingEvent[]; note: string
+  receipts: PostingEvent[]; note: string; approvalId?: string; createdBy?: string
 }
 
 export type SOStatus = 'Confirmed' | 'Delivered'
@@ -59,10 +59,10 @@ export interface Enquiry {
   id: string; no: string; date: string; customerId: string; source: EnquirySource; subject: string; owner: string; wh: string
   lines: { sku: string; qty: number; price: number }[]; status: EnquiryStatus; quoteId?: string; lostReason?: string
 }
-export type QuoteStatus = 'Sent' | 'Accepted' | 'Declined' | 'Expired'
+export type QuoteStatus = 'Draft' | 'Awaiting approval' | 'Sent' | 'Accepted' | 'Declined' | 'Expired'
 export interface Quotation {
   id: string; no: string; date: string; validUntil: string; customerId: string; wh: string; owner: string
-  enquiryId?: string; lines: { sku: string; qty: number; price: number }[]; status: QuoteStatus; decidedOn?: string; soId?: string
+  enquiryId?: string; lines: { sku: string; qty: number; price: number }[]; status: QuoteStatus; decidedOn?: string; soId?: string; approvalId?: string; createdBy?: string
 }
 export interface Invoice {
   id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
@@ -76,7 +76,7 @@ export interface Data {
   branches: Branch[]; warehouses: Warehouse[]; items: Item[]; accounts: Account[]
   customers: Party[]; suppliers: Party[]
   pos: PurchaseOrder[]; transfers: Transfer[]; salesOrders: SalesOrder[]; invoices: Invoice[]
-  enquiries: Enquiry[]; quotations: Quotation[]
+  enquiries: Enquiry[]; quotations: Quotation[]; approvals: Approval[]; audit: AuditEntry[]
   openings: OpeningDoc[]; deals: Deal[]; roles: Role[]; users: AppUser[]
   movements: Movement[]; counters: Record<string, number>; seq: number
   employees: Employee[]; leaves: LeaveRequest[]; attendance: Attendance[]; payrolls: PayrollRun[]
@@ -148,7 +148,18 @@ export interface CompanyProfile {
   name: string; legalName: string; trn: string; address: string; phone: string; email: string
   currency: 'AED'; vatRate: number; fiscalYearStart: string; docFooter: string
   theme?: string; brandColor?: string
+  approvals?: ApprovalRules
 }
+/** Limits above which a document needs a manager's approval. */
+export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }
+export type ApprovalKind = 'quote' | 'po'
+export interface Approval {
+  id: string; no: string; kind: ApprovalKind; docId: string; docNo: string; amount: number
+  reasons: string[]; requestedBy: string; requestedOn: string; note?: string
+  status: 'Pending' | 'Approved' | 'Rejected'; decidedBy?: string; decidedOn?: string; decisionNote?: string
+}
+/** Who did what, when: one line per action on a document. */
+export interface AuditEntry { id: string; at: string; userId: string; roleId: string; docId: string; docNo: string; action: string; detail?: string }
 
 export const ACTIONS = ['view', 'create', 'post', 'export'] as const
 export type PermAction = typeof ACTIONS[number]
