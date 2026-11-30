@@ -1,3 +1,4 @@
+import { countryHidesPage } from './country'
 import type { CompanyProfile, ModuleId } from './types'
 
 export type IndustryId = 'trading' | 'retail' | 'services' | 'manufacturing' | 'contracting'
@@ -41,7 +42,7 @@ export const editionName = (c: CompanyProfile) => EDITIONS.find(e => e.id === ed
 /** Starter has no approval steps: documents go straight through. */
 export const approvalsOn = (c: CompanyProfile) => editionOf(c) !== 'starter'
 export const editionHidesPage = (c: CompanyProfile, m: ModuleId, p: string) => EDITION_HIDES[editionOf(c)].includes(pageKey(m, p))
-export const companyHidesPage = (c: CompanyProfile, m: ModuleId, p: string) => (c.hiddenPages ?? []).includes(pageKey(m, p)) || editionHidesPage(c, m, p)
+export const companyHidesPage = (c: CompanyProfile, m: ModuleId, p: string) => (c.hiddenPages ?? []).includes(pageKey(m, p)) || editionHidesPage(c, m, p) || countryHidesPage(c, pageKey(m, p))
 /** Screens to switch off for a set of industries. */
 export const hiddenFor = (ids: IndustryId[]) => Object.entries(PAGE_NEEDS).filter(([, need]) => !need.some(n => ids.includes(n))).map(([k]) => k)
 /** Tick or untick an industry. At least one stays ticked. Replaces the company's switched-off screens with that mix's defaults. */

@@ -236,6 +236,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **Country packs (Settings › Country & Compliance, and step 3 on the opening screen):** the same product for any
+  country. A pack sets the currency, sales tax name and rate, tax number format, corporate tax rule, e-invoicing
+  note, wage file, social security and end-of-service rule, and switches off screens that belong to another
+  country. UAE is the full pack (VAT 201, Corporate Tax, WPS SIF, gratuity, visas, payroll cards); Saudi Arabia,
+  Oman, India and the UK are core packs (VAT / GST rate, currency, end-of-service rule where the law has one), and
+  *Other country* starts blank. New documents follow the new rules; issued documents keep their VAT. Service length
+  for end of service is counted by calendar anniversary, so a full year is always a full year.
 - **API & webhooks (Settings › API & Webhooks):** ideas from ERPNext's REST API (token key:secret) and Webhooks.
   Create a key for an app with per-data read / write permissions; the secret is shown once and only a fingerprint
   is stored; keys can be revoked. *Try the API* answers in the browser with the same rules a server would apply

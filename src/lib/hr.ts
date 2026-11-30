@@ -1,3 +1,4 @@
+import { endOfService } from './country'
 /* HR and payroll for the demo. UAE-style rules, simplified: not a substitute for a payroll provider or legal advice. */
 import type { Attendance, Data, Employee, LeaveRequest, LeaveType, PayrollLine, PayrollRun } from './types'
 import { PostingError, nextNo } from './engine'
@@ -19,14 +20,24 @@ export function workingDays(from: string, to: string) {
   return n
 }
 
-/** End-of-service gratuity estimate: 21 days' basic pay per year for the first five years, 30 days per year after, nothing before one year, capped at two years' basic pay. */
+/** Service in whole years, months and days by calendar anniversary, and as decimal years for the formula.
+ *  Counting by anniversary (not days / 365) means a full year of service is always a full year. */
+export function serviceLength(join: string, last: string) {
+  const [jy, jm, jd] = join.split('-').map(Number), [ly, lm, ld] = last.split('-').map(Number)
+  let years = ly - jy, months = lm - jm, days = ld - jd
+  if (days < 0) { months -= 1; days += new Date(Date.UTC(ly, lm - 1, 0)).getUTCDate() }
+  if (months < 0) { years -= 1; months += 12 }
+  if (last < join) return { years: 0, months: 0, days: 0, decimal: 0, text: '—' }
+  const since = `${jy + years}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`
+  const until = `${jy + years + 1}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`
+  const decimal = years + Math.min(1, daysBetween(since, last) / Math.max(1, daysBetween(since, until)))
+  return { years, months, days, decimal, text: `${years}y ${months}m ${days}d` }
+}
+/** End-of-service benefit to date under the company's country pack (UAE: 21 days a year for 5 years, then 30; none under 1 year; capped at 2 years' pay). */
 export function gratuity(e: Employee, asOf: string) {
-  const days = Math.max(0, daysBetween(e.joinDate, asOf))
-  const years = days / 365
-  if (years < 1) return { years: round2(years), days: 0, amount: 0 }
-  const daily = e.basic / 30
-  const gDays = Math.min(years, 5) * 21 + Math.max(0, years - 5) * 30
-  return { years: round2(years), days: round2(gDays), amount: round2(Math.min(gDays * daily, e.basic * 24)) }
+  const s = serviceLength(e.joinDate, asOf)
+  const r = endOfService(e.basic, s.decimal)
+  return { years: round2(s.decimal), days: r.days, amount: r.amount }
 }
 
 export interface DocAlert { emp: Employee; doc: 'Visa' | 'Emirates ID' | 'Passport'; date: string; days: number }

@@ -3,6 +3,7 @@ import { useApp } from '../lib/store'
 import { t } from '../lib/i18n'
 import { Art, LogoMark } from './Art'
 import { updateCompany } from '../lib/engine'
+import { COUNTRY_PACKS, countryOf, setCountry, type CountryId } from '../lib/country'
 import { EDITIONS, INDUSTRIES, editionOf, industriesOf, toggleIndustry, type IndustryId } from '../lib/industry'
 
 const IND_AR: Record<IndustryId, string> = { trading: 'تجارة وتوزيع', retail: 'تجزئة', services: 'خدمات', manufacturing: 'تصنيع', contracting: 'مقاولات' }
@@ -51,7 +52,11 @@ export function Login() {
                   onClick={() => act(d => updateCompany(d, { edition: e.id }))}><b>{e.name}</b><span>{e.who}</span></button>))}
             </div>
             <p className="small muted login-edblurb">{EDITIONS.find(e => e.id === ed)!.blurb}</p>
-            <div className="login-step"><span className="login-num">3</span><b>{ar ? 'ادخل باسم' : 'Sign in as'}</b></div>
+            <div className="login-step"><span className="login-num">3</span><b>{ar ? 'الدولة' : 'Country'}</b></div>
+            <select className="login-country" value={countryOf(data.company).id} onChange={e => act(d => setCountry(d, e.target.value as CountryId))} aria-label="Country" data-testid="login-country">
+              {COUNTRY_PACKS.map(c => <option key={c.id} value={c.id}>{c.flag} {c.name} · {c.currency}{c.depth === 'full' ? ' (full pack)' : ''}</option>)}
+            </select>
+            <div className="login-step"><span className="login-num">4</span><b>{ar ? 'ادخل باسم' : 'Sign in as'}</b></div>
           </div>
           <h2 className="sr-only">{t('Welcome back')}</h2>
           <div className="login-users">

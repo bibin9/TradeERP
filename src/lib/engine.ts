@@ -7,7 +7,9 @@ import type {
 import { approvalsOn } from './industry'
 import { addDays, round2, today, uid } from './util'
 
-export const VAT_RATE = 0.05
+export let VAT_RATE = 0.05
+/** Set from the company's country pack; documents already issued keep the VAT they were issued with. */
+export function setVatRate(r: number) { VAT_RATE = r }
 export class PostingError extends Error {}
 const fail = (msg: string): never => { throw new PostingError(msg) }
 
@@ -288,7 +290,7 @@ export function updateCompany(d: Data, patch: Partial<Data['company']>) {
   const next = { ...d.company, ...patch }
   if (!next.name.trim() || !next.legalName.trim()) fail('Company name and legal name are required.')
   if (next.trn && !/^\d{15}$/.test(next.trn.trim())) fail('A UAE TRN has 15 digits.')
-  d.company = { ...next, currency: 'AED', vatRate: d.company.vatRate }
+  d.company = { ...next, currency: d.company.currency, vatRate: d.company.vatRate }
 }
 export function addAccount(d: Data, a: Account) {
   if (!a.code.trim() || !a.name.trim()) fail('Ledger code and account name are required.')

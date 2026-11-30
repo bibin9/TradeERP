@@ -583,3 +583,32 @@ test('API: keys with scopes, 401 for wrong or revoked keys, 403 without permissi
   const w = A.addWebhook(d, { event: 'sales_order.created', url: 'https://x.example/hook' }, 'u1')
   assert.ok(A.deliveries(d, w).some(x => x.no === (c.body as { name: string }).name))
 })
+
+test('country packs: UAE by default; Saudi pack charges 15% VAT and SAR on new documents, hides UAE-only screens, uses its end-of-service rule', async () => {
+  const C = await import('../src/lib/country')
+  const { companyHidesPage } = await import('../src/lib/industry')
+  const { gratuity, serviceLength } = await import('../src/lib/hr')
+  const { fmtAED } = await import('../src/lib/util')
+  const d = seedData()
+  assert.equal(C.countryOf(d.company).id, 'ae')
+  assert.ok(!companyHidesPage(d.company, 'finance', 'vat'))
+  // a full year of service is a full year, even without 29 February
+  assert.equal(serviceLength('2023-03-01', '2024-03-01').decimal, 1)
+  assert.equal(serviceLength('2025-03-01', '2026-03-01').decimal, 1)
+  const e = { ...d.employees[0], joinDate: '2019-11-30', basic: 6000 }
+  assert.equal(gratuity(e, '2026-11-30').amount, Math.round((5 * 21 + 2 * 30) * 200 * 100) / 100)
+  try {
+    C.setCountry(d, 'sa')
+    assert.equal(d.company.currency, 'SAR'); assert.match(fmtAED(10), /^SAR /)
+    assert.ok(companyHidesPage(d.company, 'finance', 'vat'), 'UAE VAT 201 hidden')
+    assert.ok(!companyHidesPage(d.company, 'hr', 'gratuity'))
+    const so = createSO(d, { customerId: 'c4', wh: MAIN, lines: [{ sku: 'LED-12', qty: 2, price: 100 }] })
+    deliverSO(d, so.id)
+    const inv = d.invoices.find(i => i.soId === so.id)!
+    assert.equal(inv.vat, 30)
+    assert.equal(gratuity(e, '2026-11-30').amount, Math.round((5 * 15 + 2 * 30) * 200 * 100) / 100)
+    C.setCountry(d, 'gb')
+    assert.ok(companyHidesPage(d.company, 'hr', 'gratuity'), 'no statutory end of service in the UK')
+  } finally { C.setCountry(d, 'ae') }
+  assert.match(fmtAED(10), /^AED /)
+})

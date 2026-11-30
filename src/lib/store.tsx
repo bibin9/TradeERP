@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Data, Filters, ModuleId, Prefs, SavedView } from './types'
 import { buildIndex, PostingError, type Index } from './engine'
 import { DATA_VERSION, seedData } from './seed'
+import { applyCountry } from './country'
 import { addDays, today, uid } from './util'
 import { can as canFn, allowedBranches, currentUser as curUser, roleOf } from './access'
 import type { AppUser, PermAction, Role } from './types'
@@ -35,7 +36,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }] },
   { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
-  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
+  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
 export const moduleById = (id: ModuleId) => MODULES.find(m => m.id === id)!
 export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
@@ -223,6 +224,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const closeDrawer = useCallback(() => setDrawers(s => s.slice(0, -1)), [])
   const closeAllDrawers = useCallback(() => setDrawers([]), [])
   useMemo(() => setLang(prefs.lang ?? 'en'), [prefs.lang])
+  useMemo(() => applyCountry(data.company), [data.company])
   useMemo(() => applyTheme(resolveTheme(data.company.theme, data.company.brandColor), !!prefs.dark), [data.company.theme, data.company.brandColor, prefs.dark])
   const user = curUser(data, prefs.currentUser)
   const role = roleOf(data, user)

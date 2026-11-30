@@ -1486,3 +1486,16 @@ test('API: create a key with permissions, call items and get 403 on invoices, po
   await expect(page.getByTestId('wh-log')).toContainText('SO-')
   await shot(page, `136-webhooks-${info.project.name}`)
 })
+
+test('country packs: switch to Saudi Arabia, rules and currency follow, back to UAE', async ({ page }, info) => {
+  await page.goto('/#/settings/country')
+  await expect(page.getByTestId('country-pack')).toContainText('WPS salary information file (SIF)')
+  await page.getByTestId('country-sa').click()
+  await expect(page.getByTestId('country-pack')).toContainText('ZATCA')
+  await shot(page, `137-country-packs-${info.project.name}`)
+  await page.goto('/#/finance/pnl')
+  await expect(page.locator('main')).toContainText('SAR')
+  await page.goto('/#/settings/country')
+  await page.getByTestId('country-ae').click()
+  await expect(page.getByTestId('country-pack')).toContainText('Corporate Tax')
+})

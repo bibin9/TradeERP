@@ -301,7 +301,9 @@ export interface Deal {
 
 export interface CompanyProfile {
   name: string; legalName: string; trn: string; address: string; phone: string; email: string
-  currency: 'AED'; vatRate: number; fiscalYearStart: string; docFooter: string
+  currency: string; vatRate: number;
+  /** Country pack: tax, payroll and compliance rules (default UAE). */
+  country?: import('./country').CountryId; fiscalYearStart: string; docFooter: string
   theme?: string; brandColor?: string
   approvals?: ApprovalRules
   /** Industries ticked (ERPNext-style domains) and the modules / screens (`module:page`) switched off for the whole company. */

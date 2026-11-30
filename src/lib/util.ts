@@ -25,12 +25,16 @@ export function shortDate(iso: string): string {
 const aedFmt = new Intl.NumberFormat('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const aed0 = new Intl.NumberFormat('en-AE', { maximumFractionDigits: 0 })
 const qtyFmt = new Intl.NumberFormat('en-AE', { maximumFractionDigits: 2 })
-export const fmtAED = (v: number) => `AED ${aedFmt.format(round2(v))}`
+let CUR = 'AED'
+/** The company's currency code, set from its country pack. */
+export const setCurrencyCode = (c: string) => { CUR = c }
+export const currencyCode = () => CUR
+export const fmtAED = (v: number) => `${CUR} ${aedFmt.format(round2(v))}`
 export const fmtAEDShort = (v: number) => {
   const a = Math.abs(v)
-  if (a >= 1_000_000) return `AED ${(v / 1_000_000).toFixed(2)}M`
-  if (a >= 10_000) return `AED ${(v / 1000).toFixed(1)}K`
-  return `AED ${aed0.format(v)}`
+  if (a >= 1_000_000) return `${CUR} ${(v / 1_000_000).toFixed(2)}M`
+  if (a >= 10_000) return `${CUR} ${(v / 1000).toFixed(1)}K`
+  return `${CUR} ${aed0.format(v)}`
 }
 export const fmtNum = (v: number) => aedFmt.format(round2(v))
 export const fmtQty = (v: number) => qtyFmt.format(v)
