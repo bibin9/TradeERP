@@ -22,6 +22,7 @@ export const MODULE_NEEDS: Partial<Record<ModuleId, IndustryId[]>> = {
 /** Screens that only some industries use. Everything not listed is used by all. Keys are `module:page`. */
 export const PAGE_NEEDS: Record<string, IndustryId[]> = {
   'reports:stock-valuation': STOCK, 'reports:ledger': STOCK, 'reports:in-transit': STOCK, 'reports:low-stock': STOCK, 'reports:stock-aging': STOCK,
+  'inventory:quality': ['trading', 'manufacturing', 'contracting'], 'procurement:scorecards': STOCK,
   'inventory:stock': STOCK, 'inventory:transfers': STOCK,
   'procurement:receipts': STOCK, 'procurement:returns': STOCK, 'procurement:landed-costs': ['trading', 'manufacturing', 'retail'],
   'procurement:requests': ['manufacturing', 'contracting'], 'procurement:rfqs': B2B,
@@ -45,7 +46,7 @@ export const EDITIONS: EditionProfile[] = [
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
-  starter: ['procurement:rfqs', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
+  starter: ['procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets'],
   business: ['finance:group', 'settings:api', 'settings:workflows'], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'

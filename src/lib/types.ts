@@ -161,6 +161,7 @@ export interface Data {
   portalUsers?: import('./portal').PortalUser[]
   estimates?: import('./estimate').Estimate[]
   settlements?: import('./eos').Settlement[]
+  qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]

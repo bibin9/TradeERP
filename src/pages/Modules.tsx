@@ -17,6 +17,7 @@ import { ProjectsList, TasksPage, TimesheetsPage, ServiceCallsPage, ShiftsPage }
 import { CurrenciesPage, RevaluationPage } from './Fx'
 import { GroupPage } from './Group'
 import { EstimatesPage } from './Estimates'
+import { QualityPage, ScorecardsPage } from './Quality'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
 import { ChequesPage, StatementsPage, Vat201Page, CorporateTaxPage, OpeningBalancesPage } from './Tax'
@@ -349,6 +350,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'manufacturing/work-orders': return <WorkOrdersPage />
     case 'manufacturing/plan': return <ProductionPlanPage />
     case 'projects/estimates': return <EstimatesPage />
+    case 'inventory/quality': return <QualityPage />
+    case 'procurement/scorecards': return <ScorecardsPage />
     case 'projects/list': return <ProjectsList />
     case 'projects/tasks': return <TasksPage />
     case 'projects/timesheets': return <TimesheetsPage />

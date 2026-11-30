@@ -246,6 +246,15 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   prepaid card through a WPS agent; the card account and the agent's routing code go into the same SIF file.
   *Mission visas* (HR › Visas & Documents): 90-day project permits tied to the project, renewable once, with
   days-left warnings.
+- **Quality and supplier performance (trading, manufacturing, contracting; Business and Enterprise):** ideas from
+  ERPNext's Quality Inspection, Non Conformance and Supplier Scorecard. *Quality Inspections* (Inventory): templates
+  by item category with measured ranges and pass/fail checks; recent goods receipts wait for inspection; the sample
+  size follows the lot size; a failed check needs rejected units, and rejects open a non-conformance report (NCR)
+  with severity and a due date. The decision is return to supplier (raises the purchase return and debit note),
+  scrap (writes the stock off to 5100), rework or use as is, with root cause and corrective action; closing needs a
+  note on how the fix was checked. *Supplier Scorecards* (Procurement): each supplier out of 100 from on-time
+  receipts (40), inspection pass rate (30), quantity filled (20) and price against standard cost (10), graded A to D;
+  the grade also shows on supplier quote comparisons.
 - **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,

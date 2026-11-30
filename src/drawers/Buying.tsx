@@ -1,3 +1,4 @@
+import { scorecards } from '../lib/quality'
 import { useState } from 'react'
 import { ArrowLeftRight, FileSearch, Trophy, X, Undo2, Printer, Mail, Download } from 'lucide-react'
 import { useApp } from '../lib/store'
@@ -124,6 +125,7 @@ export function RFQView({ id }: { id: string }) {
   const [reason, setReason] = useState('')
   if (!rfq) return <Drawer title="RFQ not found"><p>This request no longer exists.</p></Drawer>
   const c = compareRFQ(idx.data, rfq)
+  const cards = scorecards(idx.data)
   const chosen = pick || c.best || ''
   const notBest = !!chosen && !!c.best && chosen !== c.best
   const po = idx.data.pos.find(p => p.id === rfq.poId)
@@ -169,7 +171,8 @@ export function RFQView({ id }: { id: string }) {
           <tbody>{rfq.lines.map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span><div className="small muted">Last cost {fmtAED(idx.items.get(l.sku)?.cost ?? 0)}</div></td><td className="num">{l.qty}</td>
             {c.suppliers.map(s => <td key={s.supplierId} className={cx(s.supplierId === c.best && 'best-col')}><OfferCell rfq={rfq} supplierId={s.supplierId} sku={l.sku} low={c.lowest.get(l.sku)} /></td>)}</tr>)}</tbody>
           <tfoot><tr><th>Total (net)</th><th />{c.suppliers.map(s => <th key={s.supplierId} className={cx('num', s.supplierId === c.best && 'best-col')}>{s.complete ? fmtAED(s.total) : <span className="muted small">{s.priced} of {rfq.lines.length} priced</span>}</th>)}</tr>
-            <tr><th>Delivery</th><th />{c.suppliers.map(s => <th key={s.supplierId} className={cx('num small', s.supplierId === c.best && 'best-col')}>{s.priced ? `${s.lead} days` : ''}</th>)}</tr></tfoot>
+            <tr><th>Delivery</th><th />{c.suppliers.map(s => <th key={s.supplierId} className={cx('num small', s.supplierId === c.best && 'best-col')}>{s.priced ? `${s.lead} days` : ''}</th>)}</tr>
+            <tr><th>Scorecard</th><th />{c.suppliers.map(s => { const g = cards.find(x => x.supplierId === s.supplierId); return <th key={s.supplierId} className={cx('num small', s.supplierId === c.best && 'best-col')} data-testid={`rfq-grade-${s.supplierId}`}>{g ? `${g.grade} · ${g.score}/100` : 'New supplier'}</th> })}</tr></tfoot>
         </table></div>
         {rfq.status === 'Open' && <p className="muted small">Type each supplier's price and lead time as their quote comes in. The lowest price per item is marked; the highlighted column is the lowest complete offer.</p>}
       </Section>

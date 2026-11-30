@@ -709,3 +709,37 @@ test('Qanat Assist: forecast orders what demand needs, risk ranks late payers, d
   assert.match(A.ask(idx, 'hello').text, /Try:/)
   assert.deepEqual(A.assistantsFor(['services']), { forecast: false, risk: true, projects: true, estimates: false, anomalies: true })
 })
+
+test('quality: sampling, failed reading needs rejects, NCR on reject, return to supplier and scrap move stock, close needs verification, supplier scorecard', async () => {
+  const Q = await import('../src/lib/quality')
+  const d = seedData()
+  assert.equal(Q.sampleSize(40), 13)
+  assert.equal(Q.sampleSize(5), 5)
+  const seeded = d.inspections!.find(i => i.sku === 'CBL-25')!
+  assert.equal(seeded.result, 'Partly accepted')
+  const n = d.ncrs!.find(x => x.id === seeded.ncrId)!
+  assert.equal(n.status, 'Open')
+  assert.throws(() => Q.closeNcr(d, n.id, 'checked', 'u3'), /disposition/)
+  const before = balance(d, 'CBL-25', 'WH-DXB-MAIN')
+  const prs = d.purchaseReturns.length
+  Q.disposeNcr(d, n.id, { disposition: 'Return to supplier', rootCause: 'Supplier cut rolls short', action: 'Supplier to meter every roll' }, 'u3')
+  assert.equal(d.purchaseReturns.length, prs + 1)
+  assert.equal(balance(d, 'CBL-25', 'WH-DXB-MAIN'), before - 6)
+  Q.closeNcr(d, n.id, 'Next delivery measured 100 m per roll', 'u3')
+  assert.equal(n.status, 'Closed')
+  // a new incoming receipt: a failed range reading with no rejects is refused
+  const wait = Q.awaitingInspection(d).find(w => d.items.find(i => i.sku === w.sku)?.category === 'Switchgear')
+  if (wait) {
+    assert.throws(() => Q.recordInspection(d, { type: 'Incoming', sku: wait.sku, lotQty: wait.qty, poId: wait.poId, receiptNo: wait.receiptNo, readings: { 'Trip test': false, 'Terminals and casing': true, 'Rating label': true }, rejectedQty: 0 }, 'u3'), /Failed: Trip test/)
+    const ins = Q.recordInspection(d, { type: 'Incoming', sku: wait.sku, lotQty: wait.qty, poId: wait.poId, receiptNo: wait.receiptNo, readings: { 'Trip test': false, 'Terminals and casing': true, 'Rating label': true }, rejectedQty: 1 }, 'u3')
+    const n2 = d.ncrs!.find(x => x.id === ins.ncrId)!
+    const b2 = balance(d, wait.sku, n2.wh)
+    Q.disposeNcr(d, n2.id, { disposition: 'Scrap', rootCause: 'Damaged in transit', action: 'Better packing' }, 'u3')
+    assert.equal(balance(d, wait.sku, n2.wh), b2 - 1)
+  }
+  const sc = Q.scorecards(d)
+  const s2 = sc.find(s => s.supplierId === 's2')!
+  assert.ok(s2.quality !== null && s2.quality < 1)
+  assert.ok(sc.every((x, i) => i === 0 || sc[i - 1].score >= x.score))
+  assert.ok(sc.every(x => x.score >= 0 && x.score <= 100))
+})

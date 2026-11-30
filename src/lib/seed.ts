@@ -20,11 +20,12 @@ import { seedApi } from './api'
 import { seedEstimates } from './estimate'
 import { seedWorkforce } from './eos'
 import { seedAssist } from './ai'
+import { seedQuality } from './quality'
 import { createExpenseBill } from './accounting'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 22
+export const DATA_VERSION = 23
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -270,6 +271,7 @@ export function seedData(): Data {
   seedApi(d, T)
   seedEstimates(d, T)
   seedWorkforce(d, T)
+  seedQuality(d, T)
   seedAssist(T, p => { createExpenseBill(d, p) })
   return d
 }
