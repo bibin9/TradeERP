@@ -1,0 +1,538 @@
+import type { Click } from './workflows'
+
+/** The user manual, part 3: help for every screen. Keys are `module:page`. */
+export interface ScreenHelp { purpose: string; steps: { title: string; clicks: Click[] }[]; mistakes?: string[]; flows?: string[]; terms?: string[]; tips?: string[] }
+
+const reportSteps = (extra: Click[] = []): ScreenHelp['steps'] => [
+  { title: 'Read the report', clicks: [
+    { do: 'Choose Branch and Warehouse at the top to narrow it to one location, or keep "All branches".' },
+    { do: 'Set the date range or "as of" date if the report has one.' },
+    { do: 'Click a column heading to sort by it. Click a code (such as LED-12 or INV-0005) to open that record.' },
+    ...extra,
+  ] },
+  { title: 'Save, export or print', clicks: [
+    { do: 'Click Columns to choose which columns show.' },
+    { do: 'Click Save view to keep these filters under a name; it appears in the Reports menu under Saved views.' },
+    { do: 'Click Export CSV to open it in Excel, or Print to print or save as PDF.' },
+  ] },
+]
+const report = (purpose: string, o: Partial<ScreenHelp> & { extra?: Click[] } = {}): ScreenHelp => ({ purpose, steps: reportSteps(o.extra), mistakes: o.mistakes, flows: o.flows, terms: o.terms, tips: o.tips })
+const home = (area: string, flows: string[]): ScreenHelp => ({
+  purpose: `The starting point for ${area}: the numbers that need attention, shortcuts to every screen, buttons to create new documents and the standard reports for this area.`,
+  steps: [{ title: 'Use the home page', clicks: [
+    { do: 'Read the tiles at the top: each shows a count, such as "3 late" or "2 open". Click a tile to open that list.' },
+    { do: 'Use the Create buttons to start a new document without going to its list first.' },
+    { do: 'Click any report name in the Reports list to open it. "All reports" shows the full library.' },
+  ] }], flows,
+})
+const list = (what: string, newBtn: string, extra: Click[] = []): ScreenHelp['steps'][number] => ({ title: `Work with the list`, clicks: [
+  { do: `Use the tabs above the list (for example Open, All) to filter ${what} by status.` },
+  { do: 'Type in "Filter this list" to find one quickly. Click any row to open it in the side panel.' },
+  { do: `Click ${newBtn} to create a new one.` },
+  { do: 'Click Report view to turn the list into a report with your own columns, filters and totals.' },
+  ...extra,
+] })
+
+export const SCREEN_HELP: Record<string, ScreenHelp> = {
+  // ---------- Reports ----------
+  'reports:insights': { purpose: 'The owner\'s view of the business: sales, margin, money owed both ways, stock and what needs attention, compared with the period before.', steps: [
+    { title: 'Read the page', clicks: [
+      { do: 'Pick Last 30 days, Last 90 days or Year to date at the top right.', see: 'Every figure and the green or red change against the previous period update.' },
+      { do: 'Read "Needs attention" on the right first: overdue customers, low stock, late purchase orders and more. Click a line to go straight to it.' },
+      { do: 'Click any figure, bar or branch to open the report behind it.' },
+    ] },
+    { title: 'AI highlights', clicks: [{ do: 'The purple strip shows the AI features chosen for your industry. Click one to try it.' }] },
+  ], tips: ['Choose a branch at the top to see the same page for one branch only.'], terms: ['Receivables', 'Payables', 'Gross margin'] },
+  'reports:assist': { purpose: 'Qanat Assist, the built-in AI. Ask questions in plain words, tell it to do something (such as prepare a quote), let it read documents, match the bank and forecast cash.', steps: [
+    { title: 'Ask or tell it what to do', clicks: [
+      { do: 'Type in the box, for example "Who owes us the most?" or "Create a quote for Corniche with last month\'s prices", and click Ask. Or click one of the sample questions.', see: 'You get the answer with a link to the screen with the detail. For an action, it shows what it will create and asks you to confirm.' },
+    ] },
+    { title: 'Read a document', clicks: [
+      { do: 'In Read a document, choose a sample (supplier bill, delivery note, Emirates ID) or paste the text, then click Read.', see: 'The fields are filled in for you.' },
+      { do: 'Check every field, then click the button to post it (Book the bill, Receive the goods or Add the employee).' },
+    ] },
+    { title: 'Forecasts and checks', clicks: [
+      { do: 'Scroll down for the cash forecast for the next 13 weeks, the reorder forecast, late-payment risk and checks on the books. Click any line to see the detail.' },
+    ] },
+  ], mistakes: ['Posting an AI draft without reading it. The AI prepares; a person checks.'], flows: ['ai-bill'] },
+  'reports:overview': { purpose: 'A live operations dashboard for staff: stock moving in and out, branches compared and what needs attention today.', steps: [
+    { title: 'Use the dashboard', clicks: [
+      { do: 'Choose a branch at the top to see just that branch.' },
+      { do: 'Click a figure to see the list behind it. In "Needs attention", buttons such as Transfer 20 start the fix straight away.' },
+    ] },
+  ], flows: ['low-stock'] },
+  'reports:approvals': { purpose: 'Everything waiting for a manager\'s OK: discounts, low-margin prices, large purchase orders, requests and claims. Business and Enterprise only.', steps: [
+    { title: 'Approve or reject', clicks: [
+      { do: 'Choose Waiting for me to see what needs your decision.' },
+      { do: 'Click a row to open the document and read why it needs approval.' },
+      { do: 'Click Approve, or type a reason and click Reject.', see: 'The person who asked is notified, and the document moves on or goes back to them.' },
+    ] },
+    { title: 'Follow your own requests', clicks: [{ do: 'Choose My requests to see what you are waiting for.' }] },
+  ], mistakes: ['Expecting to approve your own request: someone else must approve it.'], terms: ['Approval'] },
+  'reports:help': { purpose: 'This user manual: getting started, the full workflows, help for every screen and a glossary of the words used, for this company\'s industries and edition.', steps: [
+    { title: 'Find what you need', clicks: [
+      { do: 'Type a word in the search box, for example "cheque" or "return".', see: 'Only the matching parts of the manual stay on the page.' },
+      { do: 'Use Contents on the left to jump to a section. Click a heading to open it.' },
+      { do: 'Click Open next to a screen, or a screen name in a workflow, to go straight there.' },
+      { do: 'Click Print or save as PDF to keep a copy or hand it to a new colleague.' },
+    ] },
+  ], tips: ['On any screen, the Help button next to the page name opens the help for that screen only.'] },
+  'reports:library': { purpose: 'All the standard reports in one place, grouped by area: accounts, selling, buying, stock, HR, manufacturing and projects.', steps: [
+    { title: 'Find a report', clicks: [
+      { do: 'Click an area, such as Selling, then click a report name to open it.' },
+      { do: 'Click Report builder if what you need is not in the list.' },
+    ] },
+  ] },
+  'reports:builder': { purpose: 'Build your own report from any list without technical help: choose what to report on, the columns, filters, grouping and a chart.', steps: [
+    { title: 'Build it', clicks: [
+      { do: 'Click New and choose what to report on, for example Sales invoices.' },
+      { do: 'Tick the columns you want. Use ↑ and ↓ to change their order.' },
+      { do: 'Click Add to add a filter, for example Branch is Dubai.' },
+      { do: 'Choose a column to group by to get subtotals.' },
+    ] },
+    { title: 'Save and share', clicks: [
+      { do: 'Click Save and give it a name. Everyone in the company can then open it.' },
+      { do: 'Click Excel (CSV), Print / PDF or Email to share it.' },
+    ] },
+  ] },
+  'reports:stock-valuation': report('How many of each item you have at each location on a date, and what that stock is worth at average cost.', { terms: ['On hand', 'Warehouse'] }),
+  'reports:ledger': report('Every stock movement (receipts, deliveries, transfers, counts) in date order, with the running balance. Use it to answer "where did this stock go?"', { extra: [{ do: 'Click a document number such as SO-0104 or TRF-0042 to open what caused the movement.' }] }),
+  'reports:in-transit': report('Transfers that have left one warehouse but are not yet received at the other, and how many days they have been on the road.', { flows: ['transfer'], terms: ['In transit'] }),
+  'reports:low-stock': report('Items where available stock is below the reorder level, with stock at other locations you could transfer from.', { extra: [{ do: 'Click Transfer on a row to move stock from another warehouse, or Purchase to buy more.', see: 'The new document opens with the item and warehouses already filled in.' }], flows: ['low-stock'], terms: ['Reorder level', 'Available'] }),
+  'reports:procurement-status': report('Every open purchase order line: what was ordered, what has arrived and what is still to come, with late orders flagged.', { flows: ['procure-to-pay'] }),
+  'reports:receivables-aging': report('Unpaid customer invoices grouped by how late they are. Chase the oldest first.', { extra: [{ do: 'Click a customer name to see all their invoices, or an invoice number to record a payment.' }], flows: ['quote-to-cash'], terms: ['Receivables', 'Aging'] }),
+  'reports:stock-aging': report('How long your current stock has been sitting, in age bands. Old stock ties up money: consider a discount or a transfer to a busier branch.'),
+  'reports:sales-margin': report('Delivered sales with revenue, cost of goods sold and gross margin, so you can see what really makes money.', { terms: ['Cost of goods sold (COGS)', 'Gross margin'] }),
+  // ---------- Inventory ----------
+  'inventory:home': home('stock', ['transfer', 'low-stock', 'count']),
+  'inventory:items': { purpose: 'Your product list (item master): code, barcode, unit, category, cost, selling price and reorder level for every item you keep or sell.', steps: [
+    { title: 'Find an item', clicks: [
+      { do: 'Type in Filter this list, or scan a barcode anywhere in the app.', see: 'The item opens with stock at every location and its recent movements.' },
+    ] },
+    { title: 'Add an item', clicks: [
+      { do: 'Click New item.' },
+      { do: 'Fill in the SKU (a short code like LED-12), the name, unit, category, cost and list price. Add the barcode if it has one.' },
+      { do: 'Set the reorder level: below this quantity the item shows as low stock.' },
+      { do: 'Tick batch or serial tracking only if you must trace lots or individual units.' },
+      { do: 'Click Create item.' },
+    ] },
+    { title: 'Change a price or reorder level', clicks: [{ do: 'Double-click the price or reorder level in the list, type the new value and press Enter.' }] },
+  ], mistakes: ['Two items with the same product under different codes. Search before you add.', 'Leaving the reorder level at 0: the item will never show as low stock.'], terms: ['SKU', 'Barcode', 'Unit (UOM)', 'Reorder level'] },
+  'inventory:stock': { purpose: 'A grid of every item against every warehouse. Red cells are below the reorder level.', steps: [
+    { title: 'Read the grid', clicks: [
+      { do: 'Choose a branch at the top to see only its warehouses.' },
+      { do: 'Click an item to open it and start a transfer from where there is spare.' },
+    ] },
+  ], flows: ['transfer', 'low-stock'], terms: ['Available', 'On hand'] },
+  'inventory:transfers': { purpose: 'Move stock between warehouses: prepare a draft, dispatch it, then receive it at the other end.', steps: [
+    list('transfers', 'New transfer'),
+    { title: 'Send stock', clicks: [
+      { do: 'Click New transfer. Choose From and To.' },
+      { do: 'Scan or type each item, press Enter and type the quantity.', see: 'You see how many are available at the source.' },
+      { do: 'Click Save draft, then Dispatch now when it leaves.', see: 'Status becomes In Transit.' },
+    ] },
+    { title: 'Receive stock', clicks: [{ do: 'Open a transfer that is In Transit, check what arrived, type any shortfall and click Receive quantities.', see: 'Status becomes Received, or Partially Received if something is missing.' }] },
+  ], mistakes: ['Receiving before the goods are physically there.', 'Dispatching from the wrong warehouse: check From before you click Dispatch now.'], flows: ['transfer'], terms: ['Stock transfer', 'In transit'] },
+  'inventory:entries': { purpose: 'Stock that moves for reasons other than buying, selling or transfers: items used on a job or for display (material issue), items found or donated (material receipt), and stock count differences.', steps: [
+    { title: 'Record a movement', clicks: [
+      { do: 'Click Material issue to take stock out, or Material receipt to bring stock in.' },
+      { do: 'Choose the warehouse, add the items and quantities and write the reason.' },
+      { do: 'Save. The stock and its value change straight away.' },
+    ] },
+  ], mistakes: ['Using a material issue for a sale. Sales must go through a sales order so the customer is invoiced.'] },
+  'inventory:count': { purpose: 'Count what is on the shelves and post the differences as gains or losses in one go.', steps: [
+    { title: 'Count a warehouse', clicks: [
+      { do: 'Choose the warehouse at the top.' },
+      { do: 'Click Print count sheet and count each shelf. Tick Blind count to hide the system quantities from the counter.' },
+      { do: 'Type the counted quantity next to each item. Fill with system quantities copies the system figures if you only want to change a few.' },
+      { do: 'Click Post count.', see: 'Differences post as gains or losses. The button shows how many items you have counted.' },
+    ] },
+  ], flows: ['count'], terms: ['Stock count'] },
+  'inventory:batches': { purpose: 'Lots of batch-tracked items with their expiry dates. Deliveries always take the lot that expires first and never an expired lot while a good one is left.', steps: [
+    { title: 'Check expiry', clicks: [
+      { do: 'Choose Expiring soon or Expired to see what needs action.' },
+      { do: 'Click a lot to see where it is and which deliveries used it.' },
+    ] },
+  ], terms: ['Batch / lot'] },
+  'inventory:serials': { purpose: 'Every unit of serial-tracked items: where it is, who bought it and whether it is still under warranty.', steps: [
+    { title: 'Find a unit', clicks: [
+      { do: 'Type the serial number in Filter this list.', see: 'You see its warehouse, or the customer and invoice it was sold on, and the warranty end date.' },
+    ] },
+  ], flows: ['service-call'], terms: ['Serial number'] },
+  'inventory:variants': { purpose: 'Products that come in sizes, colours or wattages. You set up one template, and each combination becomes its own item with its own barcode, stock and price.', steps: [
+    { title: 'Create variants', clicks: [
+      { do: 'Click New template, name it and add the attributes, for example Wattage 12/18/24 and Colour 30/40/65.', see: 'Every combination is created as an item, such as PNL-SLIM-18-40.' },
+      { do: 'The grid shows stock for each combination. Click Reprice all to change every variant\'s price at once.' },
+    ] },
+  ], mistakes: ['Selling the template itself: orders and the till always use a variant.'], terms: ['Variant'] },
+  'inventory:quality': { purpose: 'Check received goods against a quality template. Rejected units open a non-conformance report (NCR) with a decision and a fix.', steps: [
+    { title: 'Inspect a receipt', clicks: [
+      { do: 'Pick a receipt waiting for inspection.', see: 'The sample size is worked out from the lot size.' },
+      { do: 'Enter readings or tick pass or fail, and the rejected quantity. Click Save inspection.' },
+    ] },
+    { title: 'Decide what to do with rejects', clicks: [{ do: 'Under Non-conformance reports, click Decide, choose Return to supplier or Scrap and click Save decision. Click Close report when it is fixed.' }] },
+  ], flows: ['quality'], terms: ['NCR'] },
+  // ---------- Procurement ----------
+  'procurement:home': home('buying', ['procure-to-pay', 'material-request']),
+  'procurement:orders': { purpose: 'Your orders to suppliers. Receive goods against them fully or in parts, record the supplier\'s bill and return faulty goods.', steps: [
+    list('orders', 'New purchase order'),
+    { title: 'Order from a supplier', clicks: [
+      { do: 'Click New purchase order. Choose the supplier and the warehouse to deliver to.' },
+      { do: 'Add each item, quantity and price, and the date you expect it.' },
+      { do: 'Click Issue purchase order.', see: 'The order shows as Open, or waits for approval if it is large.' },
+    ] },
+    { title: 'When goods arrive', clicks: [
+      { do: 'Open the order. To receive part, type the quantities that arrived; otherwise leave them.' },
+      { do: 'Click Receive goods.', see: 'A goods receipt (GRN) is created and stock goes up.' },
+      { do: 'Click Record supplier bill when their invoice comes, or Return goods for anything faulty.' },
+    ] },
+  ], mistakes: ['Receiving the full quantity when only part arrived.'], flows: ['procure-to-pay', 'purchase-return'], terms: ['Purchase order (PO)', 'GRN'] },
+  'procurement:requests': { purpose: 'Branches and sites ask for items here. Once approved, fill the request from a warehouse with spare stock, or ask suppliers for quotes.', steps: [
+    list('requests', 'New material request'),
+    { title: 'Ask for items', clicks: [
+      { do: 'Click New material request, choose where they are needed and by when, add items and click Send for approval.' },
+    ] },
+    { title: 'Fill a request', clicks: [{ do: 'Open an approved request. Transfer from the warehouses listed as having spare, or request supplier quotes for the rest.' }] },
+  ], flows: ['material-request'], terms: ['Material request (MR)'] },
+  'procurement:rfqs': { purpose: 'Ask several suppliers for prices on the same items and compare them side by side, with each supplier\'s scorecard grade.', steps: [
+    list('requests for quotation', 'New request for quotation'),
+    { title: 'Compare and award', clicks: [
+      { do: 'Click New request for quotation, add items and tick the suppliers. Click Send to suppliers.' },
+      { do: 'Type each supplier\'s prices as they reply.', see: 'The lowest price per item and the lowest total are highlighted.' },
+      { do: 'Click Award and raise PO.', see: 'A purchase order is created for the winning supplier.' },
+    ] },
+  ], flows: ['procure-to-pay'], terms: ['RFQ', 'Supplier scorecard'] },
+  'procurement:receipts': { purpose: 'Every goods receipt (GRN) posted against a purchase order, so you can check what came in and when.', steps: [
+    { title: 'Check a receipt', clicks: [{ do: 'Click a row to open the receipt and its purchase order.' }] },
+  ], flows: ['procure-to-pay'], terms: ['GRN'] },
+  'procurement:returns': { purpose: 'Goods sent back to suppliers, each with a debit note that reduces what you owe.', steps: [
+    { title: 'Return goods', clicks: [{ do: 'Returns start from the purchase order: open it and click Return goods. This list shows every return made.' }] },
+  ], flows: ['purchase-return'], terms: ['Debit note'] },
+  'procurement:landed-costs': { purpose: 'Add freight, customs duty and clearing charges to the cost of the imported goods they relate to, so your margins show the true cost.', steps: [
+    { title: 'Add a landed cost', clicks: [
+      { do: 'Click Add landed cost and choose the goods receipt.' },
+      { do: 'Type each charge and how to spread it (by value or by quantity). Save.', see: 'The items\' average cost goes up by their share.' },
+    ] },
+  ], terms: ['Landed cost'] },
+  'procurement:scorecards': { purpose: 'Each supplier scored out of 100: on time 40, quality 30, quantity filled 20 and price 10. Grades A to D help you pick suppliers.', steps: [
+    { title: 'Read the scores', clicks: [{ do: 'Click a supplier to see their late orders, rejected goods and price history.' }] },
+  ], terms: ['Supplier scorecard'] },
+  // ---------- Sales ----------
+  'sales:home': home('selling', ['quote-to-cash', 'quick-sale']),
+  'sales:pos': { purpose: 'The shop till. Scan or tap items, take cash or card, and close the shift by counting the drawer. Every sale is a tax invoice.', steps: [
+    { title: 'Start the day', clicks: [{ do: 'Type the starting cash (float) and click Open shift.' }] },
+    { title: 'Sell', clicks: [
+      { do: 'Scan items or tap them. Change quantities in the basket.' },
+      { do: 'Take cash, or click All on card and type the approval code. Click Charge.', see: 'The sale is saved and the basket clears.' },
+    ] },
+    { title: 'End the day', clicks: [{ do: 'Click Count the drawer, type the cash counted (and a note if it is more than AED 50 out) and click Close shift.', see: 'The Z report is saved under Closed shifts.' }] },
+  ], flows: ['pos'], terms: ['POS', 'Shift / Z report'] },
+  'sales:enquiries': { purpose: 'Customer requests for prices by phone, email, WhatsApp or walk-in. Prepare the quotation from here.', steps: [
+    list('enquiries', 'New enquiry'),
+    { title: 'Turn an enquiry into a quote', clicks: [
+      { do: 'Open the enquiry and click Prepare quotation.', see: 'A Draft quotation opens with the same lines.' },
+      { do: 'If the customer bought elsewhere, type the reason and click Mark lost.' },
+    ] },
+  ], flows: ['quote-to-cash'], terms: ['Enquiry'] },
+  'sales:quotations': { purpose: 'Prices you offer customers. Accepting one creates the sales order with the same lines.', steps: [
+    list('quotations', 'New quotation'),
+    { title: 'Make a quotation', clicks: [
+      { do: 'Click New quotation. Choose "From an enquiry" and pick it, or "Direct quote" and add the customer and items.' },
+      { do: 'Click Prepare quotation, check the prices and click Send to customer (or Send for approval if the discount is large).' },
+    ] },
+    { title: 'Customer answers', clicks: [{ do: 'Open the quotation and click Accept and create sales order, or Decline with a reason.' }] },
+  ], mistakes: ['Letting quotations expire unnoticed: check the Expired tab weekly.'], flows: ['quote-to-cash'], terms: ['Quotation (QT)'] },
+  'sales:orders': { purpose: 'Confirmed customer orders. Delivering an order takes the stock out and raises the tax invoice.', steps: [
+    list('orders', 'New sales order'),
+    { title: 'Deliver', clicks: [
+      { do: 'Open the order and click Confirm delivery.', see: 'Stock goes down, the delivery note and invoice are created.' },
+      { do: 'For part of the order, type quantities in "Deliver now" and click Deliver these quantities.' },
+      { do: 'Click Proforma invoice if the customer must pay before delivery.' },
+    ] },
+  ], mistakes: ['Delivering an order that is On credit hold: Finance must release it first.'], flows: ['quote-to-cash', 'quick-sale'], terms: ['Sales order (SO)', 'Credit hold', 'Proforma invoice'] },
+  'sales:invoices': { purpose: 'Tax invoices to customers, with 5% VAT. Record payments, print invoices and start returns from here.', steps: [
+    { title: 'Collect payment', clicks: [
+      { do: 'Choose the Overdue tab to see who to chase. Click an invoice to open it.' },
+      { do: 'Type the amount received (empty means the full balance) and click Record payment.', see: 'The balance and status update.' },
+    ] },
+    { title: 'Other actions', clicks: [{ do: 'Print tax invoice for the customer, or Return goods to issue a credit note.' }] },
+  ], flows: ['quote-to-cash', 'sales-return'], terms: ['Tax invoice (INV)', 'TRN'] },
+  'sales:returns': { purpose: 'Goods customers sent back. Each return puts the stock back and issues a credit note that reverses the sale and its VAT.', steps: [
+    { title: 'Return goods', clicks: [{ do: 'Returns start from the invoice: open it and click Return goods. This list shows every credit note.' }] },
+  ], flows: ['sales-return'], terms: ['Credit note'] },
+  'sales:price-lists': { purpose: 'Different prices for different customers, such as wholesale, contractor or VIP. Quotations and orders start from the customer\'s list.', steps: [
+    { title: 'Set up a list', clicks: [
+      { do: 'Click New price list, name it and start from the standard prices plus or minus a percentage.' },
+      { do: 'Double-click any price in the grid to change it.' },
+      { do: 'Assign customers to the list in "Who buys on which list", or on the customer\'s record.' },
+    ] },
+  ], terms: ['Price list'] },
+  'sales:portal': { purpose: 'What your customers see when they sign in to your website: their orders, quotations, invoices to pay by card, statements and support.', steps: [
+    { title: 'Give a customer access', clicks: [{ do: 'Under Who has access, click Invite and choose the customer contact. Click Remove to take access away.' }] },
+    { title: 'See it as the customer', clicks: [{ do: 'The preview below shows the portal exactly as the customer sees it.' }] },
+  ] },
+  // ---------- Finance ----------
+  'finance:home': home('money', ['month-end', 'pdc', 'procure-to-pay']),
+  'finance:pnl': { purpose: 'Profit & Loss: income minus costs for a period. Did the company make money, and where?', steps: [
+    { title: 'Read it', clicks: [
+      { do: 'Set the dates at the top.' },
+      { do: 'Click any line to see the entries behind it in the General Ledger.' },
+      { do: 'Click Print to print or save as PDF.' },
+    ] },
+  ], terms: ['Profit & Loss (P&L)', 'Gross margin'] },
+  'finance:balance-sheet': { purpose: 'What the company owns (assets) and owes (liabilities) on a date, and the owners\' share (equity).', steps: [
+    { title: 'Read it', clicks: [{ do: 'Choose the date. Click a line to see the entries behind it.' }] },
+  ], terms: ['Balance sheet'] },
+  'finance:trial-balance': { purpose: 'The closing balance of every account on a date. Your accountant uses it to check the books.', steps: [
+    { title: 'Use it', clicks: [{ do: 'Choose the date. Click Export CSV to send it to your accountant.' }] },
+  ], terms: ['Trial balance', 'Debit and credit'] },
+  'finance:ledger': { purpose: 'Every entry to one account in date order, with the running balance.', steps: [
+    { title: 'Look up an account', clicks: [{ do: 'Choose the account and the dates. Click a line to open the document that caused it.' }] },
+  ], terms: ['General ledger'] },
+  'finance:journal': { purpose: 'All accounting entries: the automatic ones from documents and the manual ones your accountant makes.', steps: [
+    { title: 'Find or add an entry', clicks: [
+      { do: 'Use the tabs (Sales, Purchases, Stock, Payments, Payroll, Manual) to filter.' },
+      { do: 'To correct something manually, click New journal entry, add lines whose debits equal credits and click Post journal.' },
+    ] },
+  ], mistakes: ['Using a manual journal to fix stock or an invoice. Use the right document (return, credit note, count) so stock and customer balances also change.'], terms: ['Journal entry', 'Debit and credit'] },
+  'finance:accounts': { purpose: 'The chart of accounts: the headings money is recorded under. System accounts are used by automatic postings and cannot be removed.', steps: [
+    { title: 'Add an account', clicks: [{ do: 'Click New account, give it a code, a name and a type (asset, liability, income, expense, equity). Click Create account.' }] },
+  ], terms: ['Chart of accounts'] },
+  'finance:bills': { purpose: 'Supplier invoices (bills), matched to what you received, plus expense bills such as rent.', steps: [
+    list('bills', 'New bill'),
+    { title: 'Record a bill', clicks: [
+      { do: 'For goods, open the purchase order and click Record supplier bill. For an expense, click New bill.' },
+      { do: 'Type the supplier\'s invoice number, date and amounts from their paper and click Save bill.', see: 'If it does not match the goods received, it is held for checking.' },
+      { do: 'Click Pay this bill to pay it now.' },
+    ] },
+  ], flows: ['procure-to-pay', 'ai-bill'], terms: ['Purchase bill', 'Payables'] },
+  'finance:supplier-payments': { purpose: 'Payments you made to suppliers, allocated to their oldest open bills first.', steps: [
+    { title: 'Pay a supplier', clicks: [{ do: 'Click Pay supplier, choose the supplier and bank account, type the amount and click Record payment.' }] },
+  ], flows: ['procure-to-pay'] },
+  'finance:balances': { purpose: 'How much each customer owes in total and how much is overdue.', steps: [
+    { title: 'Use it', clicks: [{ do: 'Sort by Overdue to see who to chase. Click a customer to open their record and invoices.' }] },
+  ], terms: ['Receivables'] },
+  'finance:receipts': { purpose: 'Money received from customers against their invoices.', steps: [
+    { title: 'Record a receipt', clicks: [{ do: 'Receipts are recorded on the invoice: click Open an unpaid invoice, type the amount and click Record payment.' }] },
+  ], flows: ['quote-to-cash'] },
+  'finance:cheques': { purpose: 'Post-dated cheques from customers and to suppliers. They settle invoices when received and reach the bank on their date.', steps: [
+    { title: 'Received cheques', clicks: [
+      { do: 'Click Receive cheque, fill in the customer, cheque number, bank, date, amount and invoices it pays. Click Record cheque.' },
+      { do: 'On its date, open it and click Deposit, then Mark cleared, or Mark returned unpaid if it bounced.' },
+    ] },
+    { title: 'Cheques you give', clicks: [{ do: 'Click Issue cheque for a supplier. Mark it paid by bank when it clears.' }] },
+  ], mistakes: ['Depositing before the cheque date: the Deposit button stays off until the date arrives.'], flows: ['pdc'], terms: ['PDC', 'Bounced cheque'] },
+  'finance:statements': { purpose: 'Everything with one customer or supplier in date order, with a running balance and aging. Send it when chasing payment.', steps: [
+    { title: 'Send a statement', clicks: [
+      { do: 'Choose Customers or Suppliers, then click a name.' },
+      { do: 'Set the dates and click Print statement, or email it.' },
+    ] },
+  ], terms: ['Statement of account', 'Aging'] },
+  'finance:bank': { purpose: 'Bank and cash balances, and bank reconciliation: matching your records to the bank statement. The AI suggests matches for you.', steps: [
+    { title: 'Reconcile the bank', clicks: [
+      { do: 'Choose the bank account.' },
+      { do: 'Click Accept on a suggested match, or Accept sure matches to take all the certain ones.' },
+      { do: 'For bank lines with no match, such as charges, click Record and match.', see: 'The difference to the statement goes down to zero.' },
+      { do: 'Under Not yet cleared, tick items that appear on the statement.' },
+    ] },
+  ], flows: ['month-end'], terms: ['Bank reconciliation'] },
+  'finance:vat': { purpose: 'The UAE VAT return (VAT 201), with the FTA\'s boxes filled from your invoices, credit notes and bills.', steps: [
+    { title: 'File the return', clicks: [
+      { do: 'Choose the quarter. Click any box to see the invoices and bills in it.' },
+      { do: 'After the quarter ends, click Mark as filed with the FTA.', see: 'The period is locked so its numbers cannot change.' },
+      { do: 'Click FTA audit file if the FTA asks for your records.' },
+    ] },
+  ], flows: ['month-end'], terms: ['VAT', 'VAT 201', 'FTA', 'Reverse charge'] },
+  'finance:corporate-tax': { purpose: 'An estimate of UAE corporate tax for the year: 0% on the first AED 375,000 of taxable income and 9% above.', steps: [
+    { title: 'Check and book', clicks: [
+      { do: 'Review the adjustments (for example entertainment not fully allowed).' },
+      { do: 'Book the provision so the tax shows in the accounts.' },
+    ] },
+  ], terms: ['Corporate tax'] },
+  'finance:opening': { purpose: 'Starting balances when you move from another system: bank, assets, loans, equity, and every open customer invoice and supplier bill on your go-live date.', steps: [
+    { title: 'Enter balances', clicks: [
+      { do: 'Click Add row for each account balance, or Paste from spreadsheet.' },
+      { do: 'Add each open customer invoice and supplier bill.' },
+      { do: 'Click Post opening balances.' },
+    ] },
+  ], mistakes: ['Entering opening stock here: count it under Inventory › Stock Count instead.'], terms: ['Opening balances'] },
+  'finance:cash-flow': { purpose: 'Where the money in bank and cash came from and went: operating, investing and financing.', steps: [
+    { title: 'Read it', clicks: [{ do: 'Set the dates. Click a line to see the entries behind it.' }] },
+  ] },
+  'finance:cost-centres': { purpose: 'Profit & Loss for each branch. Anything not tied to a branch sits under Head Office.', steps: [
+    { title: 'Compare branches', clicks: [{ do: 'Set the dates. Click Export CSV to analyse it in Excel.' }] },
+  ], terms: ['Cost centre'] },
+  'finance:group': { purpose: 'For groups with several legal companies: each keeps its own TRN, charges between them raise an invoice and a matching bill, and the consolidated P&L removes them.', steps: [
+    { title: 'Charge another company', clicks: [{ do: 'Click Raise charge, choose the two companies, the amount and what it is for.', see: 'An invoice in one and a matching bill in the other.' }] },
+  ] },
+  'finance:budgets': { purpose: 'Yearly budgets per account compared with what was actually spent so far.', steps: [
+    { title: 'Check spending', clicks: [
+      { do: 'Choose Whole company or a branch.' },
+      { do: 'Rows marked Over budget need a look. Double-click a budget to change it.' },
+    ] },
+  ] },
+  'finance:assets': { purpose: 'Equipment, furniture and vehicles, depreciated straight-line each month.', steps: [
+    { title: 'Add and depreciate', clicks: [
+      { do: 'Click Add asset: name, cost, date bought, useful life and salvage value. Click Add asset.' },
+      { do: 'Each month, click Post depreciation.' },
+      { do: 'When sold or scrapped, open the asset and dispose of it.' },
+    ] },
+  ], terms: ['Fixed asset', 'Depreciation'] },
+  'finance:period-close': { purpose: 'Lock a finished month so nothing can be posted into it by mistake.', steps: [
+    { title: 'Close a month', clicks: [
+      { do: 'Work through the checklist; each line shows whether it passes.' },
+      { do: 'Click Close the books through the date shown.' },
+      { do: 'If you must fix something, an Owner can click Reopen the last month.' },
+    ] },
+  ], flows: ['month-end'], terms: ['Period close'] },
+  'finance:currencies': { purpose: 'Exchange rates for customers and suppliers who trade in other currencies. Each document keeps the rate of its day.', steps: [
+    { title: 'Set a rate', clicks: [{ do: 'Choose the currency, type today\'s rate and click Save rate.' }] },
+  ] },
+  'finance:fx-revaluation': { purpose: 'At month end, restate open foreign-currency invoices and bills at the current rate.', steps: [
+    { title: 'Revalue', clicks: [{ do: 'Click Post revaluation. It reverses itself the next day automatically.' }] },
+  ], terms: ['Exchange revaluation'] },
+  // ---------- CRM ----------
+  'crm:home': home('customers and suppliers', ['quote-to-cash']),
+  'crm:pipeline': { purpose: 'Possible sales (deals) by stage. Drag a deal as it moves; won deals become sales orders.', steps: [
+    { title: 'Track deals', clicks: [
+      { do: 'Click New deal, choose the customer, value and stage. Click Add to pipeline.' },
+      { do: 'Drag a card to the next stage, or use its arrows.' },
+      { do: 'When won, click Create sales order.' },
+    ] },
+  ], terms: ['Pipeline'] },
+  'crm:customers': { purpose: 'Your customer list with contacts, payment terms, credit limit, price list and balance.', steps: [
+    list('customers', 'New customer'),
+    { title: 'Add a customer', clicks: [
+      { do: 'Click New customer. Fill in the name, contact, phone, email, city and payment terms. Add the TRN if they are VAT registered.' },
+      { do: 'Set a credit limit if you give credit. Click Create customer.' },
+    ] },
+  ], mistakes: ['Forgetting the customer\'s TRN: business customers need it on their tax invoices.'], terms: ['Credit limit', 'Price list', 'TRN'] },
+  'crm:suppliers': { purpose: 'Your supplier list with contacts and payment terms.', steps: [
+    list('suppliers', 'New supplier'),
+  ] },
+  // ---------- HR ----------
+  'hr:home': home('people', ['payroll', 'leave', 'visas']),
+  'hr:employees': { purpose: 'Everyone who works for you: designation, department, branch, salary and documents.', steps: [
+    { title: 'Find and update', clicks: [
+      { do: 'Use the department tabs or the filter. Click a person to open their record.' },
+      { do: 'Add a new employee from their Emirates ID with Qanat Assist › Read a document.' },
+    ] },
+  ], flows: ['leave', 'visas'], terms: ['Emirates ID'] },
+  'hr:documents': { purpose: 'Residence visas, Emirates IDs and passports that expire soon, plus mission visas for project staff.', steps: [
+    { title: 'Stay ahead', clicks: [
+      { do: 'Choose Within 30 days. The most urgent show at the top in red.' },
+      { do: 'Click a person to update their new expiry date after renewal.' },
+      { do: 'For mission visas, click Renew 90 days or Start mission visa.' },
+    ] },
+  ], flows: ['visas'], terms: ['Emirates ID', 'Mission visa'] },
+  'hr:attendance': { purpose: 'A monthly summary per employee. Unpaid absences and overtime flow into payroll.', steps: [
+    { title: 'Correct a number', clicks: [{ do: 'Double-click a number, type the right value and press Enter.' }] },
+  ], flows: ['payroll'] },
+  'hr:leave': { purpose: 'Leave requests, approvals and annual leave balances (30 days a year). Unpaid leave is deducted in payroll.', steps: [
+    { title: 'Ask', clicks: [{ do: 'Click New leave request, choose the person, type of leave and dates, and click Submit request.' }] },
+    { title: 'Decide', clicks: [{ do: 'Under Requested, click Approve or Reject.' }] },
+  ], flows: ['leave'] },
+  'hr:payroll': { purpose: 'Monthly salaries: HR prepares the run, Finance approves and pays through WPS.', steps: [
+    { title: 'Run it', clicks: [
+      { do: 'Click Run payroll for the month.' },
+      { do: 'Finance opens it and clicks Approve and post journal, then Pay salaries.' },
+      { do: 'Click WPS SIF file to download the file for the bank.' },
+    ] },
+  ], flows: ['payroll'], terms: ['WPS', 'SIF'] },
+  'hr:claims': { purpose: 'Staff claim back money they spent for work. Finance approves and reimburses.', steps: [
+    { title: 'Claim', clicks: [{ do: 'Click New claim, add each expense and click Submit claim.' }] },
+    { title: 'Approve', clicks: [{ do: 'Finance opens it and clicks Approve or Reject.' }] },
+  ], flows: ['claims'] },
+  'hr:shifts': { purpose: 'Who works which shift each day.', steps: [
+    { title: 'Plan the week', clicks: [
+      { do: 'Click a cell to change someone\'s shift.' },
+      { do: 'Click Copy this week to next week to repeat the pattern.' },
+    ] },
+  ] },
+  'hr:gratuity': { purpose: 'End-of-service gratuity for each employee under UAE law, and the final settlement when someone leaves.', steps: [
+    { title: 'Check or settle', clicks: [{ do: 'Pick the employee and last working day to see the gratuity and final settlement.' }] },
+  ], flows: ['gratuity'], terms: ['Gratuity'] },
+  // ---------- Manufacturing ----------
+  'manufacturing:home': home('production', ['make']),
+  'manufacturing:boms': { purpose: 'The recipe for each item you make: components, work and the cost of one unit.', steps: [
+    { title: 'Add a recipe', clicks: [{ do: 'Click New BOM, choose the finished item, add each component and quantity, and click Save BOM.' }] },
+  ], flows: ['make'], terms: ['BOM'] },
+  'manufacturing:work-orders': { purpose: 'Orders to make items: check materials, request what is short, then book what was made.', steps: [
+    { title: 'Make items', clicks: [
+      { do: 'Click New work order, choose item, quantity and date, then Create work order.' },
+      { do: 'Click Request missing materials if anything is short.' },
+      { do: 'When done, fill in Book production with the quantity made.' },
+    ] },
+  ], flows: ['make'], terms: ['Work order'] },
+  'manufacturing:plan': { purpose: 'Everything the open work orders need, added up against free stock, so purchasing sees the whole picture.', steps: [
+    { title: 'Cover shortages', clicks: [{ do: 'Click Request all shortages to raise material requests for everything missing.' }] },
+  ], flows: ['make'] },
+  // ---------- Projects ----------
+  'projects:home': home('projects', ['estimate-to-invoice', 'service-call']),
+  'projects:estimates': { purpose: 'Price a job from its bill of quantities: materials with wastage, labour by trade, equipment or a subcontractor, then overheads and markup. A won estimate becomes the project budget.', steps: [
+    { title: 'Build an estimate', clicks: [
+      { do: 'Click New estimate and add the BOQ lines.' },
+      { do: 'For MEP drawings, use Drawing take-off to count points from a DXF plan.' },
+      { do: 'Click Submit; a manager clicks Approve. Click Print and send proposal for the customer.' },
+      { do: 'Click Won when awarded, or Revise to make a new revision.' },
+    ] },
+  ], flows: ['estimate-to-invoice'], terms: ['BOQ', 'Estimate'] },
+  'projects:list': { purpose: 'Jobs for customers: tasks, hours, materials used, what has been billed and the margin so far.', steps: [
+    { title: 'Run a project', clicks: [
+      { do: 'Click New project, choose the customer and billing (by hour or by stage) and click Create project.' },
+      { do: 'Open a project to see cost against budget and invoice unbilled hours or a stage.' },
+    ] },
+  ], flows: ['estimate-to-invoice'] },
+  'projects:tasks': { purpose: 'Work on open projects by status. Move a card when the work moves.', steps: [
+    { title: 'Move work', clicks: [{ do: 'Click → In progress or → Done on a card.' }] },
+  ] },
+  'projects:timesheets': { purpose: 'Hours people spend on projects. Billable hours are invoiced from the project.', steps: [
+    { title: 'Log time', clicks: [{ do: 'Click Log time, choose the project and task, type the hours and click Save.' }] },
+  ], flows: ['estimate-to-invoice'], terms: ['Timesheet'] },
+  'projects:service': { purpose: 'Customer faults and maintenance visits, with warranty checked from the serial number.', steps: [
+    { title: 'Handle a call', clicks: [
+      { do: 'Click New service call, fill in the customer, fault and serial number, and click Open call.' },
+      { do: 'Click Book visit, then Mark resolved, and Close call when done.' },
+    ] },
+  ], flows: ['service-call'], terms: ['Serial number'] },
+  // ---------- Branches and settings ----------
+  'branches:locations': { purpose: 'Your branches and the warehouses in each.', steps: [
+    { title: 'Add a location', clicks: [
+      { do: 'Click New branch for a new place of business, then New warehouse for each store room or shop in it.' },
+      { do: 'Click View stock on a warehouse to see what it holds.' },
+    ] },
+  ], terms: ['Branch', 'Warehouse'] },
+  'settings:company': { purpose: 'Your company details, brand colour, industry and edition. Details appear on printed invoices and reports.', steps: [
+    { title: 'Company details', clicks: [{ do: 'Fill in the name, TRN, address and contact, and click Save profile.' }] },
+    { title: 'Industry and edition', clicks: [
+      { do: 'Tick every industry the company works in. Screens nobody uses are hidden; no data is deleted.' },
+      { do: 'Pick the edition. Click Compare editions to see what each includes.' },
+      { do: 'Open "Fine-tune modules and screens" to switch single screens on or off.' },
+    ] },
+  ], terms: ['TRN'] },
+  'settings:users': { purpose: 'Who can sign in, what they can see and do, and in which branches.', steps: [
+    { title: 'Add a person', clicks: [{ do: 'Click Add user, type their name, choose a role and the branches they work in.' }] },
+    { title: 'Change what a role can do', clicks: [{ do: 'Under Role permissions, tick view, create, post or approve for each area.' }] },
+  ] },
+  'settings:navigation': { purpose: 'Arrange the menu, the shortcut buttons in the top bar and the Quick Create list for this device.', steps: [
+    { title: 'Arrange', clicks: [{ do: 'Tick or untick items, use Pin for top-bar shortcuts and Add group for your own menu groups. Restore defaults undoes it.' }] },
+  ] },
+  'settings:custom-fields': { purpose: 'Add your own fields to customers, items, orders and more, without code.', steps: [
+    { title: 'Add a field', clicks: [{ do: 'Choose the record type, then fill in Add a field: name, type, required or not, show in list. Click Add field.' }] },
+  ] },
+  'settings:workflows': { purpose: 'Design approval stages: who approves, in what order, from what amount. Enterprise only.', steps: [
+    { title: 'Create a workflow', clicks: [{ do: 'Click New workflow, choose the document, the amount it applies from and add stages with approver roles. Switch it on.' }] },
+  ], terms: ['Approval'] },
+  'settings:api': { purpose: 'Connect a web shop, BI tool or partner system with API keys and webhooks. Enterprise only.', steps: [
+    { title: 'Connect a system', clicks: [{ do: 'Click New API key and tick only the permissions it needs. Click Add webhook to push events to another system.' }] },
+  ] },
+  'settings:country': { purpose: 'The country pack: local tax, payroll and compliance rules. UAE is the full pack.', steps: [
+    { title: 'Change country', clicks: [{ do: 'Click a country. New documents follow the new rules; issued documents keep theirs.' }] },
+  ] },
+  'settings:audit': { purpose: 'Who did what and when, with the role they acted in.', steps: [
+    { title: 'Check history', clicks: [{ do: 'Filter by person, document or date. Click Export CSV for the auditor.' }] },
+  ] },
+  'settings:demo': { purpose: 'The sample company used for demos, stored only in this browser.', steps: [
+    { title: 'Start fresh', clicks: [{ do: 'Click Reset demo data to undo everything done in the demo.' }] },
+  ] },
+}

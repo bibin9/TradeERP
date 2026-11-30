@@ -1,6 +1,6 @@
 import { AiBadge, AI_PAGES } from './components/AiBadge'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory } from 'lucide-react'
+import { BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage, isAdvanced } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
@@ -10,6 +10,7 @@ import { findItem } from './drawers/common'
 import { t } from './lib/i18n'
 import { LogoMark } from './components/Art'
 import { DemoGuide } from './components/DemoGuide'
+import { HelpButton } from './components/Help'
 export { DemoGuide }
 
 export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
@@ -256,6 +257,7 @@ function UserMenu() {
           <div className="menu-sep" />
           <button role="menuitem" onClick={() => { setOpen(false); setPrefs(p => ({ ...p, navLayout: p.navLayout === 'top' ? 'sidebar' : 'top' })) }}>{t(prefs.navLayout === 'top' ? 'Use left menu' : 'Use top menu')}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setPrefs(p => ({ ...p, density: p.density === 'compact' ? 'comfortable' : 'compact' })) }} data-testid="density-menu">{prefs.density === 'compact' ? <Rows3 size={15} /> : <Rows4 size={15} />} {t(prefs.density === 'compact' ? 'Comfortable tables' : 'Compact tables')}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'reports', page: 'help' }) }} data-testid="menu-help"><BookOpen size={15} /> {t('Help & User Manual')}</button>
           <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'reports' }); setTimeout(() => setTour(true), 250) }} data-testid="tour-start"><Compass size={15} /> {t('Take the product tour')}</button>
           {can('settings', 'view') && <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'settings', page: 'company' }) }}>{t('Company profile and theme…')}</button>}
           {can('settings', 'view') && <button role="menuitem" onClick={() => { setOpen(false); navigate({ module: 'settings', page: 'users' }) }}>{t('Users & roles…')}</button>}
@@ -417,6 +419,7 @@ export function Breadcrumbs() {
       {sec && sec.modules.length > 1 && <><ChevronRight size={13} aria-hidden /><span>{t(sec.label)}</span></>}
       <ChevronRight size={13} aria-hidden /><button onClick={() => navigate({ module: route.module })}>{t(m.label)}</button>
       {page && <><ChevronRight size={13} aria-hidden /><span aria-current="page"><b>{t(page.label)}</b></span></>}
+      <span className="crumbs-help"><HelpButton /></span>
     </nav>
   )
 }
