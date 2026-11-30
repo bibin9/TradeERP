@@ -236,6 +236,14 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
     supplier bills in yuan, the Muscat customer is billed in rials.
   - *Cash flow:* direct method from every bank and cash movement, grouped into operating, investing and financing by
     the account on the other side; transfers between own accounts are left out.
+- **API & webhooks (Settings › API & Webhooks):** ideas from ERPNext's REST API (token key:secret) and Webhooks.
+  Create a key for an app with per-data read / write permissions; the secret is shown once and only a fingerprint
+  is stored; keys can be revoked. *Try the API* answers in the browser with the same rules a server would apply
+  (401 wrong or revoked key, 403 missing permission, 404 unknown record): list items with stock, stock by
+  warehouse, customers with balance, orders, invoices, suppliers, purchase orders, and *POST* a sales order as a
+  web shop would. Webhooks (invoice issued, sales order created, payment received, purchase order raised) to an
+  https address, with a delivery log of every matching document since. Nothing leaves the browser in the demo.
+  Seeded: a web shop key, a Power BI key, a revoked key and two webhooks. Hidden in the Starter edition.
 - **Customer portal (Sales › Customer Portal):** ideas from ERPNext's website portal for customers. Invite a
   customer's buyer by email, then preview exactly what they see on the portal site: what they owe and what is
   overdue, orders with delivery progress, invoices with *Pay* by card (demo: no card is charged; the receipt is
@@ -295,7 +303,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   HR, Projects, Manufacturing) with a search. All 86 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear
   at the top.
-- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 70 steps
+- **Demo checklist with scripts:** eleven short scripts (Stock, Sell, Buy, Money, UAE tax, Financial control, Make and assemble, Fit it to your business, Projects and service, People, Reports & setup), 71 steps
   in all. Each step has an arrow that opens the right screen and ticks itself when done. The guided tour now also
   covers module homes, selling, buying, money and people, approvals, reports, switching role and the scripts.
 - **Edit menu:** the button in the menu lets each user hide modules or screens they don't use, from the menu

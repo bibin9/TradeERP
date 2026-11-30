@@ -159,6 +159,7 @@ export interface Data {
   customFields?: import('./customize').CustomField[]; customValues?: Record<string, Record<string, string | number | boolean>>
   workflows?: import('./customize').Workflow[]; wfStates?: Record<string, import('./customize').WFState>
   portalUsers?: import('./portal').PortalUser[]
+  apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }

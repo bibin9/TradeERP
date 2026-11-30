@@ -559,3 +559,27 @@ test('customer portal: only invited customers; card payment posts a receipt; acc
   P.revokePortal(d, 'c7', 'u4')
   assert.throws(() => P.portalTicket(d, 'c7', { issue: 'x' }), /no portal access/)
 })
+
+test('API: keys with scopes, 401 for wrong or revoked keys, 403 without permission, reads live data, creates a sales order; webhook log', async () => {
+  const A = await import('../src/lib/api')
+  const d = seedData()
+  assert.throws(() => A.createApiKey(d, { name: 'x', scopes: [] }, 'u1'), /at least one/)
+  const { key, secret } = A.createApiKey(d, { name: 'Shop', scopes: ['items:read', 'sales-orders:write'] }, 'u1')
+  const auth = `token ${key.key}:${secret}`
+  assert.equal(A.apiCall(d, `token ${key.key}:wrong`, 'GET', '/api/v1/items').status, 401)
+  const r = A.apiCall(d, auth, 'GET', '/api/v1/items/LED-12')
+  assert.equal(r.status, 200)
+  assert.equal((r.body as { data: { stock: number } }).data.stock, d.warehouses.reduce((t, w) => t + balance(d, 'LED-12', w.id), 0))
+  assert.equal(A.apiCall(d, auth, 'GET', '/api/v1/items/NOPE').status, 404)
+  assert.equal(A.apiCall(d, auth, 'GET', '/api/v1/invoices').status, 403)
+  assert.equal(A.apiCall(d, auth, 'POST', '/api/v1/sales-orders', '{bad').status, 400)
+  const n = d.salesOrders.length
+  const c = A.apiCall(d, auth, 'POST', '/api/v1/sales-orders', JSON.stringify({ customer: 'C-001', warehouse: 'DXB-MAIN', lines: [{ sku: 'LED-12', qty: 2 }] }))
+  assert.equal(c.status, 201); assert.equal(d.salesOrders.length, n + 1)
+  assert.equal(key.calls, 4)
+  A.revokeApiKey(d, key.id, 'u1')
+  assert.equal(A.apiCall(d, auth, 'GET', '/api/v1/items').status, 401)
+  assert.throws(() => A.addWebhook(d, { event: 'invoice.created', url: 'http://plain.example/x' }, 'u1'), /https/)
+  const w = A.addWebhook(d, { event: 'sales_order.created', url: 'https://x.example/hook' }, 'u1')
+  assert.ok(A.deliveries(d, w).some(x => x.no === (c.body as { name: string }).name))
+})
