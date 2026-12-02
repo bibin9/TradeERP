@@ -14,7 +14,7 @@ export const GETTING_STARTED: GuideSection[] = [
   ] },
   { id: 'screen', title: 'Finding your way around', intro: 'Every screen has the same layout, so once you know one you know them all.', body: [
     { h: 'The parts of the screen', list: [
-      'Top menu (dark bar): four entries. Reports holds dashboards and reports (All Reports lists every one). Transactions holds every entry screen, such as orders, invoices, receipts and payroll. Masters holds the lists you set up once, such as items and customers. Settings holds company setup. Click one to open its list of screens. Rarely used screens are under "More" at the bottom of each list.',
+      'Top menu (dark bar): four entries. Transactions holds every entry screen, such as orders, invoices, receipts and payroll. Masters holds the lists you set up once, such as items and customers. Reports holds dashboards and reports (All Reports lists every one). Settings holds company setup. Click one to open its list of screens. Rarely used screens are under "More" at the bottom of each list.',
       'Prefer a menu per module (Inventory, Sales, Finance, HR and so on)? Open Settings › Navigation and choose Every module.',
       'Branch and Warehouse (just below the menu): choose which location you are looking at. "All branches" shows the whole company.',
       'Search box: type a product code (SKU), barcode, customer name or document number such as SO-0104 and press Enter.',

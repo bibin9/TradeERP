@@ -7,7 +7,7 @@ import { LIBRARY } from '../src/reports/builder'
 
 test('simple menu is the default: Reports, Transactions, Masters, Settings', () => {
   assert.equal(defaultPrefs().menu, 'simple')
-  assert.deepEqual(menuSections(defaultPrefs()).map(s => s.label), ['Reports', 'Transactions', 'Masters', 'Settings'])
+  assert.deepEqual(menuSections(defaultPrefs()).map(s => s.label), ['Transactions', 'Masters', 'Reports', 'Settings'])
   assert.deepEqual(menuSections({ ...defaultPrefs(), menu: 'full' }), defaultPrefs().sections)
 })
 

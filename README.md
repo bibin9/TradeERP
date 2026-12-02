@@ -78,7 +78,7 @@ Optional extras after the three minutes, if time allows:
 
 ## The menu: four entries by default
 
-The menu shows only **Reports, Transactions, Masters and Settings**. Together they open every screen:
+The menu shows only **Transactions, Masters, Reports and Settings**. Together they open every screen:
 
 - **Transactions:** every entry screen (orders, invoices, receipts, payroll, deals and so on), grouped
   Sales, Purchase, Inventory, Finance, HR & Payroll, Production & Projects and CRM, with a search box.

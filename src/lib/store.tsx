@@ -74,9 +74,9 @@ export function defaultPrefs(): Prefs {
 }
 /** The simple menu: four entries that together reach every screen (see tests/menu.test.ts). */
 export const SIMPLE_SECTIONS: NavSection[] = [
-  { id: 'insights', label: 'Reports', modules: ['reports'] },
   { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
   { id: 'masters', label: 'Masters', modules: ['masters'] },
+  { id: 'insights', label: 'Reports', modules: ['reports'] },
   { id: 'setup', label: 'Settings', modules: ['settings', 'branches'] },
 ]
 /** The menu groups to draw: the simple four, or the user's own groups with every module. */
@@ -161,7 +161,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!p.sections.some(x => x.modules.includes('masters'))) { const at = p.sections.findIndex(x => x.id === 'setup'); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'masters', label: 'Masters', modules: ['masters'] }, ...p.sections.slice(i)] }
     // Transactions arrived later: one menu for every entry screen, just before Masters
     if (!p.sections.some(x => x.modules.includes('transactions'))) { const at = p.sections.findIndex(x => x.modules.includes('masters')); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'transactions', label: 'Transactions', modules: ['transactions'] }, ...p.sections.slice(i)] }
-    // v4: the menu starts with just Reports, Transactions, Masters and Settings; module menus can be switched back on
+    // v4: the menu starts with just Transactions, Masters, Reports and Settings; module menus can be switched back on
     if ((saved.v ?? 1) < 4) p.menu = 'simple'
     p.v = 4
     // A new browser session starts on the user's default branch; reloads keep the active one.
