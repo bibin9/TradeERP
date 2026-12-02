@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CustomFieldsSection } from '../components/Customize'
 import { CURRENCIES } from '../lib/currency'
 import { useApp } from '../lib/store'
-import { addAccount, addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty } from '../lib/engine'
+import { addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty } from '../lib/engine'
 import { addUnit, saveItemUnits, unitList } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
 import { Trash2 } from 'lucide-react'
@@ -11,6 +11,7 @@ import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { fmtAED, fmtDate } from '../lib/util'
 import { ORIGINS, salesmenOf } from '../lib/trade'
+import { addAccountUnder, childGroups, createGroup, deleteGroup, groupById, groupOf, groupOptions, groupPath, updateAccount, updateGroup, type AccountGroup } from '../lib/coa'
 
 export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
   const { idx, act, openDrawer, closeDrawer, setPicked } = useApp()
@@ -158,15 +159,68 @@ export function BranchForm() {
     </Drawer>
   )
 }
-export function AccountForm({ pick, type }: { pick?: string; type?: AccountType }) {
-  const { act, closeDrawer, setPicked } = useApp()
-  const [f, setF] = useState<{ code: string; name: string; type: AccountType }>({ code: '', name: '', type: type ?? 'Expense' })
+export function AccountForm({ pick, type, groupId }: { pick?: string; type?: AccountType; groupId?: string }) {
+  const { act, closeDrawer, setPicked, data } = useApp()
+  const first = groupId ?? (type === 'Asset' ? 'g-current-assets' : type === 'Liability' ? 'g-current-liab' : type === 'Equity' ? 'g-capital' : type === 'Income' ? 'g-indirect-inc' : 'g-indirect-exp')
+  const [f, setF] = useState({ code: '', name: '', groupId: first })
+  const opts = groupOptions(data, type)
+  const g = groupById(data, f.groupId)
   return (
-    <Drawer title="New ledger account" footer={<Actions><Btn variant="primary" onClick={() => { if (act(d => addAccount(d, f), 'Account created.')) { if (pick) setPicked(pick, f.code.trim()); closeDrawer() } }}>Create account</Btn></Actions>}>
+    <Drawer title="New ledger account" footer={<Actions><Btn variant="primary" onClick={() => { if (act(d => addAccountUnder(d, f), 'Account created.')) { if (pick) setPicked(pick, f.code.trim()); closeDrawer() } }} data-testid="acc-save">Create account</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Ledger code"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="e.g. 6300" /></Field>
-        <Field label="Account name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Account type"><select value={f.type} onChange={e => setF({ ...f, type: e.target.value as AccountType })}>{(['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const).map(t => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Ledger code"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="e.g. 6300" data-testid="acc-code" /></Field>
+        <Field label="Account name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} data-testid="acc-name" /></Field>
+        <Field label="Under (group)" hint={g ? `${groupPath(data, g.id).join(' › ')} · ${g.type}` : undefined}><GroupSelect opts={opts} value={f.groupId} onChange={v => setF({ ...f, groupId: v })} testid="acc-group" /></Field>
+      </div>
+    </Drawer>
+  )
+}
+
+/** A group picker indented like the tree. */
+export function GroupSelect({ opts, value, onChange, testid, exclude }: { opts: { group: AccountGroup; depth: number }[]; value: string; onChange: (v: string) => void; testid?: string; exclude?: (g: AccountGroup) => boolean }) {
+  return <select value={value} onChange={e => onChange(e.target.value)} data-testid={testid}>{opts.filter(o => !exclude?.(o.group)).map(o => <option key={o.group.id} value={o.group.id}>{'\u00a0\u00a0\u00a0'.repeat(o.depth)}{o.group.name}</option>)}</select>
+}
+
+/** Account group (Tally style): a new sub-group, or rename, move or delete one of your own. */
+export function GroupForm({ id, parentId }: { id?: string; parentId?: string }) {
+  const { act, closeDrawer, data, can } = useApp()
+  const g = id ? groupById(data, id) : undefined
+  const [f, setF] = useState({ name: g?.name ?? '', parentId: g?.parentId ?? parentId ?? 'g-indirect-exp' })
+  const parent = groupById(data, f.parentId)
+  if (id && !g) return <Drawer title="Group not found"><p className="muted">This group was deleted.</p></Drawer>
+  const fixed = !!g?.primary
+  const inside = (x: AccountGroup) => { let y: AccountGroup | undefined = x; while (y) { if (y.id === id) return true; y = groupById(data, y.parentId) } return false }
+  const accounts = g ? data.accounts.filter(a => groupOf(data, a).id === g.id) : []
+  const subs = g ? childGroups(data, g.id) : []
+  return (
+    <Drawer title={g ? g.name : 'New account group'} subtitle={g ? `${groupPath(data, g.id).join(' › ')} · ${g.type}${fixed ? ' · primary group' : ''}` : 'A group or sub-group to file ledger accounts under, as in Tally'}
+      footer={fixed ? <Actions><Btn onClick={closeDrawer}>Close</Btn></Actions> : <Actions>
+        {g && <Btn perm={['finance', 'create']} onClick={() => { if (act(d => deleteGroup(d, g.id), `Group ${g.name} deleted.`)) closeDrawer() }} data-testid="grp-delete">Delete group</Btn>}
+        <Btn perm={['finance', 'create']} variant="primary" onClick={() => { if (act(d => { if (g) updateGroup(d, g.id, f); else createGroup(d, f) }, g ? 'Group saved.' : `Group ${f.name.trim()} created.`)) closeDrawer() }} data-testid="grp-save">{g ? 'Save group' : 'Create group'}</Btn></Actions>}>
+      {fixed ? <p className="muted">Primary groups are fixed, as in Tally. Add your own sub-groups under it from the Chart of Accounts.</p> : (
+        <div className="form-grid">
+          <Field label="Group name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Dubai Debtors" disabled={!can('finance', 'create')} data-testid="grp-name" autoFocus /></Field>
+          <Field label="Under" hint={parent ? `${parent.type} group: accounts in it are ${parent.type.toLowerCase()} accounts.` : undefined}>
+            <GroupSelect opts={groupOptions(data, g?.type)} value={f.parentId} onChange={v => setF({ ...f, parentId: v })} testid="grp-parent" exclude={x => !!id && inside(x)} /></Field>
+        </div>)}
+      {g && <div className="small muted" style={{ marginTop: 12 }}>{subs.length} sub-group{subs.length === 1 ? '' : 's'} · {accounts.length} account{accounts.length === 1 ? '' : 's'} directly under it{accounts.length ? `: ${accounts.slice(0, 6).map(a => a.name).join(', ')}${accounts.length > 6 ? ' …' : ''}` : ''}</div>}
+    </Drawer>
+  )
+}
+
+/** An existing ledger account: rename it or move it to another group of the same nature. */
+export function AccountEditForm({ code }: { code: string }) {
+  const { act, closeDrawer, data, navigate, can } = useApp()
+  const a = data.accounts.find(x => x.code === code)
+  const [f, setF] = useState({ name: a?.name ?? '', groupId: a ? groupOf(data, a).id : '' })
+  if (!a) return <Drawer title="Account not found"><p className="muted">No account {code}.</p></Drawer>
+  return (
+    <Drawer title={`${a.code} · ${a.name}`} subtitle={`${groupPath(data, groupOf(data, a).id).join(' › ')} · ${a.type}${a.system ? ' · used by automatic postings' : ''}`}
+      footer={<Actions><Btn onClick={() => { sessionStorage.setItem('qanat.glAccount', a.code); closeDrawer(); navigate({ module: 'finance', page: 'ledger' }) }} data-testid="acc-ledger">Open ledger</Btn>
+        <Btn perm={['finance', 'create']} variant="primary" onClick={() => { if (act(d => updateAccount(d, a.code, f), 'Account saved.')) closeDrawer() }} data-testid="acc-update">Save</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Account name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} disabled={!can('finance', 'create')} data-testid="acc-edit-name" /></Field>
+        <Field label="Under (group)" hint={`Only ${a.type.toLowerCase()} groups: the account's nature stays ${a.type}.`}><GroupSelect opts={groupOptions(data, a.type)} value={f.groupId} onChange={v => setF({ ...f, groupId: v })} testid="acc-edit-group" /></Field>
       </div>
     </Drawer>
   )

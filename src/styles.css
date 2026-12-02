@@ -1478,3 +1478,15 @@ h4.mt { margin-top: 14px; }
 .tx-search { flex: 1; max-width: 520px; }
 .tx-grid .ms-card { min-height: 104px; }
 .total-row td { border-top: 2px solid var(--line-strong); }
+
+/* ---------- account groups (Tally style) ---------- */
+.grp-tree td { vertical-align: middle; }
+.grp-row td { font-weight: 600; background: var(--bg-2, rgba(15, 27, 45, .03)); }
+.grp-row.grp-root td { font-weight: 700; }
+.grp-toggle { background: none; border: 0; padding: 2px; margin-inline-end: 4px; cursor: pointer; color: var(--muted); vertical-align: middle; }
+.grp-chev { transition: transform .15s; }
+.grp-chev.open { transform: rotate(90deg); }
+.grp-name { font-weight: inherit; }
+.grp-add { margin-inline-start: 6px; opacity: .55; vertical-align: middle; }
+.grp-row:hover .grp-add { opacity: 1; }
+.grp-acc td { font-weight: 400; }

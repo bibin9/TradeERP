@@ -315,17 +315,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ] },
   // ---------- Finance ----------
   'finance:home': home('money', ['month-end', 'pdc', 'procure-to-pay']),
-  'finance:pnl': { purpose: 'Profit & Loss: income minus costs for a period. Did the company make money, and where?', steps: [
+  'finance:pnl': { purpose: 'Profit & Loss: income minus costs for a period. Did the company make money, and where? Switch Ledgers / Groups to see it by account group, with sub-group totals you can fold open.', steps: [
     { title: 'Read it', clicks: [
       { do: 'Set the dates at the top.' },
       { do: 'Click any line to see the entries behind it in the General Ledger.' },
       { do: 'Click Print to print or save as PDF.' },
     ] },
   ], terms: ['Profit & Loss (P&L)', 'Gross margin'] },
-  'finance:balance-sheet': { purpose: 'What the company owns (assets) and owes (liabilities) on a date, and the owners\' share (equity).', steps: [
+  'finance:balance-sheet': { purpose: 'What the company owns (assets) and owes (liabilities) on a date, and the owners\' share (equity). Switch Ledgers / Groups to see it by account group, with sub-group totals you can fold open.', steps: [
     { title: 'Read it', clicks: [{ do: 'Choose the date. Click a line to see the entries behind it.' }] },
   ], terms: ['Balance sheet'] },
-  'finance:trial-balance': { purpose: 'The closing balance of every account on a date. Your accountant uses it to check the books.', steps: [
+  'finance:trial-balance': { purpose: 'The closing balance of every account on a date. Your accountant uses it to check the books. Switch Ledgers / Groups to see it by account group, with sub-group totals you can fold open.', steps: [
     { title: 'Use it', clicks: [{ do: 'Choose the date. Click Export CSV to send it to your accountant.' }] },
   ], terms: ['Trial balance', 'Debit and credit'] },
   'finance:ledger': { purpose: 'Every entry to one account in date order, with the running balance.', steps: [
@@ -337,9 +337,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'To correct something manually, click New journal entry, add lines whose debits equal credits and click Post journal.' },
     ] },
   ], mistakes: ['Using a manual journal to fix stock or an invoice. Use the right document (return, credit note, count) so stock and customer balances also change.'], terms: ['Journal entry', 'Debit and credit'] },
-  'finance:accounts': { purpose: 'The chart of accounts: the headings money is recorded under. System accounts are used by automatic postings and cannot be removed.', steps: [
-    { title: 'Add an account', clicks: [{ do: 'Click New account, give it a code, a name and a type (asset, liability, income, expense, equity). Click Create account.' }] },
-  ], terms: ['Chart of accounts'] },
+  'finance:accounts': { purpose: 'The chart of accounts: the headings money is recorded under, filed in groups and sub-groups as in Tally. Group totals roll up from the accounts and sub-groups beneath them. System accounts are used by automatic postings and cannot be removed.', steps: [
+    { title: 'Add a group or sub-group', clicks: [
+      { do: 'Click the folder + next to any group (or New group), type a name such as Dubai Debtors and choose what it goes under. Click Create group.', see: 'It takes the nature of the group above it: a group under Sundry Debtors is an asset group.' },
+      { do: 'Sub-groups can have their own sub-groups, as deep as you need.' },
+    ] },
+    { title: 'Add an account', clicks: [{ do: 'Click New account, give it a code and a name, and choose the group it goes under. Its type (asset, liability, equity, income, expense) comes from the group. Click Create account.' }] },
+    { title: 'Move or rename', clicks: [
+      { do: 'Click an account to rename it or move it to another group of the same nature. Click Open ledger to see its postings.' },
+      { do: 'Click one of your own groups to rename it, move it under another group, or delete it once it is empty. The primary groups (such as Current Assets or Indirect Expenses) are fixed.' },
+    ] },
+  ], mistakes: ['Moving an expense account under Purchase Accounts or Direct Expenses makes it cost of sales, so gross profit changes (net profit does not).'], terms: ['Chart of accounts', 'Account group'] },
   'finance:bills': { purpose: 'Supplier invoices (bills), matched to what you received, plus expense bills such as rent.', steps: [
     list('bills', 'New bill'),
     { title: 'Record a bill', clicks: [

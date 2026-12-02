@@ -5,6 +5,7 @@ import type { Account, Bill, Data, Payment } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
 import { ADV_ACC, termsOnCreate } from './terms'
+import { isDirectExpense } from './coa'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
 
@@ -245,7 +246,9 @@ export function profitAndLoss(idx: Index, entries: JournalEntry[], from: string,
   const b = balances(idx, entries, from, to)
   const pick = (t: Account['type']) => idx.data.accounts.filter(a => a.type === t).map(a => ({ code: a.code, name: a.name, amount: round2(t === 'Income' ? -(b.get(a.code)?.net ?? 0) : b.get(a.code)?.net ?? 0) })).filter(r => r.amount)
   const income = pick('Income'), exp = pick('Expense')
-  const cogs = exp.filter(r => r.code.startsWith('5')), opex = exp.filter(r => !r.code.startsWith('5'))
+  // cost of sales: accounts under Purchase Accounts or Direct Expenses (by default every 5xxx account)
+  const direct = new Set(idx.data.accounts.filter(a => isDirectExpense(idx.data, a)).map(a => a.code))
+  const cogs = exp.filter(r => direct.has(r.code)), opex = exp.filter(r => !direct.has(r.code))
   const sum = (a: { amount: number }[]) => round2(a.reduce((s, r) => s + r.amount, 0))
   const revenue = sum(income), cost = sum(cogs), gross = round2(revenue - cost), op = sum(opex), net = round2(gross - op)
   return { income, cogs, opex, revenue, cost, gross, op, net }

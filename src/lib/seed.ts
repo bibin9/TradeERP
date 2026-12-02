@@ -33,11 +33,12 @@ import { createExpenseBill } from './accounting'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
 import { seedTrade, seedTradeBooks } from './trade'
+import { seedAccountGroups } from './coa'
 import { seedBankFeed } from './cashai'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 31
+export const DATA_VERSION = 32
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -304,6 +305,7 @@ export function seedData(): Data {
   seedCheckins(d, T)
   seedReminders(d, T)
   seedTrade(d)
+  seedAccountGroups(d)
   return d
 }
 
