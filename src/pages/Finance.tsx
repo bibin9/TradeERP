@@ -17,7 +17,7 @@ import type { Account } from '../lib/types'
 /* ---------------- account groups (Tally style): one tree, totals rolled up ---------------- */
 const drcr = (n: number) => `${fmtAED(Math.abs(n))} ${n >= 0 ? 'Dr' : 'Cr'}`
 /** Rows of a group tree: a group row with its rolled-up total, then its accounts and sub-groups, folded or open. */
-function GroupRows({ nodes, mode, closed, toggle, onGroup, onAccount, onAddSub }: { nodes: GroupNode[]; mode: 'amount' | 'drcr' | 'balance'; closed: Set<string>; toggle: (id: string) => void; onGroup?: (id: string) => void; onAccount: (a: Account) => void; onAddSub?: (id: string) => void }) {
+function GroupRows({ nodes, mode, closed, toggle, onGroup, onAccount, onAddSub, onAddAcc }: { nodes: GroupNode[]; mode: 'amount' | 'drcr' | 'balance'; closed: Set<string>; toggle: (id: string) => void; onGroup?: (id: string) => void; onAccount: (a: Account) => void; onAddSub?: (id: string) => void; onAddAcc?: (id: string) => void }) {
   const cells = (n: number) => mode === 'drcr' ? <><td className="num">{n > 0 ? fmtAED(n) : ''}</td><td className="num">{n < 0 ? fmtAED(-n) : ''}</td></> : <td className="num">{mode === 'balance' ? drcr(n) : fmtAED(n)}</td>
   const walk = (n: GroupNode): React.ReactNode[] => {
     const open = !closed.has(n.group.id)
@@ -26,7 +26,8 @@ function GroupRows({ nodes, mode, closed, toggle, onGroup, onAccount, onAddSub }
       <tr key={n.group.id} className={cx('grp-row', n.depth === 0 && 'grp-root')} data-testid={`grp-${n.group.name}`}>
         <td style={pad}><button className="grp-toggle" onClick={() => toggle(n.group.id)} aria-expanded={open} aria-label={`${open ? 'Fold' : 'Open'} ${n.group.name}`}><ChevronRight size={14} className={cx('grp-chev', open && 'open')} /></button>
           {onGroup ? <button className="link grp-name" onClick={() => onGroup(n.group.id)}>{n.group.name}</button> : <b className="grp-name">{n.group.name}</b>}
-          {onAddSub && <button className="icon-btn grp-add" title={`New sub-group under ${n.group.name}`} aria-label={`New sub-group under ${n.group.name}`} onClick={() => onAddSub(n.group.id)} data-testid={`grp-add-${n.group.name}`}><FolderPlus size={14} /></button>}</td>
+          {onAddSub && <button className="grp-add" title={`New sub-group under ${n.group.name}`} aria-label={`New sub-group under ${n.group.name}`} onClick={() => onAddSub(n.group.id)} data-testid={`grp-add-${n.group.name}`}><FolderPlus size={13} /> Sub-group</button>}
+          {onAddAcc && <button className="grp-add" title={`New account under ${n.group.name}`} aria-label={`New account under ${n.group.name}`} onClick={() => onAddAcc(n.group.id)} data-testid={`grp-acc-${n.group.name}`}><Plus size={13} /> Account</button>}</td>
         {cells(n.total)}
       </tr>,
       ...(open ? [
@@ -304,12 +305,12 @@ export function ChartOfAccounts() {
       <div className="toolbar slim"><div className="seg" role="tablist" aria-label="Show as">
         <button role="tab" aria-selected={view === 'tree'} className={view === 'tree' ? 'on' : ''} onClick={() => setView('tree')} data-testid="coa-tree"><FolderTree size={14} /> Groups</button>
         <button role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} data-testid="coa-list"><List size={14} /> List</button></div>
-        <span className="chips-count">Click a group to rename or move it, an account to change its group</span></div>
+        <span className="chips-count">Click a group name to add sub-groups or move accounts into it. Click an account to move it to another group.</span></div>
       {view === 'tree' ? (
         <div className="card table-card"><table className="dt statement grp-tree" data-testid="coa-groups">
           <thead><tr><th>Group / account</th><th className="num">Balance</th></tr></thead>
           <tbody>{TYPES.map(t => <GroupRows key={t} nodes={groupTree(d, [t], a => bal.get(a.code) ?? 0, { showEmpty: true, keep: () => true })} mode="balance" closed={folds.closed} toggle={folds.toggle}
-            onGroup={id => openDrawer({ kind: 'group', id })} onAccount={a => openDrawer({ kind: 'account', code: a.code })} onAddSub={can('finance', 'create') ? id => openDrawer({ kind: 'group', parentId: id }) : undefined} />)}</tbody>
+            onGroup={id => openDrawer({ kind: 'group', id })} onAccount={a => openDrawer({ kind: 'account', code: a.code })} onAddSub={can('finance', 'create') ? id => openDrawer({ kind: 'group', parentId: id }) : undefined} onAddAcc={can('finance', 'create') ? id => openDrawer({ kind: 'account-new', groupId: id }) : undefined} />)}</tbody>
         </table></div>
       ) : (
       <div className="card table-card"><DataTable sort={sort} onSort={setSort} groupBy="type" rows={rows} onRowClick={r => openDrawer({ kind: 'account', code: r.code })}

@@ -181,29 +181,64 @@ export function GroupSelect({ opts, value, onChange, testid, exclude }: { opts: 
   return <select value={value} onChange={e => onChange(e.target.value)} data-testid={testid}>{opts.filter(o => !exclude?.(o.group)).map(o => <option key={o.group.id} value={o.group.id}>{'\u00a0\u00a0\u00a0'.repeat(o.depth)}{o.group.name}</option>)}</select>
 }
 
-/** Account group (Tally style): a new sub-group, or rename, move or delete one of your own. */
+/** Account group (Tally style). New: name it and pick what it goes under. Existing (main groups too): add a sub-group
+ *  straight under it, bring accounts into it, and for your own groups rename, move or delete. */
 export function GroupForm({ id, parentId }: { id?: string; parentId?: string }) {
-  const { act, closeDrawer, data, can } = useApp()
+  const { act, closeDrawer, data, can, openDrawer } = useApp()
   const g = id ? groupById(data, id) : undefined
   const [f, setF] = useState({ name: g?.name ?? '', parentId: g?.parentId ?? parentId ?? 'g-indirect-exp' })
+  const [sub, setSub] = useState('')
+  const [bring, setBring] = useState('')
+  const edit = can('finance', 'create')
   const parent = groupById(data, f.parentId)
   if (id && !g) return <Drawer title="Group not found"><p className="muted">This group was deleted.</p></Drawer>
-  const fixed = !!g?.primary
-  const inside = (x: AccountGroup) => { let y: AccountGroup | undefined = x; while (y) { if (y.id === id) return true; y = groupById(data, y.parentId) } return false }
-  const accounts = g ? data.accounts.filter(a => groupOf(data, a).id === g.id) : []
-  const subs = g ? childGroups(data, g.id) : []
+  if (!g) return (
+    <Drawer title="New account group" subtitle="A group or sub-group to file ledger accounts under, as in Tally"
+      footer={<Actions><Btn perm={['finance', 'create']} variant="primary" onClick={() => { let made = ''; if (act(d => { made = createGroup(d, f).id }, `Group ${f.name.trim()} created.`)) openDrawer({ kind: 'group', id: made }) }} data-testid="grp-save">Create group</Btn></Actions>}>
+      <div className="form-grid">
+        <Field label="Group name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Dubai Debtors" data-testid="grp-name" autoFocus /></Field>
+        <Field label="Under" hint={parent ? `${groupPath(data, parent.id).join(' › ')}. Accounts in it will be ${parent.type.toLowerCase()} accounts.` : undefined}>
+          <GroupSelect opts={groupOptions(data)} value={f.parentId} onChange={v => setF({ ...f, parentId: v })} testid="grp-parent" /></Field>
+      </div>
+    </Drawer>
+  )
+  const fixed = !!g.primary
+  const inside = (x: AccountGroup) => { let y: AccountGroup | undefined = x; while (y) { if (y.id === g.id) return true; y = groupById(data, y.parentId) } return false }
+  const accounts = data.accounts.filter(a => groupOf(data, a).id === g.id)
+  const subs = childGroups(data, g.id)
+  const others = data.accounts.filter(a => a.type === g.type && groupOf(data, a).id !== g.id)
   return (
-    <Drawer title={g ? g.name : 'New account group'} subtitle={g ? `${groupPath(data, g.id).join(' › ')} · ${g.type}${fixed ? ' · primary group' : ''}` : 'A group or sub-group to file ledger accounts under, as in Tally'}
-      footer={fixed ? <Actions><Btn onClick={closeDrawer}>Close</Btn></Actions> : <Actions>
-        {g && <Btn perm={['finance', 'create']} onClick={() => { if (act(d => deleteGroup(d, g.id), `Group ${g.name} deleted.`)) closeDrawer() }} data-testid="grp-delete">Delete group</Btn>}
-        <Btn perm={['finance', 'create']} variant="primary" onClick={() => { if (act(d => { if (g) updateGroup(d, g.id, f); else createGroup(d, f) }, g ? 'Group saved.' : `Group ${f.name.trim()} created.`)) closeDrawer() }} data-testid="grp-save">{g ? 'Save group' : 'Create group'}</Btn></Actions>}>
-      {fixed ? <p className="muted">Primary groups are fixed, as in Tally. Add your own sub-groups under it from the Chart of Accounts.</p> : (
-        <div className="form-grid">
-          <Field label="Group name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Dubai Debtors" disabled={!can('finance', 'create')} data-testid="grp-name" autoFocus /></Field>
-          <Field label="Under" hint={parent ? `${parent.type} group: accounts in it are ${parent.type.toLowerCase()} accounts.` : undefined}>
-            <GroupSelect opts={groupOptions(data, g?.type)} value={f.parentId} onChange={v => setF({ ...f, parentId: v })} testid="grp-parent" exclude={x => !!id && inside(x)} /></Field>
-        </div>)}
-      {g && <div className="small muted" style={{ marginTop: 12 }}>{subs.length} sub-group{subs.length === 1 ? '' : 's'} · {accounts.length} account{accounts.length === 1 ? '' : 's'} directly under it{accounts.length ? `: ${accounts.slice(0, 6).map(a => a.name).join(', ')}${accounts.length > 6 ? ' …' : ''}` : ''}</div>}
+    <Drawer title={g.name} subtitle={`${groupPath(data, g.id).join(' › ')} · ${g.type} group${fixed ? ' · main group (fixed)' : ''}`}
+      footer={<Actions>
+        {!fixed && <Btn perm={['finance', 'create']} onClick={() => { if (act(d => deleteGroup(d, g.id), `Group ${g.name} deleted.`)) closeDrawer() }} data-testid="grp-delete">Delete group</Btn>}
+        {!fixed && <Btn perm={['finance', 'create']} variant="primary" onClick={() => { act(d => updateGroup(d, g.id, f), 'Group saved.') }} data-testid="grp-update">Save name and place</Btn>}
+        {fixed && <Btn onClick={closeDrawer}>Close</Btn>}</Actions>}>
+      <Section title="Add a sub-group here">
+        <div className="grp-inline">
+          <input value={sub} onChange={e => setSub(e.target.value)} placeholder={`e.g. a group inside ${g.name}`} disabled={!edit} data-testid="grp-sub-name" onKeyDown={e => { if (e.key === 'Enter' && sub.trim() && act(d => { createGroup(d, { name: sub, parentId: g.id }) }, `Sub-group ${sub.trim()} added under ${g.name}.`)) setSub('') }} />
+          <Btn perm={['finance', 'create']} variant="primary" disabled={!sub.trim()} onClick={() => { if (act(d => { createGroup(d, { name: sub, parentId: g.id }) }, `Sub-group ${sub.trim()} added under ${g.name}.`)) setSub('') }} data-testid="grp-sub-add">Add sub-group</Btn>
+        </div>
+        {subs.length > 0 ? <ul className="grp-list">{subs.map(c => <li key={c.id}><button className="link" onClick={() => openDrawer({ kind: 'group', id: c.id })} data-testid={`grp-open-${c.name}`}>{c.name}</button> <span className="small muted">{childGroups(data, c.id).length} sub-groups · {data.accounts.filter(a => groupOf(data, a).id === c.id).length} accounts</span></li>)}</ul>
+          : <p className="small muted">No sub-groups yet. Sub-groups can have their own sub-groups, as deep as you need.</p>}
+      </Section>
+      <Section title={`Accounts directly in ${g.name}`}>
+        {accounts.length ? <ul className="grp-list">{accounts.map(a => <li key={a.code}><button className="link" onClick={() => openDrawer({ kind: 'account', code: a.code })}>{a.code} · {a.name}</button></li>)}</ul> : <p className="small muted">None yet.</p>}
+        <div className="grp-inline">
+          <select value={bring} onChange={e => setBring(e.target.value)} disabled={!edit || !others.length} data-testid="grp-bring" aria-label="Account to move here">
+            <option value="">Move an account here…</option>
+            {others.map(a => <option key={a.code} value={a.code}>{a.code} · {a.name} ({groupOf(data, a).name})</option>)}</select>
+          <Btn perm={['finance', 'create']} disabled={!bring} onClick={() => { if (act(d => updateAccount(d, bring, { groupId: g.id }), 'Account moved.')) setBring('') }} data-testid="grp-bring-go">Move here</Btn>
+          <Btn perm={['finance', 'create']} onClick={() => openDrawer({ kind: 'account-new', groupId: g.id })} data-testid="grp-new-acc">New account here</Btn>
+        </div>
+      </Section>
+      {fixed ? <p className="small muted">Main groups such as {g.name} are fixed, as in Tally: they can't be renamed or moved, but you can add as many sub-groups and accounts under them as you like.</p> : (
+        <Section title="Name and place">
+          <div className="form-grid">
+            <Field label="Group name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} disabled={!edit} data-testid="grp-name" /></Field>
+            <Field label="Under" hint={`Only ${g.type.toLowerCase()} groups, so its accounts keep their nature.`}>
+              <GroupSelect opts={groupOptions(data, g.type)} value={f.parentId} onChange={v => setF({ ...f, parentId: v })} testid="grp-parent" exclude={inside} /></Field>
+          </div>
+        </Section>)}
     </Drawer>
   )
 }

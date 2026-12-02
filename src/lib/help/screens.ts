@@ -339,7 +339,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ], mistakes: ['Using a manual journal to fix stock or an invoice. Use the right document (return, credit note, count) so stock and customer balances also change.'], terms: ['Journal entry', 'Debit and credit'] },
   'finance:accounts': { purpose: 'The chart of accounts: the headings money is recorded under, filed in groups and sub-groups as in Tally. Group totals roll up from the accounts and sub-groups beneath them. System accounts are used by automatic postings and cannot be removed.', steps: [
     { title: 'Add a group or sub-group', clicks: [
-      { do: 'Click the folder + next to any group (or New group), type a name such as Dubai Debtors and choose what it goes under. Click Create group.', see: 'It takes the nature of the group above it: a group under Sundry Debtors is an asset group.' },
+      { do: 'Click Sub-group on any group row, or click the group name (main groups such as Fixed Assets too) and type in Add a sub-group here.', see: 'It takes the nature of the group above it: a group under Sundry Debtors is an asset group.' },
+      { do: 'In a group panel, Move an account here brings an existing account into the group, and New account here adds one.' },
       { do: 'Sub-groups can have their own sub-groups, as deep as you need.' },
     ] },
     { title: 'Add an account', clicks: [{ do: 'Click New account, give it a code and a name, and choose the group it goes under. Its type (asset, liability, equity, income, expense) comes from the group. Click Create account.' }] },
