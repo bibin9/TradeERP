@@ -43,6 +43,8 @@ Other commands:
 
 Start from **Settings › Sample Data › Reset demo data** so the numbers match. A discreet
 **Demo checklist** in the sidebar ticks off each step.
+Paths such as **HR & Payroll › Payroll** below name a module menu. With the default four menus, open the
+same screen from **Transactions** (or **Masters** for lists), or switch on **Every module** in **Settings › Navigation**.
 
 0. **Sign in.** The branded sign-in screen lists one card per demo user. Click **Layla Haddad
    (Owner)**. The first sign-in starts a short guided tour (8 steps); click through it or press
@@ -73,6 +75,21 @@ Optional extras after the three minutes, if time allows:
   **HR & Payroll › Payroll › Run payroll**. Switch to **Arjun Menon (Finance Manager)** to
   approve, pay and see the journal land in **Finance › Trial Balance**.
 - **Finance › Bank & Cash:** tick the last few uncleared items to bring the difference to zero.
+
+## The menu: four entries by default
+
+The menu shows only **Reports, Transactions, Masters and Settings**. Together they open every screen:
+
+- **Transactions:** every entry screen (orders, invoices, receipts, payroll, deals and so on), grouped
+  Sales, Purchase, Inventory, Finance, HR & Payroll, Production & Projects and CRM, with a search box.
+- **Masters:** every list you set up once (items, customers, suppliers, branches and warehouses, and more).
+- **Reports:** dashboards and reports. **Reports › All Reports** also opens each module's dashboard
+  and reports such as Trial Balance, Monthly Ageing and Salesman Reports.
+- **Settings:** company, users, controls, navigation and the rest of setup.
+
+To bring back the Inventory, Sales, Finance, HR and other module menus, open **Settings › Navigation**
+and choose **Every module**, or click **Edit menu** and then **All menus**. A unit test
+(`tests/menu.test.ts`) fails if a screen can't be reached from the four menus.
 
 ## Trading controls demo (client feedback round)
 

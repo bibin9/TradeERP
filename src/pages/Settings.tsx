@@ -26,6 +26,16 @@ export function NavigationSettings() {
       <PageHeader title="Navigation Settings" subtitle={<span className="muted">Changes apply immediately and are remembered on this device after reload.</span>}
         actions={<Btn icon={<RotateCcw size={16} />} onClick={() => setConfirm(true)} data-testid="restore-defaults">Restore defaults</Btn>} />
       <div className="settings-grid">
+        <Section title="What the menu shows" className="span-2">
+          <div className="layout-pick" role="radiogroup" aria-label="What the menu shows">
+            {([['simple', 'Four menus (default)', 'Reports, Transactions, Masters and Settings. Together they open every screen.'], ['full', 'Every module', 'Adds Inventory, Sales, Finance, HR and the other module menus, in the groups below.']] as const).map(([v, l, d]) => (
+              <label key={v} className={`layout-opt ${(prefs.menu ?? 'simple') === v ? 'on' : ''}`} data-testid={`menu-${v}`}>
+                <input type="radio" name="menuMode" checked={(prefs.menu ?? 'simple') === v} onChange={() => setPrefs(p => ({ ...p, menu: v }))} />
+                <span><b>{l}</b><span className="muted small">{d}</span></span>
+              </label>
+            ))}
+          </div>
+        </Section>
         <Section title="Menu layout and groups" className="span-2">
           <div className="layout-pick" role="radiogroup" aria-label="Menu layout">
             {([['sidebar', 'Sidebar', 'Dark navy menu on the left, collapsible'], ['top', 'Top menu', 'Horizontal menu with one dropdown per group']] as const).map(([v, l, d]) => (
@@ -36,7 +46,7 @@ export function NavigationSettings() {
               </label>
             ))}
           </div>
-          <p className="muted small">Both layouts use these groups. Rename a group, move modules between groups, reorder them, and hide optional modules. In the top menu each group becomes a dropdown. Reports and Settings always stay available.</p>
+          <p className="muted small">Both layouts use these groups when the menu shows every module. Rename a group, move modules between groups, reorder them, and hide optional modules. In the top menu each group becomes a dropdown. Reports and Settings always stay available.</p>
           {prefs.sections.map((sec, si) => (
             <div key={sec.id} className="nav-sec">
               <div className="nav-sec-head">

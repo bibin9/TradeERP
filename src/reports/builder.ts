@@ -285,7 +285,19 @@ export type LibTarget = { page: [ModuleId, string] } | { preset: Omit<BuilderSpe
 export interface LibEntry { name: string; erp?: string; what: string; target: LibTarget }
 const P = (source: string, columns: string[], o: Partial<BuilderSpec> = {}): LibTarget => ({ preset: { source, columns, conds: [], groupBy: '', chart: 'none', ...o } })
 export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] = [
+  { area: 'Dashboards', module: 'reports', reports: [
+    { name: 'Inventory dashboard', what: 'Stock value, low stock and movements.', target: { page: ['inventory', 'home'] } },
+    { name: 'Procurement dashboard', what: 'Open orders, receipts due and supplier spend.', target: { page: ['procurement', 'home'] } },
+    { name: 'Sales dashboard', what: 'Orders, invoices and margin this month.', target: { page: ['sales', 'home'] } },
+    { name: 'Finance dashboard', what: 'Cash, receivables, payables and VAT.', target: { page: ['finance', 'home'] } },
+    { name: 'CRM dashboard', what: 'Pipeline value and follow-ups.', target: { page: ['crm', 'home'] } },
+    { name: 'HR dashboard', what: 'Headcount, expiring documents and payroll.', target: { page: ['hr', 'home'] } },
+    { name: 'Manufacturing dashboard', what: 'Work orders and shortages.', target: { page: ['manufacturing', 'home'] } },
+    { name: 'Projects dashboard', what: 'Projects, hours and billing.', target: { page: ['projects', 'home'] } },
+  ] },
   { area: 'Accounts', module: 'finance', reports: [
+    { name: 'Customer Balances', what: 'What each customer owes, with credit limit and overdue.', target: { page: ['finance', 'balances'] } },
+    { name: 'Monthly Ageing', what: 'Outstanding split by the month it was billed.', target: { page: ['finance', 'monthly-ageing'] } },
     { name: 'General Ledger', what: 'Every posting by account and voucher.', target: { page: ['finance', 'ledger'] } },
     { name: 'Trial Balance', what: 'Debit and credit balance of each account.', target: { page: ['finance', 'trial-balance'] } },
     { name: 'Profit and Loss Statement', what: 'Income less expenses for a period.', target: { page: ['finance', 'pnl'] } },
@@ -316,6 +328,8 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Asset Depreciation Ledger', what: 'Fixed assets and depreciation.', target: P('assets', ['category', 'cost', 'accumulated', 'bookValue'], { groupBy: 'category', chart: 'bar' }) },
   ] },
   { area: 'Selling', module: 'sales', reports: [
+    { name: 'Salesman Reports', what: 'Sales, margin and collections by salesman.', target: { page: ['sales', 'salesman-reports'] } },
+    { name: 'Customer Last Rates', what: 'Last price each customer paid for each item.', target: { page: ['sales', 'last-rates'] } },
     { name: 'Sales Analytics', what: 'Sales by month.', target: P('sales-invoices', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
     { name: 'Customer-wise Sales', erp: 'Sales Analytics (by customer)', what: 'Net sales per customer.', target: P('sales-invoices', ['customer', 'net', 'vat', 'total'], { groupBy: 'customer', chart: 'bar' }) },
     { name: 'Item-wise Sales History', what: 'Quantity and value sold per item.', target: P('sales-items', ['sku', 'item', 'qty', 'amount', 'margin'], { groupBy: 'sku', chart: 'bar' }) },
@@ -333,6 +347,8 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Sales Returns', erp: 'Sales Return (credit notes)', what: 'Credit notes by customer and reason.', target: { page: ['sales', 'returns'] } },
   ] },
   { area: 'Buying', module: 'procurement', reports: [
+    { name: 'Supplier Last Rates', what: 'Last price each supplier charged for each item.', target: { page: ['procurement', 'last-rates'] } },
+    { name: 'Supplier Scorecards', what: 'On-time, quality and price per supplier.', target: { page: ['procurement', 'scorecards'] } },
     { name: 'Purchase Analytics', what: 'Purchases by month.', target: P('purchase-bills', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
     { name: 'Supplier-wise Purchases', what: 'Ordered value per supplier.', target: P('po-items', ['supplier', 'amount', 'pendingAmount'], { groupBy: 'supplier', chart: 'bar' }) },
     { name: 'Purchase Order Analysis', what: 'Ordered, received and pending per order line.', target: P('po-items', ['po', 'date', 'supplier', 'sku', 'qty', 'received', 'pending', 'amount', 'status']) },
@@ -343,6 +359,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Item-wise Purchase History', what: 'Quantity and value bought per item.', target: P('po-items', ['sku', 'item', 'qty', 'amount'], { groupBy: 'sku', chart: 'bar' }) },
   ] },
   { area: 'Stock', module: 'inventory', reports: [
+    { name: 'Stock by Location', what: 'On hand per item and warehouse, with reorder levels.', target: { page: ['inventory', 'stock'] } },
     { name: 'Stock Balance', what: 'On hand, reserved and value per item and warehouse.', target: P('stock-balance', ['sku', 'item', 'warehouse', 'qty', 'reserved', 'available', 'avg', 'value']) },
     { name: 'Warehouse-wise Stock Value', erp: 'Warehouse wise Stock Value', what: 'Stock value per warehouse.', target: P('stock-balance', ['warehouse', 'qty', 'value'], { groupBy: 'warehouse', chart: 'pie' }) },
     { name: 'Stock Value by Category', erp: 'Item Group-wise Stock Value', what: 'Stock value per category.', target: P('stock-balance', ['category', 'value'], { groupBy: 'category', chart: 'bar' }) },
