@@ -1487,6 +1487,10 @@ h4.mt { margin-top: 14px; }
 .grp-chev { transition: transform .15s; }
 .grp-chev.open { transform: rotate(90deg); }
 .grp-name { font-weight: inherit; }
-.grp-add { margin-inline-start: 6px; opacity: .55; vertical-align: middle; }
-.grp-row:hover .grp-add { opacity: 1; }
+.grp-add { margin-inline-start: 8px; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; color: var(--teal-2, #0f766e); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; cursor: pointer; vertical-align: middle; }
+.grp-add:hover { background: var(--teal-soft, #e6f4f1); }
+.grp-list { margin: 6px 0 10px; padding-inline-start: 18px; }
+.grp-list li { margin: 3px 0; }
+.grp-inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.grp-inline input, .grp-inline select { font-size: 14px; border: 1px solid var(--line-strong); border-radius: 7px; padding: 6px 8px; min-height: 34px; flex: 1; min-width: 180px; }
 .grp-acc td { font-weight: 400; }
