@@ -5,33 +5,37 @@ import type { Bill, Data, LandedCost, Movement, StockEntry, StockPurpose } from 
 import { PostingError, VAT_RATE, assertVatOpen, balance, buildIndex, createPO, createSO, deliverSO, key, nextNo, post, receivePO, reservedQty, type Index } from './engine'
 import { ACC, createBillFromPO } from './accounting'
 import { audit } from './approvals'
+import { controlsOf } from './trade'
 import { addDays, daysBetween, round2, round4, today, uid } from './util'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
-export const STOCK_ACC = { adjust: '5100', consumed: '6750', received: '4100' } as const
+export const STOCK_ACC = { adjust: '5100', consumed: '6750', received: '4100', damage: '5150' } as const
 
 /* ---------------- material issue and receipt ---------------- */
-export function createStockEntry(d: Data, p: { purpose: Exclude<StockPurpose, 'Stock Count'>; wh: string; lines: { sku: string; qty: number; cost?: number }[]; account?: string; reason: string; date?: string; projectId?: string }, by: string): StockEntry {
+export function createStockEntry(d: Data, p: { purpose: Exclude<StockPurpose, 'Stock Count'>; wh: string; lines: { sku: string; qty: number; cost?: number }[]; account?: string; reason: string; date?: string; projectId?: string; damageType?: string }, by: string): StockEntry {
+  // damage: goods broken, expired or missing, written off to the P&L (Stock Damage & Write-off) at their cost
+  const out = p.purpose === 'Material Issue' || p.purpose === 'Damage'
   const wh = d.warehouses.find(w => w.id === p.wh) ?? fail('Choose a warehouse.')
   const lines = p.lines.filter(l => l.qty > 0)
   if (!lines.length) fail('Add at least one item with a quantity.')
-  if (!p.reason.trim()) fail(p.purpose === 'Material Issue' ? 'Say what the goods are used for, for example a site job or showroom display.' : 'Say where the goods came from, for example a free sample or goods found.')
-  const account = p.account || (p.purpose === 'Material Issue' ? STOCK_ACC.consumed : STOCK_ACC.received)
+  if (p.purpose === 'Damage' && !p.damageType) fail('Choose what happened to the goods: breakage, water damage, expired …')
+  if (!p.reason.trim()) fail(p.purpose === 'Damage' ? 'Describe the damage, for example where it was found and how.' : p.purpose === 'Material Issue' ? 'Say what the goods are used for, for example a site job or showroom display.' : 'Say where the goods came from, for example a free sample or goods found.')
+  const account = p.account || (p.purpose === 'Damage' ? STOCK_ACC.damage : p.purpose === 'Material Issue' ? STOCK_ACC.consumed : STOCK_ACC.received)
   if (!d.accounts.find(a => a.code === account)) fail('Choose the account to post against.')
   const date = p.date ?? today()
   assertVatOpen(d, date, 'The stock entry')
   for (const l of lines) {
     if (!d.items.find(i => i.sku === l.sku)) fail(`Unknown item ${l.sku}.`)
     if (!Number.isInteger(l.qty)) fail(`Quantity for ${l.sku} must be a whole number.`)
-    if (p.purpose === 'Material Issue') {
-      const avail = balance(d, l.sku, p.wh) - reservedQty(d, l.sku, p.wh)
-      if (l.qty > avail) fail(`Only ${Math.max(0, avail)} × ${l.sku} free in ${wh.name} (the rest is on hand for customer orders).`)
+    if (out) {
+      const avail = balance(d, l.sku, p.wh) - (p.purpose === 'Damage' ? 0 : reservedQty(d, l.sku, p.wh))
+      if (l.qty > avail && controlsOf(d).negativeStock !== 'allow') fail(p.purpose === 'Damage' ? `Only ${Math.max(0, avail)} × ${l.sku} on hand in ${wh.name}.` : `Only ${Math.max(0, avail)} × ${l.sku} free in ${wh.name} (the rest is on hand for customer orders).`)
     } else if (!(Number(l.cost) > 0)) fail(`Enter the unit cost for ${l.sku}.`)
   }
-  const e: StockEntry = { id: uid('ste'), no: nextNo(d, 'STE'), date, purpose: p.purpose, wh: p.wh, account, reason: p.reason.trim(), by, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost ? round4(l.cost) : undefined })), ...(p.projectId ? { projectId: p.projectId } : {}) }
-  for (const l of e.lines) post(d, { date, sku: l.sku, wh: p.wh, qty: p.purpose === 'Material Issue' ? -l.qty : l.qty, kind: p.purpose === 'Material Issue' ? 'ADJUST_OUT' : 'ADJUST_IN', docType: 'STE', docId: e.id, docNo: e.no, refNo: e.no, unitCost: l.cost, party: e.reason })
+  const e: StockEntry = { id: uid('ste'), no: nextNo(d, p.purpose === 'Damage' ? 'DMG' : 'STE'), date, purpose: p.purpose, wh: p.wh, account, reason: p.reason.trim(), by, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost ? round4(l.cost) : undefined })), ...(p.projectId ? { projectId: p.projectId } : {}), ...(p.damageType ? { damageType: p.damageType } : {}) }
+  for (const l of e.lines) post(d, { date, sku: l.sku, wh: p.wh, qty: out ? -l.qty : l.qty, kind: out ? 'ADJUST_OUT' : 'ADJUST_IN', docType: 'STE', docId: e.id, docNo: e.no, refNo: e.no, unitCost: l.cost, party: e.reason })
   d.stockEntries = [...(d.stockEntries ?? []), e]
-  audit(d, by, e.id, e.no, p.purpose, `${wh.name} · ${e.lines.length} lines · ${e.reason}`)
+  audit(d, by, e.id, e.no, p.purpose, `${wh.name} · ${e.lines.length} lines · ${p.damageType ? p.damageType + ' · ' : ''}${e.reason}`)
   return e
 }
 
@@ -117,7 +121,7 @@ export function tracking(idx: Index): Tracking {
       const q = queues.get(k) ?? []; queues.set(k, q)
       if (IN.has(m.kind)) {
         const life = it.shelfLifeDays ?? 0
-        const lot: Lot = { batch: `${m.sku}-${m.refNo.replace(/[^A-Z0-9]/gi, '')}`, sku: m.sku, wh: m.wh, qty: m.qty, received: m.date, expiry: life ? addDays(m.date, life) : null, source: m.refNo }
+        const lot: Lot = { batch: m.batch ?? `${m.sku}-${m.refNo.replace(/[^A-Z0-9]/gi, '')}`, sku: m.sku, wh: m.wh, qty: m.qty, received: m.date, expiry: m.expiry ?? (life ? addDays(m.date, life) : null), source: m.refNo }
         q.push(lot); lotsByMovement.set(m.id, [{ batch: lot.batch, qty: m.qty, expiry: lot.expiry }])
       } else if (m.kind === 'TRANSFER_IN') {
         const tq = transit.get(m.docId + '|' + m.sku) ?? []

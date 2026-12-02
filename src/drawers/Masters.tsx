@@ -10,6 +10,7 @@ import type { AccountType, Data, Item, ItemUnit, LeadStage, Party } from '../lib
 import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { fmtAED, fmtDate } from '../lib/util'
+import { ORIGINS, salesmenOf } from '../lib/trade'
 
 export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
   const { idx, act, openDrawer, closeDrawer, setPicked } = useApp()
@@ -37,6 +38,12 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
         <Field label="Standard cost (AED)"><input type="number" min={0} step={0.01} value={f.cost} onChange={s('cost')} /></Field>
         <Field label="List price (AED)"><input type="number" min={0} step={0.01} value={f.price} onChange={s('price')} /></Field>
         <Field label="Reorder level"><input type="number" min={0} step={1} value={f.reorderLevel} onChange={s('reorderLevel')} /></Field>
+        <Field label="Bottom price (AED)" hint="Lowest price per unit it may be sold at; blank = no floor"><input type="number" min={0} step={0.01} value={f.minPrice ?? ''} onChange={e => setF(x => ({ ...x, minPrice: e.target.value === '' ? undefined : Number(e.target.value) }))} data-testid="item-min-price" /></Field>
+      </div>
+      <h3 className="form-sub">Customs</h3>
+      <div className="form-grid">
+        <Field label="HS code" hint="Customs tariff code, e.g. 9405.11.00"><input value={f.hsCode ?? ''} onChange={e => setF(x => ({ ...x, hsCode: e.target.value.trim() || undefined }))} placeholder="0000.00.00" data-testid="item-hs" /></Field>
+        <Field label="Country of origin"><select value={f.origin ?? ''} onChange={e => setF(x => ({ ...x, origin: e.target.value || undefined }))} data-testid="item-origin"><option value="">Not set</option>{ORIGINS.map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}</select></Field>
       </div>
       <h3 className="form-sub">Units: bigger packs it is bought, sold or counted in</h3>
       <p className="small muted">Stock is always kept in {f.uom || 'the stock unit'}. Add each pack with how many {f.uom} it holds, for example BOX of 24 and CTN of 240 (a carton of 10 boxes). A pack can have its own barcode and its own selling price.</p>
@@ -90,6 +97,7 @@ export function PartyForm({ type, id, pick }: { type: 'customers' | 'suppliers';
         <Field label="Billing currency" hint="New invoices or bills for this party carry the day's rate"><select value={f.currency ?? ''} onChange={e => setF(x => ({ ...x, currency: e.target.value || undefined }))} data-testid="party-currency"><option value="">AED</option>{CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></Field>
         {type === 'customers' && <Field label="Credit limit (AED, 0 = none)"><input type="number" min={0} step={1000} value={f.creditLimit ?? 0} onChange={s('creditLimit')} data-testid="party-credit-limit" /></Field>}
         {type === 'customers' && (idx.data.commissionPlans ?? []).length > 0 && <Field label="Salesperson"><select value={f.salesRep ?? ''} onChange={e => setF(x => ({ ...x, salesRep: e.target.value || undefined }))} data-testid="party-sales-rep"><option value="">None</option>{(idx.data.commissionPlans ?? []).map(p => <option key={p.empId} value={p.empId}>{idx.data.employees.find(e => e.id === p.empId)?.name}</option>)}</select></Field>}
+        {type === 'customers' && <Field label="Salesman" hint="Tagged on their orders and invoices"><select value={f.salesmanId ?? ''} onChange={e => setF(x => ({ ...x, salesmanId: e.target.value || undefined }))} data-testid="party-salesman"><option value="">From the salesperson, or none</option>{salesmenOf(idx.data).filter(m => m.active).map(m => <option key={m.id} value={m.id}>{m.name} · {m.area}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Price list"><select value={f.priceListId ?? ''} onChange={s('priceListId')} data-testid="party-price-list"><option value="">Standard selling</option>{(idx.data.priceLists ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Lead stage"><select value={f.stage} onChange={s('stage')}>{STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>}
       </div>
@@ -106,7 +114,7 @@ export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: s
   return (
     <Drawer wide title={<>{p.name} {p.stage && <StatusBadge status={p.stage} />}</>} subtitle={`${p.code} · ${p.city}`}
       footer={<Actions><Btn variant="primary" onClick={() => openDrawer({ kind: 'party-edit', type, id })}>Edit details</Btn></Actions>}>
-      <KV items={[['Contact', p.contact], ['Phone', p.phone], ['Email', p.email], ['TRN', p.trn || '—'], ['Credit terms', `${p.creditDays} days`], ...(type === 'customers' ? [['Balance due', <b key="b">{fmtAED(bal)}</b>] as [string, React.ReactNode], ['Credit limit', p.creditLimit ? `${fmtAED(p.creditLimit)} · ${fmtAED(Math.max(0, p.creditLimit - customerExposure(idx.data, p.id)))} available` : 'No limit'] as [string, React.ReactNode], ['Price list', idx.data.priceLists?.find(x => x.id === p.priceListId)?.name ?? 'Standard selling'] as [string, React.ReactNode], ...(p.salesRep ? [['Salesperson', idx.data.employees.find(e => e.id === p.salesRep)?.name ?? ''] as [string, React.ReactNode]] : [])] : [])]} />
+      <KV items={[['Contact', p.contact], ['Phone', p.phone], ['Email', p.email], ['TRN', p.trn || '—'], ['Credit terms', `${p.creditDays} days`], ...(type === 'customers' ? [['Balance due', <b key="b">{fmtAED(bal)}</b>] as [string, React.ReactNode], ['Credit limit', p.creditLimit ? `${fmtAED(p.creditLimit)} · ${fmtAED(Math.max(0, p.creditLimit - customerExposure(idx.data, p.id)))} available` : 'No limit'] as [string, React.ReactNode], ['Price list', idx.data.priceLists?.find(x => x.id === p.priceListId)?.name ?? 'Standard selling'] as [string, React.ReactNode], ...(p.salesRep ? [['Salesperson', idx.data.employees.find(e => e.id === p.salesRep)?.name ?? ''] as [string, React.ReactNode]] : []), ['Salesman', salesmenOf(idx.data).find(m => m.id === (p.salesmanId ?? salesmenOf(idx.data).find(x => x.empId === p.salesRep)?.id))?.name ?? 'None'] as [string, React.ReactNode]] : [])]} />
       {type === 'customers' && <Section title="Lead stage">
         <div className="seg" role="group" aria-label="Lead stage">{STAGES.map(s => <button key={s} className={p.stage === s ? 'on' : ''} onClick={() => act(d => updateParty(d, 'customers', id, { stage: s }), `Stage set to ${s}.`)}>{s}</button>)}</div>
       </Section>}

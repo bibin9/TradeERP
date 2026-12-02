@@ -40,6 +40,7 @@ import type { Item, ModuleId } from '../lib/types'
 import { findItem } from '../drawers/common'
 import { Pipeline } from './Pipeline'
 import { PriceLists, SalesReturns } from './Selling'
+import { SalesmenPage, SalesmanReportsPage, LastRatesPage, OpeningStockPage, DamagePage, MonthlyAgeingPage, AmortizationPage, ChequePrintingPage } from './Trade'
 
 function ListPage({ title, sub, cols, rows, onRow, actions, tabs, search = true, empty, scope = true, rowActions }: {
   title: string; sub?: string; cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; actions?: React.ReactNode
@@ -87,8 +88,8 @@ function Items() {
         <label className="scan big"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Scan barcode…" aria-label="Scan barcode to open item"
           onKeyDown={e => { if (e.key === 'Enter') { const it = findItem(idx.data.items, code); if (it) { openDrawer({ kind: 'item', sku: it.sku }); setCode('') } else toast('err', `No item with barcode or SKU “${code}”.`) } }} /></label>
         <Btn perm={['inventory', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'item-new' })}>New item</Btn></>}
-      cols={[...cfCols(idx.data, 'item'), { key: 'sku', label: 'SKU' }, { key: 'name', label: 'Item name' }, { key: 'barcode', label: 'Barcode' }, { key: 'uom', label: 'Unit' }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' },
-        { key: 'avg', label: 'Avg cost', type: 'aed' }, { key: 'price', label: 'List price', type: 'aed', render: r => <InlineNumber value={r.price} money disabled={!editable} label={`List price for ${r.sku}`} onSave={saveNum(r.sku, 'price', 'list price')} testid={`edit-price-${r.sku}`} /> },
+      cols={[...cfCols(idx.data, 'item'), { key: 'sku', label: 'SKU' }, { key: 'name', label: 'Item name' }, { key: 'barcode', label: 'Barcode' }, { key: 'uom', label: 'Unit' }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' }, { key: 'hsCode', label: 'HS code' }, { key: 'origin', label: 'Origin' },
+        { key: 'avg', label: 'Avg cost', type: 'aed' }, { key: 'minPrice', label: 'Bottom price', type: 'aed' }, { key: 'price', label: 'List price', type: 'aed', render: r => <InlineNumber value={r.price} money disabled={!editable} label={`List price for ${r.sku}`} onSave={saveNum(r.sku, 'price', 'list price')} testid={`edit-price-${r.sku}`} /> },
         { key: 'reorderLevel', label: 'Reorder level', type: 'num', render: r => <InlineNumber value={r.reorderLevel} disabled={!editable} label={`Reorder level for ${r.sku}`} onSave={saveNum(r.sku, 'reorderLevel', 'reorder level')} testid={`edit-reorder-${r.sku}`} /> },
         { key: 'here', label: 'On hand (scope)', type: 'qty', total: true }, { key: 'total', label: 'On hand (all)', type: 'qty', total: true }]} />
   )
@@ -322,6 +323,15 @@ export function ModulePage({ route }: { route: Route }) {
     case 'inventory/transfers': return <Transfers />
     case 'inventory/pick-lists': return <PickListsPage />
     case 'inventory/entries': return <StockEntries />
+    case 'inventory/opening-stock': return <OpeningStockPage />
+    case 'inventory/damage': return <DamagePage />
+    case 'sales/salesmen': return <SalesmenPage />
+    case 'sales/salesman-reports': return <SalesmanReportsPage />
+    case 'sales/last-rates': return <LastRatesPage key="c" kind="customer" />
+    case 'procurement/last-rates': return <LastRatesPage key="s" kind="supplier" />
+    case 'finance/monthly-ageing': return <MonthlyAgeingPage />
+    case 'finance/amortization': return <AmortizationPage />
+    case 'finance/cheque-printing': return <ChequePrintingPage />
     case 'inventory/count': return <StockCountPage />
     case 'inventory/batches': return <BatchesPage />
     case 'inventory/serials': return <SerialsPage />

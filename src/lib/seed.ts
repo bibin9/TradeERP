@@ -32,11 +32,12 @@ import { seedCheckins } from './checkin'
 import { createExpenseBill } from './accounting'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
+import { seedTrade, seedTradeBooks } from './trade'
 import { seedBankFeed } from './cashai'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 30
+export const DATA_VERSION = 31
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -275,6 +276,7 @@ export function seedData(): Data {
   seedFx(d, T)
   seedManufacturing(d, T)
   seedProjects(d, T, tracking(buildIndex(d)).units, p => { createStockEntry(d, { purpose: 'Material Issue', wh: 'WH-DXB-MAIN', lines: [{ sku: p.sku, qty: p.qty }], reason: p.reason, date: p.date, projectId: p.projectId }, 'u3') })
+  seedTradeBooks(d, T)
   seedFinance(d, T)
   seedCustomize(d, T)
   seedGroup(d, T)
@@ -301,6 +303,7 @@ export function seedData(): Data {
   seedTerms(d, T, { createExpenseBill })
   seedCheckins(d, T)
   seedReminders(d, T)
+  seedTrade(d)
   return d
 }
 

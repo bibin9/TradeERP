@@ -3,9 +3,10 @@ import { fxTag } from './currency'
 import { wfGuard } from './customize'
 import type {
   Data, DocLine, Item, Movement, MovementKind, DocType, Transfer, PurchaseOrder, SalesOrder,
-  Invoice, Party, Branch, Warehouse, Account, Uom, LineUnit, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
+  Invoice, Party, Branch, Warehouse, Account, Uom, LineUnit, LineDisc, Deal, DealStage, Enquiry, EnquirySource, Quotation, SODelivery,
 } from './types'
 import { approvalsOn } from './industry'
+import { applyDiscounts, checkBottomPrice, controlsOf, overdueInvoices, salesmanForCustomer } from './trade'
 import { addDays, round2, round4, today, uid } from './util'
 
 export let VAT_RATE = 0.05
@@ -190,13 +191,20 @@ export function customerExposure(d: Data, customerId: string, excludeSo?: string
   const cheques = (d.pdcs ?? []).filter(c => c.direction === 'in' && c.partyId === customerId && (c.status === 'In hand' || c.status === 'Deposited')).reduce((s, c) => s + c.amount, 0)
   return round2(owed + open + cheques)
 }
-export function createSO(d: Data, p: { customerId: string; wh: string; lines: ({ sku: string; qty: number; price: number } & LineUnit)[]; date?: string; by?: string }): SalesOrder {
+export function createSO(d: Data, p: { customerId: string; wh: string; lines: ({ sku: string; qty: number; price: number } & LineUnit & LineDisc)[]; date?: string; by?: string; salesmanId?: string; discount?: number }): SalesOrder {
   dRef = d
   const cust = d.customers.find(c => c.id === p.customerId) ?? fail('Choose a customer.')
   whName(d, p.wh)
-  const lines = cleanLines(p.lines)
-  for (const l of lines) if (!(l.price > 0)) fail(`Enter a selling price for ${l.sku}.`)
-  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round4(l.price) })), createdBy: p.by }
+  const ctl = controlsOf(d)
+  let lines = cleanLines(p.lines)
+  for (const l of lines) if (!((l.list ?? l.price) > 0)) fail(`Enter a selling price for ${l.sku}.`)
+  // line discount % and a discount on the whole order become the net unit price on each line
+  if (p.discount || lines.some(l => l.disc)) lines = applyDiscounts(lines, p.discount ?? 0, p.by ? ctl.maxLineDiscount : 100)
+  checkBottomPrice(d, lines)
+  if (p.salesmanId && !(d.salesmen ?? []).some(s => s.id === p.salesmanId)) fail('Choose a salesman from the list.')
+  const salesmanId = p.salesmanId ?? salesmanForCustomer(d, cust.id)
+  const so: SalesOrder = { id: uid('so'), no: nextNo(d, 'SO'), date: p.date ?? today(), customerId: p.customerId, wh: p.wh, status: 'Confirmed', lines: lines.map(l => ({ ...l, price: round4(l.price) })), createdBy: p.by,
+    ...(p.discount ? { discount: Math.round(p.discount * 100) / 100 } : {}), ...(salesmanId ? { salesmanId } : {}) }
   d.salesOrders.push(so)
   // an account on stop after a final notice: every new order waits for Finance (Starter has no approvals, so it is refused)
   if (cust.onStop && !approvalsOn(d.company)) fail(`${cust.name} is on stop after a final notice. Lift the stop in Finance › Payment Reminders once they pay.`)
@@ -210,19 +218,26 @@ export function createSO(d: Data, p: { customerId: string; wh: string; lines: ({
     d.audit.push({ id: uid('aud'), at: new Date().toISOString(), userId: by, roleId: d.users.find(u => u.id === by)?.roleId ?? '', docId: so.id, docNo: so.no, action: 'Put on credit hold', detail: reason })
     return so
   }
-  // credit limit: an order that takes the customer over their limit waits for Finance
+  // credit limit and credit days: an order over the limit, or for a customer with invoices past their credit days,
+  // waits for Finance (hold), is refused (block) or goes through with a warning, as set in Sales & Stock Controls
+  const value = round2(so.lines.reduce((s, l) => s + l.qty * l.price, 0) * (1 + VAT_RATE))
+  const holds: string[] = [], blocks: string[] = []
   const limit = cust.creditLimit ?? 0
-  if (limit > 0 && approvalsOn(d.company)) {
-    const value = round2(so.lines.reduce((s, l) => s + l.qty * l.price, 0) * (1 + VAT_RATE))
+  if (limit > 0 && ctl.creditLimit !== 'warn' && (approvalsOn(d.company) || ctl.creditLimit === 'block')) {
     const exposure = customerExposure(d, cust.id, so.id)
-    if (exposure + value > limit + 0.005) {
-      const by = p.by ?? d.users.find(u => u.roleId === 'sales')?.id ?? d.users[0]?.id ?? ''
-      const reason = `Over credit limit: owes and has on order AED ${fmtN(exposure)}, this order AED ${fmtN(value)}, limit AED ${fmtN(limit)}`
-      const a = { id: uid('apr'), no: nextNo(d, 'APR'), kind: 'credit' as const, docId: so.id, docNo: so.no, amount: value, reasons: [reason], requestedBy: by, requestedOn: so.date, status: 'Pending' as const }
-      d.approvals.push(a)
-      so.status = 'On credit hold'; so.approvalId = a.id
-      d.audit.push({ id: uid('aud'), at: new Date().toISOString(), userId: by, roleId: d.users.find(u => u.id === by)?.roleId ?? '', docId: so.id, docNo: so.no, action: 'Put on credit hold', detail: reason })
-    }
+    if (exposure + value > limit + 0.005) (ctl.creditLimit === 'block' ? blocks : holds).push(`Over credit limit: owes and has on order AED ${fmtN(exposure)}, this order AED ${fmtN(value)}, limit AED ${fmtN(limit)}`)
+  }
+  if (ctl.creditDays === 'hold' || ctl.creditDays === 'block') {
+    const late = overdueInvoices(d, cust.id, so.date, ctl.graceDays)
+    if (late.length && (approvalsOn(d.company) || ctl.creditDays === 'block')) (ctl.creditDays === 'block' ? blocks : holds).push(`Past credit days: ${late.length} invoice${late.length > 1 ? 's' : ''} unpaid beyond ${cust.creditDays} days${ctl.graceDays ? ` plus ${ctl.graceDays} days grace` : ''} (oldest ${late[0].inv.no}, ${late[0].late} days past due, AED ${fmtN(late.reduce((s, x) => s + x.balance, 0))})`)
+  }
+  if (blocks.length) { d.salesOrders.pop(); d.counters.SO -= 1; fail(`${cust.name}: ${blocks.join('; ')}. Collect payment first, or ask Finance to change the control in Settings › Sales & Stock Controls.`) }
+  if (holds.length) {
+    const by = p.by ?? d.users.find(u => u.roleId === 'sales')?.id ?? d.users[0]?.id ?? ''
+    const a = { id: uid('apr'), no: nextNo(d, 'APR'), kind: 'credit' as const, docId: so.id, docNo: so.no, amount: value, reasons: holds, requestedBy: by, requestedOn: so.date, status: 'Pending' as const }
+    d.approvals.push(a)
+    so.status = 'On credit hold'; so.approvalId = a.id
+    d.audit.push({ id: uid('aud'), at: new Date().toISOString(), userId: by, roleId: d.users.find(u => u.id === by)?.roleId ?? '', docId: so.id, docNo: so.no, action: 'Put on credit hold', detail: holds.join('; ') })
   }
   return so
 }
@@ -243,19 +258,19 @@ export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]
     if (!Number.isInteger(l.qty)) fail(`Quantity for ${l.sku} must be a whole number.`)
     if (!o || l.qty > o.qty) fail(`Only ${o?.qty ?? 0} of ${l.sku} is left to deliver on ${so.no}.`)
     const avail = balance(d, l.sku, so.wh) - reservedQty(d, l.sku, so.wh, so.id)
-    if (l.qty > avail) fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} available, ${l.qty} to deliver.`)
+    if (l.qty > avail && controlsOf(d).negativeStock !== 'allow') fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} available, ${l.qty} to deliver.`)
   }
   const cust = d.customers.find(c => c.id === so.customerId)!
   assertVatOpen(d, date, 'The delivery')
   const no = nextNo(d, 'DN')
   for (const l of want) post(d, { date, sku: l.sku, wh: so.wh, qty: -l.qty, kind: 'ISSUE', docType: 'SO', docId: so.id, docNo: so.no, refNo: no, party: cust.name })
   const event = { id: uid('dn'), no, date, lines: want.map(l => ({ sku: l.sku, qty: l.qty })), wh: so.wh }
-  const invLines = want.map(l => ({ sku: l.sku, qty: l.qty, price: so.lines.find(x => x.sku === l.sku)!.price }))
+  const invLines = want.map(l => { const o = so.lines.find(x => x.sku === l.sku)!; return { sku: l.sku, qty: l.qty, price: o.price, ...(o.list != null && o.list !== o.price ? { list: o.list } : {}), ...(o.disc ? { disc: o.disc } : {}) } })
   const net = round2(invLines.reduce((s, l) => s + l.qty * l.price, 0))
   const rate = vatRateFor(cust)
   const vat = round2(net * rate)
   const branchId = d.warehouses.find(w => w.id === so.wh)!.branchId
-  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliveryNo: no, ...(rate === 0 ? { zeroRated: true } : {}), ...fxTag(d, cust, date) }
+  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliveryNo: no, ...(so.salesmanId ? { salesmanId: so.salesmanId } : {}), ...(rate === 0 ? { zeroRated: true } : {}), ...fxTag(d, cust, date) }
   termsOnCreate(d, inv, cust)
   d.invoices.push(inv)
   so.deliveries = [...deliveriesOf(so), { event, invoiceId: inv.id }]

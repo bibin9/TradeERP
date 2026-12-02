@@ -1,6 +1,6 @@
 export type ModuleId =
   | 'reports' | 'inventory' | 'procurement' | 'sales'
-  | 'finance' | 'crm' | 'hr' | 'projects' | 'manufacturing' | 'masters' | 'branches' | 'settings'
+  | 'finance' | 'crm' | 'hr' | 'projects' | 'manufacturing' | 'transactions' | 'masters' | 'branches' | 'settings'
 
 export interface Branch { id: string; code: string; name: string; city: string }
 export interface Warehouse { id: string; code: string; name: string; branchId: string
@@ -24,6 +24,10 @@ export interface Item {
   variantOf?: string; attrs?: Record<string, string>
   /** Shelf location for picking, such as A-02-1 (aisle, rack, level). Worked out from the category when blank. */
   bin?: string
+  /** Customs tariff (HS) code and country of origin, printed on invoices and used for import and export paperwork. */
+  hsCode?: string; origin?: string
+  /** Bottom price: the lowest unit price (AED, per stock unit) it may be sold at. 0 or blank = no floor. */
+  minPrice?: number
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean }
@@ -46,6 +50,8 @@ export interface Party {
   onStop?: boolean
   /** Customers only: the salesperson (employee) who looks after them and earns commission on what they pay. */
   salesRep?: string
+  /** Customers only: the salesman (Salesmen master) tagged on their orders and invoices by default. */
+  salesmanId?: string
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -54,6 +60,8 @@ export interface Movement {
   id: string; seq: number; date: string; sku: string; wh: string; qty: number
   kind: MovementKind; docType: DocType; docId: string; docNo: string; refNo: string
   unitCost?: number; party?: string
+  /** Lot number and expiry given on entry (opening stock); otherwise worked out from the document. */
+  batch?: string; expiry?: string
 }
 
 export interface DocLine { sku: string; qty: number }
@@ -78,9 +86,16 @@ export interface PurchaseOrder {
 export type SOStatus = 'Confirmed' | 'Partly delivered' | 'Delivered' | 'On credit hold' | 'Cancelled'
 /** One delivery of a sales order and the tax invoice raised for it. */
 export interface SODelivery { event: PostingEvent; invoiceId: string }
+/** A sales line's discount: list = unit price before discount, disc = line discount %. price is always the net unit price
+ *  after the line discount and its share of the document discount, so every total, margin and ledger figure uses it. */
+export interface LineDisc { list?: number; disc?: number }
 export interface SalesOrder {
   id: string; no: string; date: string; customerId: string; wh: string; status: SOStatus
-  lines: ({ sku: string; qty: number; price: number } & LineUnit)[]
+  lines: ({ sku: string; qty: number; price: number } & LineUnit & LineDisc)[]
+  /** Discount on the whole order (AED, before VAT), spread over the lines. */
+  discount?: number
+  /** Salesman tagged on the order; copied to every invoice raised from it. */
+  salesmanId?: string
   /** First delivery and its invoice (kept for older saved data); every delivery, including the first, is in deliveries. */
   delivery?: PostingEvent; invoiceId?: string; quoteId?: string
   deliveries?: SODelivery[]; approvalId?: string; createdBy?: string
@@ -105,7 +120,9 @@ export interface Invoice {
   id: string; no: string; date: string; dueDate: string; customerId: string; branchId: string
   soId?: string; posShiftId?: string; net: number; vat: number; total: number; paid: number
   /** Lines invoiced (from the delivery). Older invoices take them from the sales order. */
-  lines?: { sku: string; qty: number; price: number }[]; deliveryNo?: string
+  lines?: ({ sku: string; qty: number; price: number } & LineDisc)[]; deliveryNo?: string
+  /** Salesman credited with the sale. */
+  salesmanId?: string
   /** Credit notes set off against this invoice. */
   credits?: number
   /** Payment terms splitting it into instalments. */
@@ -149,10 +166,12 @@ export interface PurchaseReturn {
 
 export interface OpeningDoc { id: string; no: string; date: string }
 /** Stock entry: goods taken out for use (material issue), brought in without a purchase (material receipt), or a physical count. */
-export type StockPurpose = 'Material Issue' | 'Material Receipt' | 'Stock Count'
+export type StockPurpose = 'Material Issue' | 'Material Receipt' | 'Stock Count' | 'Damage'
 export interface StockEntry {
   id: string; no: string; date: string; purpose: StockPurpose; wh: string; account: string; reason: string; by: string; projectId?: string
   lines: { sku: string; qty: number; cost?: number; book?: number; counted?: number }[]
+  /** Damage entries: what happened (breakage, expiry, water, theft …). */
+  damageType?: string
 }
 /** Landed cost: freight, duty and clearing added to the cost of the goods on one receipt. */
 export interface LandedCost {
@@ -199,6 +218,7 @@ export interface Data {
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
+  salesmen?: import('./trade').Salesman[]; amortizations?: import('./trade').Amortization[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='
@@ -359,6 +379,8 @@ export interface CompanyProfile {
   valuation?: 'average' | 'fifo'
   /** Books are closed through this date: nothing can be posted on or before it. */
   lockDate?: string
+  /** Selling and stock controls: bottom price, negative stock, credit limit and credit days. */
+  controls?: import('./trade').TradeControls
 }
 /** Limits above which a document needs a manager's approval. */
 export interface ApprovalRules { discountPct: Record<string, number>; minMarginPct: number; poAbove: number; approverRoles: string[] }

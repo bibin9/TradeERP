@@ -19,6 +19,7 @@ import { CountryPage } from './pages/Country'
 import { AssistPage } from './pages/Assist'
 import { ModulePage } from './pages/Modules'
 import { MastersHome } from './pages/Masters'
+import { TransactionsHub, ControlsPage } from './pages/Trade'
 import { masterById } from './lib/masters'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
 import { UsersRoles } from './pages/Users'
@@ -49,7 +50,8 @@ function Main() {
       : rp === 'approvals' ? <ApprovalsPage /> : rp === 'assist' ? <AssistPage /> : rp === 'help' ? <HelpPage /> : rp === 'library' ? <ReportLibrary /> : rp === 'builder' ? <ReportBuilder /> : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
   }
   else if (route.module === 'masters') page = <MastersHome />
-  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : route.page === 'custom-fields' ? <CustomFieldsPage /> : route.page === 'workflows' ? <WorkflowsPage /> : route.page === 'api' ? <ApiPage /> : route.page === 'country' ? <CountryPage /> : <CompanySettings />
+  else if (route.module === 'transactions') page = <TransactionsHub key={route.page ?? 'home'} group={route.page ?? 'home'} />
+  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : route.page === 'custom-fields' ? <CustomFieldsPage /> : route.page === 'workflows' ? <WorkflowsPage /> : route.page === 'api' ? <ApiPage /> : route.page === 'country' ? <CountryPage /> : route.page === 'controls' ? <ControlsPage /> : <CompanySettings />
   else if (WORKSPACE_MODULES.includes(route.module) && (route.page ?? defaultPage(route.module)) === 'home') page = <Workspace module={route.module} />
   else page = <ModulePage key={route.module + route.page} route={route} />
   return (

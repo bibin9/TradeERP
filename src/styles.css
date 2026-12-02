@@ -1449,3 +1449,26 @@ h4.mt { margin-top: 14px; }
 .input-bad { border-color: var(--red, #c0392b) !important; background: #fdf1f0; }
 .qty-inline { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .qty-shown { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+
+/* Trading controls: sales order checks, discounts, salesman reports, controls, cheque printing */
+.card.pad { padding: 14px 16px; margin-bottom: 14px; }
+.so-checks { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.so-totals { align-items: center; }
+.disc-total { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.disc-total input { width: 90px; text-align: end; }
+.disc-total input[aria-label*="percentage"] { width: 60px; }
+.line-table input.disc { width: 64px; }
+.banner.info { background: var(--surface-3); }
+#main .banner > div + div, .drawer .banner > div + div { margin-top: 4px; }
+[data-testid="so-credit-check"] { flex-direction: column; align-items: flex-start; }
+.sm-ach { position: relative; display: inline-flex; align-items: center; min-width: 86px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--surface-3); font-size: 12px; font-weight: 600; overflow: hidden; }
+.sm-ach i { position: absolute; inset: 0 auto 0 0; opacity: .25; border-radius: 9px; }
+.sm-ach.ok i { background: var(--green); } .sm-ach.mid i { background: var(--amber); } .sm-ach.low i { background: var(--red); }
+.ctl-list { display: flex; flex-direction: column; }
+.ctl-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ctl-row:last-child { border-bottom: 0; }
+.ctl-row p { margin: 2px 0 0; max-width: 640px; }
+.chq-words { font-family: "Courier New", ui-monospace, monospace; background: var(--surface-3); padding: 8px 10px; border-radius: 8px; }
+.tx-search { flex: 1; max-width: 520px; }
+.tx-grid .ms-card { min-height: 104px; }
+.total-row td { border-top: 2px solid var(--line-strong); }

@@ -6,6 +6,7 @@ import { Btn, LineEditor, Postings, Actions, type EditLine } from './common'
 import { History } from '../components/Approvals'
 import { createStockEntry, createLandedCost, receiptsForLanded, tracking, STOCK_ACC } from '../lib/stock'
 import { balance, reservedQty } from '../lib/engine'
+import { DAMAGE_TYPES, controlsOf } from '../lib/trade'
 import { fmtAED, fmtDate, fmtQty, round2 } from '../lib/util'
 
 export function STEView({ id }: { id: string }) {
@@ -18,7 +19,7 @@ export function STEView({ id }: { id: string }) {
   const count = e.purpose === 'Stock Count'
   const acc = idx.data.accounts.find(a => a.code === e.account)
   return (
-    <Drawer wide title={<>{e.no} <StatusBadge status={e.purpose} /></>} subtitle={<>{idx.whs.get(e.wh)?.name} · {fmtDate(e.date)} · {e.reason}</>}
+    <Drawer wide title={<>{e.no} <StatusBadge status={e.purpose} /></>} subtitle={<>{idx.whs.get(e.wh)?.name} · {fmtDate(e.date)} · {e.damageType ? `${e.damageType} · ` : ''}{e.reason}</>}
       aside={<AsideBlock title="Value"><AsideRow label={count ? 'Net difference' : 'Stock value'}>{fmtAED(value)}</AsideRow><AsideRow label="Posted to">{acc ? `${acc.code} ${acc.name}` : e.account}</AsideRow><AsideRow label="By">{idx.data.users.find(u => u.id === e.by)?.name ?? ''}</AsideRow></AsideBlock>}>
       <table className="dt"><thead><tr><th>Item</th>{count && <th className="num">System</th>}{count && <th className="num">Counted</th>}<th className="num">{count ? 'Difference' : 'Quantity'}</th><th className="num">Unit cost</th><th className="num">Value</th><th>Lots / serials</th></tr></thead>
         <tbody>{e.lines.map(l => { const m = mv.find(x => x.sku === l.sku); const c = m ? idx.movCost.get(m.id) ?? 0 : 0
@@ -33,28 +34,34 @@ export function STEView({ id }: { id: string }) {
   )
 }
 
-export function STENew({ purpose }: { purpose: 'Material Issue' | 'Material Receipt' }) {
+export function STENew({ purpose }: { purpose: 'Material Issue' | 'Material Receipt' | 'Damage' }) {
   const { idx, act, user, openDrawer, busy } = useApp()
-  const issue = purpose === 'Material Issue'
+  const damage = purpose === 'Damage'
+  const issue = purpose === 'Material Issue' || damage
   const [wh, setWh] = useState(idx.data.warehouses[0]?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
   const [reason, setReason] = useState('')
+  const [type, setType] = useState('')
   const accounts = idx.data.accounts.filter(a => issue ? a.type === 'Expense' && !['5000', STOCK_ACC.adjust, '6900'].includes(a.code) : (a.type === 'Income' || a.type === 'Equity') && a.code !== '4000')
-  const [account, setAccount] = useState<string>(issue ? STOCK_ACC.consumed : STOCK_ACC.received)
+  const [account, setAccount] = useState<string>(damage ? STOCK_ACC.damage : issue ? STOCK_ACC.consumed : STOCK_ACC.received)
+  const neg = controlsOf(idx.data).negativeStock === 'allow'
+  const value = round2(lines.reduce((s, l) => s + l.qty * (idx.avgTimeline.get(l.sku)?.at(-1)?.avg ?? idx.items.get(l.sku)?.cost ?? 0), 0))
   const save = () => {
     let id = ''
-    if (act(d => { id = createStockEntry(d, { purpose, wh, account, reason, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount })) }, user.id).id }, issue ? 'Goods issued. Stock is down and the cost is booked to the account you chose.' : 'Goods received into stock.')) openDrawer({ kind: 'ste', id }, true)
+    if (act(d => { id = createStockEntry(d, { purpose, wh, account, reason, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount })), ...(damage ? { damageType: type } : {}) }, user.id).id }, damage ? 'Damage written off. Stock is down and the cost is charged to the P&L.' : issue ? 'Goods issued. Stock is down and the cost is booked to the account you chose.' : 'Goods received into stock.')) openDrawer({ kind: 'ste', id }, true)
   }
   return (
-    <Drawer wide title={issue ? 'Material issue' : 'Material receipt'} subtitle={issue ? 'Take goods out of stock for use: a site job, showroom display, repairs or samples given away' : 'Bring goods into stock without a purchase order: free samples, goods found, returns from a site'}
-      footer={<Actions><Btn perm={['inventory', 'post']} variant="primary" disabled={busy} onClick={save} data-testid="ste-save">{issue ? 'Issue goods' : 'Receive goods'}</Btn></Actions>}>
+    <Drawer wide title={damage ? 'Damage entry' : issue ? 'Material issue' : 'Material receipt'} subtitle={damage ? 'Write off goods that are broken, expired, water-damaged or missing. The cost comes off stock and is charged to the profit and loss.' : issue ? 'Take goods out of stock for use: a site job, showroom display, repairs or samples given away' : 'Bring goods into stock without a purchase order: free samples, goods found, returns from a site'}
+      footer={<Actions><Btn perm={['inventory', 'post']} variant="primary" disabled={busy} onClick={save} data-testid="ste-save">{damage ? `Write off${value ? ' ' + fmtAED(value) : ''}` : issue ? 'Issue goods' : 'Receive goods'}</Btn></Actions>}>
       <div className="form-grid">
         <Field label="Warehouse"><MasterSelect kind="warehouse" value={wh} onChange={v => setWh(v)} testid="ste-wh">{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</MasterSelect></Field>
-        <Field label={issue ? 'Cost goes to' : 'Value comes from'}><MasterSelect kind="account" value={account} onChange={v => setAccount(v)} testid="ste-account">{accounts.map(a => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</MasterSelect></Field>
-        <Field label={issue ? 'Used for' : 'Where from'} wide><input value={reason} onChange={e => setReason(e.target.value)} placeholder={issue ? 'Site job at Al Barsha villa, showroom display…' : 'Free samples from supplier, found in count…'} data-testid="ste-reason" /></Field>
+        {damage && <Field label="What happened"><select value={type} onChange={e => setType(e.target.value)} data-testid="ste-damage-type"><option value="">Choose…</option>{DAMAGE_TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>}
+        <Field label={damage ? 'P&L account charged' : issue ? 'Cost goes to' : 'Value comes from'}><MasterSelect kind="account" value={account} onChange={v => setAccount(v)} testid="ste-account">{accounts.map(a => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</MasterSelect></Field>
+        <Field label={damage ? 'Details' : issue ? 'Used for' : 'Where from'} wide><input value={reason} onChange={e => setReason(e.target.value)} placeholder={damage ? 'Carton dropped from rack B-03, found in count, rain leak in bay 4…' : issue ? 'Site job at Al Barsha villa, showroom display…' : 'Free samples from supplier, found in count…'} data-testid="ste-reason" /></Field>
       </div>
+      {damage && <p className="small muted">Posting: debit {account} {idx.data.accounts.find(a => a.code === account)?.name}, credit 1300 Inventory, at average cost. If an insurer or supplier will pay for it, book their claim later with a journal.</p>}
       <LineEditor lines={lines} onChange={setLines} amountLabel={issue ? undefined : 'Unit cost'} defaultAmount={it => it.cost}
-        info={(sku, qty) => { const free = balance(idx.data, sku, wh) - reservedQty(idx.data, sku, wh); return issue ? <span className={qty > free ? 'bad-text' : 'muted'}>{free} free here</span> : <span className="muted">{balance(idx.data, sku, wh)} on hand</span> }} />
+        info={(sku, qty) => { const onHand = balance(idx.data, sku, wh); const free = damage ? onHand : onHand - reservedQty(idx.data, sku, wh); return issue ? <span className={qty > free ? 'bad-text' : 'muted'}>{free} {damage ? 'on hand' : 'free here'}{qty > free && neg ? ' · stock will go negative' : ''}</span> : <span className="muted">{onHand} on hand</span> }} />
     </Drawer>
   )
 }

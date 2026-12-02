@@ -77,7 +77,7 @@ export function docHtml(d: Data, p: PrintSpec): string {
   const rate = p.rate ?? VAT_RATE
   const rows = p.lines.map((l, i) => {
     const it = d.items.find(x => x.sku === l.sku); const net = l.qty * (l.price ?? 0); const vat = net * rate
-    return `<tr><td>${i + 1}</td><td><b>${esc(l.sku)}</b><br><span class="m">${esc(it?.name)}</span></td><td class="n">${qtyPrint(it, l)}</td>${priced ? `<td class="n">${aed(l.price ?? 0)}</td><td class="n">${aed(net)}</td><td class="n">${rate ? `${Math.round(rate * 100)}%` : '0%'}</td><td class="n">${aed(vat)}</td><td class="n">${aed(net + vat)}</td>` : ''}</tr>`
+    return `<tr><td>${i + 1}</td><td><b>${esc(l.sku)}</b><br><span class="m">${esc(it?.name)}</span>${it?.hsCode || it?.origin ? `<br><span class="m">${it?.hsCode ? 'HS ' + esc(it.hsCode) : ''}${it?.hsCode && it?.origin ? ' · ' : ''}${it?.origin ? 'Origin ' + esc(it.origin) : ''}</span>` : ''}</td><td class="n">${qtyPrint(it, l)}</td>${priced ? `<td class="n">${aed(l.price ?? 0)}</td><td class="n">${aed(net)}</td><td class="n">${rate ? `${Math.round(rate * 100)}%` : '0%'}</td><td class="n">${aed(vat)}</td><td class="n">${aed(net + vat)}</td>` : ''}</tr>`
   }).join('')
   const net = Math.round(p.lines.reduce((s, l) => s + l.qty * (l.price ?? 0), 0) * 100) / 100, vat = Math.round(net * rate * 100) / 100
   const sign = p.kind === 'credit-note' ? '−' : ''

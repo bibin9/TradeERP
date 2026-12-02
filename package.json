@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:unit": "tsx --test tests/engine.test.ts tests/help.test.ts",
+    "test:unit": "tsx --test tests/engine.test.ts tests/help.test.ts tests/trade.test.ts",
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run build && npm run test:unit",
     "build:single": "tsc -b && vite build --config vite.single.config.ts"

@@ -74,6 +74,39 @@ Optional extras after the three minutes, if time allows:
   approve, pay and see the journal land in **Finance › Trial Balance**.
 - **Finance › Bank & Cash:** tick the last few uncleared items to bring the difference to zero.
 
+## Trading controls demo (client feedback round)
+
+These screens answer the client's comment list. Reset demo data first (the data version changed).
+
+1. **Transactions** (top menu, before Masters): every "new document" screen in one place, grouped
+   Sales, Purchase, Inventory, Finance and HR & Payroll, with a search box. The screens still live
+   in their own modules too.
+2. **Sales › Salesmen:** the salesman master (SM-001 to SM-004, including one agent). Each customer
+   has a default salesman (customer form › Salesman), which is tagged on new orders and invoices
+   and can be changed on an invoice. **Sales › Salesman Reports** shows sales, margin and
+   collections by salesman, customer, item and month.
+3. **Sales › Orders › New:** pick a customer and add a line. The Checks column shows stock, the
+   customer's last rate for that item and the bottom price. Enter a line Disc % and a total
+   discount (AED or %). A price below the bottom price, a line discount above the limit, stock
+   going negative, or a customer over credit limit or overdue beyond their credit days is
+   blocked, held for approval or warned, as set in **Settings › Sales & Stock Controls**.
+4. **Sales › Customer Last Rates** and **Procurement › Supplier Last Rates:** last rate per party
+   per item. A new purchase order fills the supplier's last rate.
+5. **Items:** HS code, country of origin and bottom price on the item form. HS code and origin
+   print on the invoice.
+6. **Inventory › Opening Stock:** enter opening quantities and values by location and batch;
+   it posts to stock and the opening balance, with a summary by location.
+7. **Inventory › Damage & Write-off:** a damage entry takes stock out and charges
+   5150 Stock Damage & Write-off in the P&L. Transfers between branches move stock at cost
+   through transit and do not touch the P&L.
+8. **Finance › Monthly Ageing** (outstanding by month, customers or suppliers),
+   **Finance › Amortization** (prepaid expenses released monthly by journal) and
+   **Finance › Cheque Printing** (bank layouts, amount in words, alignment nudge).
+
+Already in the prototype before this round: budgets, outstanding and collections, post-dated
+cheques, bill of materials, customer price lists, physical stock count adjustments and user
+access by role.
+
 ## AI demo script (5 minutes)
 
 Look for the purple **AI** badge: it marks every screen, section and button that uses Qanat's AI.

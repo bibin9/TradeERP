@@ -8,6 +8,7 @@ import { DATA_VERSION, seedData } from './seed'
 import { applyCountry } from './country'
 import { addDays, today, uid } from './util'
 import { MASTERS } from './masters'
+import { TRANSACTIONS, TX_GROUPS } from './transactions'
 import { can as canFn, allowedBranches, currentUser as curUser, roleOf } from './access'
 import type { AppUser, PermAction, Role } from './types'
 
@@ -17,17 +18,17 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'ledger', label: 'Stock Movement Ledger' }, { id: 'in-transit', label: 'Stock in Transit' }, { id: 'low-stock', label: 'Low Stock' },
     { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
     { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }] },
-  { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'home', label: 'Inventory Home' }, { id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }, { id: 'pick-lists', label: 'Pick Lists' }, { id: 'entries', label: 'Stock Entries' }, { id: 'count', label: 'Stock Count' }, { id: 'batches', label: 'Batches & Expiry' }, { id: 'serials', label: 'Serial Numbers' }, { id: 'variants', label: 'Item Variants' }, { id: 'units', label: 'Units of Measure' }, { id: 'categories', label: 'Item Categories' }, { id: 'quality', label: 'Quality Inspections' }] },
-  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'home', label: 'Procurement Home' }, { id: 'orders', label: 'Purchase Orders' }, { id: 'requests', label: 'Material Requests' }, { id: 'rfqs', label: 'Supplier Quotes' }, { id: 'receipts', label: 'Goods Receipts' }, { id: 'returns', label: 'Purchase Returns' }, { id: 'landed-costs', label: 'Landed Costs' }, { id: 'advances', label: 'Supplier Advances' }, { id: 'scorecards', label: 'Supplier Scorecards' }] },
-  { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'home', label: 'Sales Home' }, { id: 'pos', label: 'Point of Sale' }, { id: 'enquiries', label: 'Enquiries' }, { id: 'quotations', label: 'Quotations' }, { id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }, { id: 'returns', label: 'Sales Returns' }, { id: 'price-lists', label: 'Price Lists' }, { id: 'commissions', label: 'Sales Commissions' }, { id: 'portal', label: 'Customer Portal' }] },
+  { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'home', label: 'Inventory Home' }, { id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }, { id: 'pick-lists', label: 'Pick Lists' }, { id: 'opening-stock', label: 'Opening Stock' }, { id: 'entries', label: 'Stock Entries' }, { id: 'damage', label: 'Damage & Write-off' }, { id: 'count', label: 'Stock Count' }, { id: 'batches', label: 'Batches & Expiry' }, { id: 'serials', label: 'Serial Numbers' }, { id: 'variants', label: 'Item Variants' }, { id: 'units', label: 'Units of Measure' }, { id: 'categories', label: 'Item Categories' }, { id: 'quality', label: 'Quality Inspections' }] },
+  { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'home', label: 'Procurement Home' }, { id: 'orders', label: 'Purchase Orders' }, { id: 'requests', label: 'Material Requests' }, { id: 'rfqs', label: 'Supplier Quotes' }, { id: 'receipts', label: 'Goods Receipts' }, { id: 'returns', label: 'Purchase Returns' }, { id: 'landed-costs', label: 'Landed Costs' }, { id: 'advances', label: 'Supplier Advances' }, { id: 'last-rates', label: 'Supplier Last Rates' }, { id: 'scorecards', label: 'Supplier Scorecards' }] },
+  { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'home', label: 'Sales Home' }, { id: 'pos', label: 'Point of Sale' }, { id: 'enquiries', label: 'Enquiries' }, { id: 'quotations', label: 'Quotations' }, { id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }, { id: 'returns', label: 'Sales Returns' }, { id: 'last-rates', label: 'Customer Last Rates' }, { id: 'salesman-reports', label: 'Salesman Reports' }, { id: 'salesmen', label: 'Salesmen' }, { id: 'price-lists', label: 'Price Lists' }, { id: 'commissions', label: 'Sales Commissions' }, { id: 'portal', label: 'Customer Portal' }] },
   { id: 'finance', label: 'Finance', optional: true, pages: [
     { id: 'home', label: 'Finance Home' },
     { id: 'pnl', label: 'Profit & Loss' }, { id: 'balance-sheet', label: 'Balance Sheet' }, { id: 'trial-balance', label: 'Trial Balance' },
     { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'accounts', label: 'Chart of Accounts' },
     { id: 'bills', label: 'Purchase Bills' }, { id: 'supplier-payments', label: 'Supplier Payments' }, { id: 'balances', label: 'Customer Balances' },
-    { id: 'receipts', label: 'Customer Receipts' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'statements', label: 'Statements of Account' }, { id: 'reminders', label: 'Payment Reminders' }, { id: 'payment-terms', label: 'Payment Terms' }, { id: 'bank', label: 'Bank & Cash' },
+    { id: 'receipts', label: 'Customer Receipts' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'cheque-printing', label: 'Cheque Printing' }, { id: 'monthly-ageing', label: 'Monthly Ageing' }, { id: 'statements', label: 'Statements of Account' }, { id: 'reminders', label: 'Payment Reminders' }, { id: 'payment-terms', label: 'Payment Terms' }, { id: 'bank', label: 'Bank & Cash' },
     { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
-    { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'group', label: 'Group Companies' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'period-close', label: 'Period Close' },
+    { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'group', label: 'Group Companies' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'amortization', label: 'Amortization' }, { id: 'period-close', label: 'Period Close' },
     { id: 'currencies', label: 'Currencies & Rates' }, { id: 'fx-revaluation', label: 'Exchange Revaluation' }] },
   { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'contacts', label: 'Contacts' }, { id: 'campaigns', label: 'Campaigns' }] },
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
@@ -36,9 +37,10 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'leave', label: 'Leave' }, { id: 'payroll', label: 'Payroll' }, { id: 'claims', label: 'Expense Claims' }, { id: 'shifts', label: 'Shift Roster' }, { id: 'recruitment', label: 'Recruitment' }, { id: 'appraisals', label: 'Appraisals' }, { id: 'gratuity', label: 'End of Service' }] },
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }, { id: 'subcontracting', label: 'Subcontracting' }] },
   { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'estimates', label: 'Estimates & BOQ' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
+  { id: 'transactions', label: 'Transactions', optional: false, pages: [{ id: 'home', label: 'All Transactions' }, ...TX_GROUPS.map(g => ({ id: g.id, label: g.label }))] },
   { id: 'masters', label: 'Masters', optional: false, pages: [{ id: 'home', label: 'All Masters' }, ...MASTERS.map(m => ({ id: m.id, label: m.label }))] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
-  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
+  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'controls', label: 'Sales & Stock Controls' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
 export const moduleById = (id: ModuleId) => MODULES.find(m => m.id === id)!
 export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
@@ -62,6 +64,7 @@ export function defaultPrefs(): Prefs {
       { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales', 'projects', 'manufacturing'] },
       { id: 'money', label: 'Finance & Relationships', modules: ['finance', 'crm'] },
       { id: 'people', label: 'People', modules: ['hr'] },
+      { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
       { id: 'masters', label: 'Masters', modules: ['masters'] },
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
@@ -85,7 +88,7 @@ export type DrawerSpec = { keep?: boolean } & (
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers'; pick?: string } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
   | { kind: 'warehouse-new'; pick?: string } | { kind: 'unit-new'; pick?: string } | { kind: 'branch-new' } | { kind: 'account-new'; pick?: string; type?: import('./types').AccountType } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
-  | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
+  | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' | 'Damage' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
   | { kind: 'wo'; id: string } | { kind: 'wo-new'; bomId?: string } | { kind: 'bom'; id: string } | { kind: 'bom-new' }
   | { kind: 'project'; id: string } | { kind: 'project-new' } | { kind: 'time-new'; projectId?: string } | { kind: 'service'; id: string } | { kind: 'service-new' }
   | { kind: 'asset'; id: string } | { kind: 'asset-new' } | { kind: 'claim'; id: string } | { kind: 'claim-new' }
@@ -147,6 +150,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!p.sections.some(x => x.modules.includes('hr'))) { const at = Math.max(0, p.sections.findIndex(x => x.id === 'setup')); p.sections = [...p.sections.slice(0, at), { id: 'people', label: 'People', modules: ['hr'] }, ...p.sections.slice(at)] }
     // Masters arrived later: one menu for all master data, just before Setup
     if (!p.sections.some(x => x.modules.includes('masters'))) { const at = p.sections.findIndex(x => x.id === 'setup'); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'masters', label: 'Masters', modules: ['masters'] }, ...p.sections.slice(i)] }
+    // Transactions arrived later: one menu for every entry screen, just before Masters
+    if (!p.sections.some(x => x.modules.includes('transactions'))) { const at = p.sections.findIndex(x => x.modules.includes('masters')); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'transactions', label: 'Transactions', modules: ['transactions'] }, ...p.sections.slice(i)] }
     p.v = 3
     // A new browser session starts on the user's default branch; reloads keep the active one.
     try {
@@ -238,15 +243,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useMemo(() => applyTheme(resolveTheme(data.company.theme, data.company.brandColor), !!prefs.dark), [data.company.theme, data.company.brandColor, prefs.dark])
   const user = curUser(data, prefs.currentUser)
   const role = roleOf(data, user)
-  const can = useCallback((m: ModuleId, a: PermAction) => (m === 'masters' ? MASTERS.some(x => canFn(data, prefs.currentUser, x.module, a)) : canFn(data, prefs.currentUser, m, a)), [data, prefs.currentUser])
+  const can = useCallback((m: ModuleId, a: PermAction) => (m === 'masters' ? MASTERS.some(x => canFn(data, prefs.currentUser, x.module, a)) : m === 'transactions' ? TRANSACTIONS.some(x => canFn(data, prefs.currentUser, x.module, a)) : canFn(data, prefs.currentUser, m, a)), [data, prefs.currentUser])
   const branchesAllowed = allowedBranches(data, prefs.currentUser)
   const co = data.company
   // Masters: a master screen shows when its own module and screen are open to this user and company
   const masterList = useCallback(() => MASTERS.filter(x => !companyHidesModule(co, x.module) && can(x.module, 'view') && !companyHidesPage(co, x.module, x.page)), [can, co])
-  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && (m === 'masters' ? masterList().some(x => !prefs.hidden.includes(x.module)) : !companyHidesModule(co, m) && can(m, 'view')), [prefs.hidden, can, co, masterList])
-  const available = useCallback((m: ModuleId) => (m === 'masters' ? masterList().length > 0 : !companyHidesModule(co, m) && can(m, 'view')), [can, co, masterList])
+  // Transactions: an entry screen shows when its own module and screen are open to this user and company
+  const txList = useCallback(() => TRANSACTIONS.filter(x => !companyHidesModule(co, x.module) && can(x.module, 'view') && !companyHidesPage(co, x.module, x.page)), [can, co])
+  const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && (m === 'masters' ? masterList().some(x => !prefs.hidden.includes(x.module)) : m === 'transactions' ? txList().some(x => !prefs.hidden.includes(x.module)) : !companyHidesModule(co, m) && can(m, 'view')), [prefs.hidden, can, co, masterList, txList])
+  const available = useCallback((m: ModuleId) => (m === 'masters' ? masterList().length > 0 : m === 'transactions' ? txList().length > 0 : !companyHidesModule(co, m) && can(m, 'view')), [can, co, masterList, txList])
   const allPagesOf = useCallback((m: ModuleId) => (m === 'masters' ? [moduleById(m).pages[0], ...masterList().map(x => ({ id: x.id, label: x.label }))]
-    : moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view')))), [can, co, masterList])
+    : m === 'transactions' ? moduleById(m).pages.filter(p => p.id === 'home' || txList().some(x => x.group === p.id))
+    : moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view')))), [can, co, masterList, txList])
   const pagesOf = useCallback((m: ModuleId) => allPagesOf(m).filter(p => !(prefs.hiddenPages ?? []).includes(`${m}:${p.id}`)), [allPagesOf, prefs.hiddenPages])
   const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') && pagesOf('reports').some(p => p.id === 'insights') ? 'insights' : 'overview') : (pagesOf(m)[0] ?? moduleById(m).pages[0]).id), [role.id, can, pagesOf])
   // keep the active branch inside the signed-in user's scope

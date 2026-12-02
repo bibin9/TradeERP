@@ -39,7 +39,7 @@ export function editionGroups(): EdGroup[] {
   const skip = new Set(['home', 'demo', 'navigation', 'custom-fields', 'workflows', 'api', 'group', 'assist', 'insights'])
   // grouped as the menu shows them: master lists under Masters, the rest in their own module
   const label = (k: string) => { const [m, p] = k.split(':'); return MODULES.find(x => x.id === m)?.pages.find(x => x.id === p)?.label ?? p }
-  const mods = screenGroups(MODULES.filter(m => m.id !== 'branches' && m.id !== 'settings')).map(g => ({ id: g.id, label: g.label, rows: g.keys.filter(k => !skip.has(k.split(':')[1])).map(k => {
+  const mods = screenGroups(MODULES.filter(m => m.id !== 'branches' && m.id !== 'settings' && m.id !== 'transactions')).map(g => ({ id: g.id, label: g.label, rows: g.keys.filter(k => !skip.has(k.split(':')[1])).map(k => {
     const m = k.split(':')[0] as ModuleId
     const inds = PAGE_NEEDS[k] ?? MODULE_NEEDS[m]
     return { label: label(k), ed: { starter: !EDITION_HIDES.starter.includes(k), business: !EDITION_HIDES.business.includes(k), enterprise: !EDITION_HIDES.enterprise.includes(k) }, inds } as EdRow
