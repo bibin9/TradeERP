@@ -21,6 +21,12 @@ async function setup(page: Page, o: { add?: string[]; edition?: string }) {
   for (const i of o.add ?? []) { const b = page.getByTestId(`industry-${i}`); if (await b.getAttribute('aria-pressed') !== 'true') await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true') }
   if (o.edition) { await page.getByTestId(`edition-${o.edition}`).click(); await expect(page.getByTestId(`edition-${o.edition}`)).toHaveAttribute('aria-pressed', 'true') }
 }
+/** The menu starts with four entries; tests of the module menus switch every module menu on first. */
+async function fullMenu(page: Page) {
+  await page.goto('/#/settings/navigation')
+  await page.getByTestId('menu-full').click()
+  await expect(page.locator('nav.topnav .tn-btn', { hasText: 'Operations' })).toBeVisible()
+}
 async function selectBranch(page: Page, label: string) { await page.getByTestId('branch-select').selectOption({ label }) }
 
 test('three-minute client demo: LED-12 low stock to resolved transfer', async ({ page }, info) => {
@@ -320,6 +326,7 @@ test('sales pipeline: totals, move between stages, convert a won deal', async ({
 })
 
 test('switch between left and top menu; top menu groups are configurable', async ({ page }, info) => {
+  await fullMenu(page)
   await page.goto('/')
   // top menu is the default; the toggle switches to the left menu and back
   await expect(page.locator('nav.topnav')).toBeVisible()
@@ -354,7 +361,8 @@ test('switch between left and top menu; top menu groups are configurable', async
   await page.getByTestId('restore-defaults').click()
   await page.getByTestId('confirm-restore').click()
   await expect(page.locator('nav.topnav')).toBeVisible()
-  await expect(page.getByTestId('topnav-operations')).not.toContainText('Trade')
+  await expect(page.getByTestId('topnav-operations')).toHaveCount(0)
+  await expect(page.getByTestId('topnav-transactions')).toBeVisible()
 })
 
 test('company profile drives branding and modules can be switched off', async ({ page }) => {
@@ -433,6 +441,7 @@ test('sign-in screen sets up the company: industries and edition before signing 
 })
 
 test('edit menu: hide a screen or module from your own menu and bring it back', async ({ page }, info) => {
+  await fullMenu(page)
   await page.goto('/#/reports')
   // top menu (default)
   await page.getByTestId('menu-edit').click()
@@ -671,6 +680,7 @@ test('smarter tables: hover actions and inline edit of price and reorder level',
 })
 
 test('mobile layout: bottom tabs and slide-out menu', async ({ page }, info) => {
+  await fullMenu(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await expect(page.getByTestId('mtab-home')).toBeVisible()
@@ -794,6 +804,10 @@ test('saved menus from an older version gain the People group', async ({ page })
   await page.goto('/')
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('qanat.prefs') || '{}'); p.v = 2; p.sections = p.sections.filter((s: { modules: string[] }) => !s.modules.includes('hr')); localStorage.setItem('qanat.prefs', JSON.stringify(p)) })
   await page.reload()
+  // older saved menus start on the four-menu layout; switching every module on shows the new People group
+  await expect(page.locator('nav.topnav .tn-btn', { hasText: 'Transactions' })).toBeVisible()
+  await expect(page.locator('nav.topnav .tn-btn', { hasText: 'HR & Payroll' })).toHaveCount(0)
+  await fullMenu(page)
   await expect(page.locator('nav.topnav .tn-btn', { hasText: 'HR & Payroll' })).toBeVisible()
   await menu(page, 'HR & Payroll', 'Payroll')
   await expect(page).toHaveURL(/#\/hr\/payroll/)
@@ -827,6 +841,7 @@ test('sales funnel: enquiry to quotation to sales order, funnel narrows', async 
 })
 
 test('left menu: each section and module folds open and closed, and remembers it', async ({ page }, info) => {
+  await fullMenu(page)
   await page.goto('/')
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('qanat.prefs') || '{}'); p.navLayout = 'sidebar'; localStorage.setItem('qanat.prefs', JSON.stringify(p)) })
   await page.reload()
@@ -2202,6 +2217,7 @@ test('check-in: clock in and out today, update attendance for payroll, add a sit
 })
 
 test('masters: one menu for master data; add a customer and an item from inside a sales order without losing it', async ({ page }, info) => {
+  await fullMenu(page)
   await page.goto('/#/masters')
   await expect(page.getByRole('heading', { name: 'Masters', level: 1 })).toBeVisible()
   await page.getByTestId('help-btn').click()
@@ -2314,4 +2330,31 @@ test('units: bulbs bought by the carton and sold by the box, mixed units on a li
   await page.goto('/#/inventory/stock')
   await page.getByTestId('stock-packs').check()
   await expect(page.getByTestId('stock-total-BLB-09')).toContainText(/CTN|BOX/)
+})
+
+test('four menus by default: Reports, Transactions, Masters and Settings reach every screen; module menus can be switched back on', async ({ page }, info) => {
+  await page.goto('/')
+  const btns = page.locator('nav.topnav .tn-btn')
+  await expect(page.locator('nav.topnav [data-testid^="topnav-"]')).toHaveText(['Reports', 'Transactions', 'Masters', 'Settings'].map(x => new RegExp(x)))
+  await shot(page, `190-four-menus-${info.project.name}`)
+  // an entry screen through Transactions, and the menu stays lit while on it
+  await page.getByTestId('topnav-transactions').click()
+  await page.getByRole('menuitem', { name: 'CRM', exact: true }).click()
+  await page.getByTestId('tx-open-deal').click()
+  await expect(page).toHaveURL(/#\/crm\/pipeline/)
+  await expect(page.getByTestId('topnav-transactions')).toHaveClass(/active/)
+  // a module dashboard through Reports › All Reports
+  await menu(page, 'Reports', 'All Reports')
+  await page.getByTestId('lib-Finance dashboard').click()
+  await expect(page).toHaveURL(/#\/finance/)
+  // branches and warehouses are master data
+  await menu(page, 'Masters', 'Branches & Warehouses')
+  await expect(page).toHaveURL(/#\/branches/)
+  // every module menu back on, then off again from Edit menu
+  await page.goto('/#/settings/navigation')
+  await page.getByTestId('menu-full').click()
+  await expect(btns.filter({ hasText: 'Operations' })).toBeVisible()
+  await page.getByTestId('menu-edit').click()
+  await page.getByTestId('menu-mode').click()
+  await expect(btns.filter({ hasText: 'Operations' })).toHaveCount(0)
 })

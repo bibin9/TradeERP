@@ -2,7 +2,7 @@ import { applyTheme, resolveTheme } from './theme'
 import { setLang } from './i18n'
 import { companyHidesModule, companyHidesPage } from './industry'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Data, Filters, ModuleId, Prefs, SavedView } from './types'
+import type { Data, Filters, ModuleId, NavSection, Prefs, SavedView } from './types'
 import { buildIndex, PostingError, type Index } from './engine'
 import { DATA_VERSION, seedData } from './seed'
 import { applyCountry } from './country'
@@ -69,9 +69,18 @@ export function defaultPrefs(): Prefs {
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
     hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'enquiry', 'so', 'item'],
-    defaultBranch: 'all', landing: 'reports', sidebarCollapsed: false, presentation: false, branch: 'all', warehouse: 'all', demoGuide: true, navLayout: 'top', currentUser: 'u1', v: 3,
+    defaultBranch: 'all', landing: 'reports', sidebarCollapsed: false, presentation: false, branch: 'all', warehouse: 'all', demoGuide: true, navLayout: 'top', currentUser: 'u1', v: 4, menu: 'simple',
   }
 }
+/** The simple menu: four entries that together reach every screen (see tests/menu.test.ts). */
+export const SIMPLE_SECTIONS: NavSection[] = [
+  { id: 'insights', label: 'Reports', modules: ['reports'] },
+  { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
+  { id: 'masters', label: 'Masters', modules: ['masters'] },
+  { id: 'setup', label: 'Settings', modules: ['settings', 'branches'] },
+]
+/** The menu groups to draw: the simple four, or the user's own groups with every module. */
+export const menuSections = (p: Prefs) => (p.menu === 'full' ? p.sections : SIMPLE_SECTIONS)
 export function defaultFilters(): Omit<Filters, 'branch' | 'warehouse'> {
   const t = today()
   return { asOf: t, from: addDays(t, -29), to: t, category: 'all', group: 'all', sku: 'all', customer: 'all', segment: null }
@@ -152,7 +161,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!p.sections.some(x => x.modules.includes('masters'))) { const at = p.sections.findIndex(x => x.id === 'setup'); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'masters', label: 'Masters', modules: ['masters'] }, ...p.sections.slice(i)] }
     // Transactions arrived later: one menu for every entry screen, just before Masters
     if (!p.sections.some(x => x.modules.includes('transactions'))) { const at = p.sections.findIndex(x => x.modules.includes('masters')); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'transactions', label: 'Transactions', modules: ['transactions'] }, ...p.sections.slice(i)] }
-    p.v = 3
+    // v4: the menu starts with just Reports, Transactions, Masters and Settings; module menus can be switched back on
+    if ((saved.v ?? 1) < 4) p.menu = 'simple'
+    p.v = 4
     // A new browser session starts on the user's default branch; reloads keep the active one.
     try {
       if (!sessionStorage.getItem('qanat.session')) { p.branch = p.defaultBranch; p.warehouse = 'all'; sessionStorage.setItem('qanat.session', '1') }

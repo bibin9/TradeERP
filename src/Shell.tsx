@@ -1,12 +1,13 @@
 import { AiBadge, AI_PAGES } from './components/AiBadge'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Database, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen, ReceiptText } from 'lucide-react'
+import { Database, LayoutGrid, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen, ReceiptText } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage, isAdvanced } from './lib/industry'
-import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
+import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, menuSections, SIMPLE_SECTIONS, type DrawerSpec } from './lib/store'
 import type { ModuleId } from './lib/types'
 import { cx } from './lib/util'
 import { masterById, masterOf, isMasterPage } from './lib/masters'
+import { TRANSACTIONS } from './lib/transactions'
 import type { Route } from './lib/store'
 import { findItem } from './drawers/common'
 import { t } from './lib/i18n'
@@ -59,8 +60,8 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
     <nav className={cx('sidebar', collapsed && 'collapsed', mobile && 'sb-mobile', editing && 'menu-editing')} aria-label="Main menu">
       <button className="sb-logo" onClick={() => navigate({ module: 'reports' })} title="Go to Reports"><Logo small={collapsed} /></button>
       <div className="sb-scroll">
-        {editing && <div className="menu-edit-note">Tap the eye to hide what you don't use. Only your menu changes.</div>}
-        {prefs.sections.map(sec => {
+        {editing && <div className="menu-edit-note">Tap the eye to hide what you don't use. Only your menu changes. <button className="link" onClick={() => setPrefs(p => ({ ...p, menu: p.menu === 'full' ? 'simple' : 'full' }))} data-testid="menu-mode">{prefs.menu === 'full' ? 'Four menus only' : 'Show all module menus'}</button></div>}
+        {menuSections(prefs).map(sec => {
           const mods = (editing ? me.mods(sec.modules) : sec.modules.filter(m => app.shown(m))).filter(m => menuPages(m, editing ? me.pages(m) : app.pagesOf(m)).length > 0)
           if (!mods.length) return null
           const secClosed = !collapsed && !editing && (prefs.sbClosed ?? []).includes(sec.id)
@@ -369,15 +370,16 @@ export function TopNav() {
   }, [])
   const go = (r: Parameters<typeof navigate>[0]) => { setOpen(null); navigate(r) }
   return (
-    <nav className="topnav" aria-label="Main menu" ref={ref}>
+    <nav className={cx('topnav', prefs.menu === 'full' && 'tn-full')} aria-label="Main menu" ref={ref}>
       <button className="tn-logo" onClick={() => go({ module: 'reports' })} title="Go to Reports"><Logo /></button>
       <div className="tn-items">
-        {prefs.sections.map(sec => {
+        {menuSections(prefs).map(sec => {
           const mods = me.mods(sec.modules).filter(m => menuPages(m, me.pages(m)).length > 0)
           if (!mods.length) return null
           const single = mods.length === 1 ? moduleById(mods[0]) : null
           const label = t(single ? single.label : sec.label)
-          const active = mods.some(id => curIn(route, app.defaultPage, id) !== null)
+          // in the four-menu layout an entry screen of a module lights up Transactions, a master list Masters, anything else Reports
+          const active = mods.some(id => curIn(route, app.defaultPage, id) !== null) || (prefs.menu !== 'full' && !SIMPLE_SECTIONS.some(x => x.modules.includes(route.module)) && sec.id === (TRANSACTIONS.some(x => x.module === route.module && x.page === (route.page ?? app.defaultPage(route.module))) ? 'transactions' : masterOf(route.module, route.page ?? app.defaultPage(route.module)) ? 'masters' : 'insights'))
           const isOpen = open === sec.id
           return (
             <div key={sec.id} className="tn-group">
@@ -409,9 +411,11 @@ export function TopNav() {
             </div>
           )
         })}
-        <div className="tn-group"><DemoGuide collapsed={false} nav /></div>
+        {!me.editing && <div className="tn-group"><DemoGuide collapsed={false} nav /></div>}
       </div>
       <div className="tn-right">
+        {me.editing && <button className="menu-edit-btn tn-edit" onClick={() => app.setPrefs(p => ({ ...p, menu: p.menu === 'full' ? 'simple' : 'full' }))} data-testid="menu-mode" aria-label={prefs.menu === 'full' ? 'Show only the four main menus' : 'Show every module menu'} title={prefs.menu === 'full' ? 'Show only Reports, Transactions, Masters and Settings' : 'Show every module menu too'}>
+          <LayoutGrid size={15} aria-hidden /><span>{prefs.menu === 'full' ? '4 menus' : 'All menus'}</span></button>}
         <button className={cx('menu-edit-btn tn-edit', me.editing && 'on')} onClick={() => me.setEditing(!me.editing)} data-testid="menu-edit" title="Hide modules and screens you don't use">
           <PencilLine size={15} /><span>{me.editing ? 'Done' : me.hiddenCount ? `Edit menu · ${me.hiddenCount} hidden` : 'Edit menu'}</span></button>
 </div>

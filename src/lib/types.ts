@@ -343,6 +343,8 @@ export interface Prefs {
   defaultBranch: string; landing: ModuleId; sidebarCollapsed: boolean; presentation: boolean
   branch: string; warehouse: string; demoGuide: boolean; navLayout: 'sidebar' | 'top'; currentUser: string; v?: number; dark?: boolean
   lang?: 'en' | 'ar'; density?: 'comfortable' | 'compact'; tourDone?: boolean
+  /** simple (default): only Reports, Transactions, Masters and Settings in the menu, which together reach every screen. full: every module's own menu too. */
+  menu?: 'simple' | 'full'
 }
 
 export interface Filters {

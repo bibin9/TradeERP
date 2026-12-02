@@ -515,6 +515,12 @@ html.presentation .search { max-width: 380px; }
   .tn-btn { padding: 8px 9px; gap: 5px; }
   .pins { display: none; }
 }
+/* every module menu on: up to nine entries, so tighten the bar on laptop widths */
+@media (max-width: 1440px) {
+  .topnav.tn-full .tn-logo .logo-text { display: none; }
+  .topnav.tn-full .tn-btn { padding: 8px 8px; gap: 5px; }
+  .topnav.tn-full .tn-btn > svg:first-child:not(:last-child) { display: none; }
+}
 @media (max-width: 860px) {
   .tn-btn > svg:first-child:not(:last-child) { display: none; }
   .topbar { flex-wrap: wrap; height: auto; padding: 8px 12px; row-gap: 8px; }

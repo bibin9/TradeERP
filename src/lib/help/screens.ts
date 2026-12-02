@@ -597,19 +597,25 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
     ] },
   ], terms: ['Document'] },
-  'transactions:finance': { purpose: 'Money transactions in one place: customer receipts, supplier payments, post-dated cheques, cheque printing, journals, amortization and depreciation.', steps: [
+  'transactions:finance': { purpose: 'Money transactions in one place: customer receipts, supplier payments, post-dated cheques, cheque printing, journals, amortization, depreciation, payment reminders, opening balances, inter-company charges, exchange revaluation and period close.', steps: [
     { title: 'Find and start a transaction', clicks: [
       { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
       { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
     ] },
   ], terms: ['Document'] },
-  'transactions:hr': { purpose: 'People transactions in one place: payroll, leave, expense claims and end of service.', steps: [
+  'transactions:hr': { purpose: 'People transactions in one place: payroll, leave, expense claims, end of service, attendance, check-in, visas and documents, recruitment and appraisals.', steps: [
     { title: 'Find and start a transaction', clicks: [
       { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
       { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
     ] },
   ], terms: ['Document'] },
-  'transactions:production': { purpose: 'Production and project transactions: work orders and timesheets.', steps: [
+  'transactions:production': { purpose: 'Production and project transactions: work orders, subcontracting, timesheets, estimates and project tasks.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:crm': { purpose: 'CRM transactions: pipeline deals and campaigns.', steps: [
     { title: 'Find and start a transaction', clicks: [
       { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
       { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
@@ -811,6 +817,10 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     { title: 'Change what a role can do', clicks: [{ do: 'Under Role permissions, tick view, create, post or approve for each area.' }] },
   ] },
   'settings:navigation': { purpose: 'Arrange the menu, the shortcut buttons in the top bar and the Quick Create list for this device.', steps: [
+    { title: 'Four menus or every module', clicks: [
+      { do: 'Under What the menu shows, keep Four menus (default) for just Reports, Transactions, Masters and Settings.', see: 'Every screen is still one or two clicks away: entry screens under Transactions, lists under Masters, dashboards and reports under Reports › All Reports, setup under Settings.' },
+      { do: 'Choose Every module to add the Inventory, Sales, Finance, HR and other module menus back. Edit menu in the menu bar has the same switch.' },
+    ] },
     { title: 'Arrange', clicks: [{ do: 'Tick or untick items, use Pin for top-bar shortcuts and Add group for your own menu groups. Restore defaults undoes it.' }] },
   ] },
   'settings:custom-fields': { purpose: 'Add your own fields to customers, items, orders and more, without code.', steps: [
