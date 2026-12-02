@@ -91,6 +91,24 @@ To bring back the Inventory, Sales, Finance, HR and other module menus, open **S
 and choose **Every module**, or click **Edit menu** and then **All menus**. A unit test
 (`tests/menu.test.ts`) fails if a screen can't be reached from the four menus.
 
+## Chart of accounts in groups (Tally style)
+
+**Masters › Chart of Accounts** shows the accounts as a tree of groups, with each group's total rolled up
+from the accounts and sub-groups beneath it.
+
+- **Primary groups** as in Tally (fixed): Fixed Assets, Investments, Current Assets (Bank Accounts,
+  Cash-in-Hand, Sundry Debtors, Stock-in-Hand, Loans & Advances, Deposits), Loans (Liability), Current
+  Liabilities (Duties & Taxes, Sundry Creditors, Provisions), Capital Account, Reserves & Surplus, Sales
+  Accounts, Direct / Indirect Incomes, Purchase Accounts, Direct / Indirect Expenses.
+- **Your own groups and sub-groups** under any group, nested as deep as needed (folder + next to a group,
+  or **New group**). A group takes its nature (asset, liability …) from the group above it. Rename, move
+  or delete your own groups; a group must be empty to delete.
+- **Accounts under any group:** **New account** asks which group it goes under, and its type follows.
+  Click an account to move it to another group of the same nature. The demo seeds Administrative
+  Expenses (with a Premises sub-group), Staff Costs and Selling & Distribution under Indirect Expenses.
+- **Group-wise statements:** Trial Balance, Profit & Loss and Balance Sheet have a **Ledgers / Groups**
+  switch. Cost of sales in the P&L is every account under Purchase Accounts or Direct Expenses.
+
 ## Trading controls demo (client feedback round)
 
 These screens answer the client's comment list. Reset demo data first (the data version changed).

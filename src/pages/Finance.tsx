@@ -8,7 +8,65 @@ import { DataTable, toCsv, type Col, type Row, type Sort } from '../components/D
 import { Btn, PageHeader, Section, StatusBadge, EmptyState } from '../components/ui'
 import { DensityToggle } from '../components/TableBits'
 import { Kpi } from '../components/Kpi'
-import { addDays, downloadText, fmtAED, fmtAEDShort, fmtDate, today, cx } from '../lib/util'
+import { addDays, downloadText, fmtAED, fmtAEDShort, fmtDate, round2, today, cx } from '../lib/util'
+import { ChevronRight, FolderPlus, FolderTree, List } from 'lucide-react'
+import { PRIMARY_GROUPS, TYPES, DIRECT_ROOTS, groupOf, groupPath, groupTree, type GroupNode } from '../lib/coa'
+const PRIMARY_COUNT = PRIMARY_GROUPS.length
+import type { Account } from '../lib/types'
+
+/* ---------------- account groups (Tally style): one tree, totals rolled up ---------------- */
+const drcr = (n: number) => `${fmtAED(Math.abs(n))} ${n >= 0 ? 'Dr' : 'Cr'}`
+/** Rows of a group tree: a group row with its rolled-up total, then its accounts and sub-groups, folded or open. */
+function GroupRows({ nodes, mode, closed, toggle, onGroup, onAccount, onAddSub }: { nodes: GroupNode[]; mode: 'amount' | 'drcr' | 'balance'; closed: Set<string>; toggle: (id: string) => void; onGroup?: (id: string) => void; onAccount: (a: Account) => void; onAddSub?: (id: string) => void }) {
+  const cells = (n: number) => mode === 'drcr' ? <><td className="num">{n > 0 ? fmtAED(n) : ''}</td><td className="num">{n < 0 ? fmtAED(-n) : ''}</td></> : <td className="num">{mode === 'balance' ? drcr(n) : fmtAED(n)}</td>
+  const walk = (n: GroupNode): React.ReactNode[] => {
+    const open = !closed.has(n.group.id)
+    const pad = { paddingInlineStart: 8 + n.depth * 20 }
+    return [
+      <tr key={n.group.id} className={cx('grp-row', n.depth === 0 && 'grp-root')} data-testid={`grp-${n.group.name}`}>
+        <td style={pad}><button className="grp-toggle" onClick={() => toggle(n.group.id)} aria-expanded={open} aria-label={`${open ? 'Fold' : 'Open'} ${n.group.name}`}><ChevronRight size={14} className={cx('grp-chev', open && 'open')} /></button>
+          {onGroup ? <button className="link grp-name" onClick={() => onGroup(n.group.id)}>{n.group.name}</button> : <b className="grp-name">{n.group.name}</b>}
+          {onAddSub && <button className="icon-btn grp-add" title={`New sub-group under ${n.group.name}`} aria-label={`New sub-group under ${n.group.name}`} onClick={() => onAddSub(n.group.id)} data-testid={`grp-add-${n.group.name}`}><FolderPlus size={14} /></button>}</td>
+        {cells(n.total)}
+      </tr>,
+      ...(open ? [
+        ...n.accounts.map(x => <tr key={x.account.code} className="clickable grp-acc" onClick={() => onAccount(x.account)} data-testid={`acc-${x.account.code}`}><td style={{ paddingInlineStart: 30 + n.depth * 20 }}><span className="muted">{x.account.code}</span> {x.account.name}</td>{cells(x.amount)}</tr>),
+        ...n.groups.flatMap(walk),
+      ] : []),
+    ]
+  }
+  return <>{nodes.flatMap(walk)}</>
+}
+function useFolds() {
+  const [closed, setClosed] = useState<Set<string>>(new Set())
+  return { closed, toggle: (id: string) => setClosed(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n }) }
+}
+/** Ledgers / Groups switch shown on the statements. */
+function ViewSwitch({ view, setView }: { view: 'ledgers' | 'groups'; setView: (v: 'ledgers' | 'groups') => void }) {
+  return <div className="seg" role="tablist" aria-label="Show by">{([['ledgers', 'Ledgers'], ['groups', 'Groups']] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)} data-testid={`view-${v}`}>{l}</button>)}</div>
+}
+/** A statement drawn by group: sections of group trees, with subtotal and total lines between them. */
+function GroupStatement({ testid, parts }: { testid: string; parts: ({ title: string; nodes: GroupNode[]; total: number; totalLabel: string } | { line: string; amount: number })[] }) {
+  const { navigate } = useApp()
+  const folds = useFolds()
+  const open = (a: Account) => { sessionStorage.setItem('qanat.glAccount', a.code); navigate({ module: 'finance', page: 'ledger' }) }
+  return (
+    <table className="dt statement grp-tree" data-testid={testid}><tbody>
+      {parts.map((s, i) => 'line' in s ? <tr key={i} className="st-total st-strong"><td>{s.line}</td><td className="num">{fmtAED(s.amount)}</td></tr> : <FragmentGroup key={i} s={s} folds={folds} open={open} />)}
+    </tbody></table>
+  )
+}
+function FragmentGroup({ s, folds, open }: { s: { title: string; nodes: GroupNode[]; total: number; totalLabel: string }; folds: ReturnType<typeof useFolds>; open: (a: Account) => void }) {
+  return <>{s.title && <tr className="st-head"><td colSpan={2}>{s.title}</td></tr>}
+    <GroupRows nodes={s.nodes} mode="amount" closed={folds.closed} toggle={folds.toggle} onAccount={open} />
+    <tr className="st-total"><td>{s.totalLabel}</td><td className="num">{fmtAED(s.total)}</td></tr></>
+}
+/** Ledgers or Groups: one choice for the Trial Balance, P&L and Balance Sheet, remembered on this device. */
+function useView() {
+  const [view, set] = useState<'ledgers' | 'groups'>(() => { try { return (localStorage.getItem('qanat.fsView') as 'groups') || 'ledgers' } catch { return 'ledgers' } })
+  return [view, (v: 'ledgers' | 'groups') => { set(v); try { localStorage.setItem('qanat.fsView', v) } catch { /* ignore */ } }] as const
+}
+
 
 export const DemoScope = ({ children }: { children?: React.ReactNode }) => (
   <p className="demo-note scope-note">{children ?? 'Demo scope: simplified double-entry books with 5% UAE VAT. Not a statutory accounting or tax filing configuration.'}</p>
@@ -80,6 +138,10 @@ export function ProfitLoss() {
   const entries = useEntries()
   const { from, to, bar } = usePeriod('ytd')
   const p = profitAndLoss(idx, entries, from, to)
+  const [view, setView] = useView()
+  const amt = new Map([...p.income, ...p.cogs, ...p.opex].map(r => [r.code, r.amount]))
+  const byAcc = (a: Account) => amt.get(a.code) ?? 0
+  const expRoots = PRIMARY_GROUPS.filter(g => g.type === 'Expense' && !g.parentId).map(g => g.id)
   const margin = p.revenue ? p.net / p.revenue : 0
   return (
     <div>
@@ -91,14 +153,21 @@ export function ProfitLoss() {
         <Kpi testid="pl-opex" label="Operating expenses" value={fmtAEDShort(p.op)} sub="Payroll, rent, freight and admin" tone="amber" icon={<Wallet size={18} />} onClick={() => {}} />
         <Kpi testid="pl-net" label="Net profit" value={fmtAEDShort(p.net)} sub={`${(margin * 100).toFixed(1)}% net margin`} tone={p.net >= 0 ? 'teal' : 'red'} icon={<CheckCircle2 size={18} />} onClick={() => {}} />
       </div>
-      <Section title="Statement" className="statement-card">
+      <Section title="Statement" className="statement-card" actions={<ViewSwitch view={view} setView={setView} />}>
+        {view === 'groups' ? <GroupStatement testid="pnl-groups" parts={[
+          { title: 'Revenue', nodes: groupTree(idx.data, ['Income'], byAcc), total: p.revenue, totalLabel: 'Total revenue' },
+          { title: 'Cost of sales', nodes: groupTree(idx.data, ['Expense'], byAcc, { roots: DIRECT_ROOTS }), total: p.cost, totalLabel: 'Total cost of sales' },
+          { line: 'Gross profit', amount: p.gross },
+          { title: 'Operating expenses', nodes: groupTree(idx.data, ['Expense'], byAcc, { roots: expRoots.filter(r => !DIRECT_ROOTS.includes(r)) }), total: p.op, totalLabel: 'Total operating expenses' },
+          { line: 'Net profit for the period', amount: p.net },
+        ]} /> :
         <StatementTable testid="pnl" sections={[
           { title: 'Revenue', rows: p.income, total: p.revenue, totalLabel: 'Total revenue' },
           { title: 'Cost of sales', rows: p.cogs, total: p.cost, totalLabel: 'Total cost of sales' },
           { title: '', rows: [], total: p.gross, totalLabel: 'Gross profit', strong: true },
           { title: 'Operating expenses', rows: p.opex, total: p.op, totalLabel: 'Total operating expenses' },
           { title: '', rows: [], total: p.net, totalLabel: 'Net profit for the period', strong: true },
-        ]} />
+        ]} />}
       </Section>
       <DemoScope />
     </div>
@@ -110,11 +179,23 @@ export function BalanceSheetPage() {
   const entries = useEntries()
   const [asOf, setAsOf] = useState(today())
   const b = balanceSheet(idx, entries, asOf)
+  const [view, setView] = useView()
+  const amt = new Map([...b.assets, ...b.liabilities, ...b.equity].map(r => [r.code, r.amount]))
+  const byAcc = (a: Account) => amt.get(a.code) ?? 0
   return (
     <div>
       <PageHeader title="Balance Sheet" subtitle={<span className="muted">As of {fmtDate(asOf)}</span>} actions={printBtn} />
       <div className="toolbar slim"><label className="tf"><span>As of</span><input type="date" value={asOf} onChange={e => setAsOf(e.target.value || today())} /></label>
-        <span className={cx('balance-chip', b.balanced ? 'ok' : 'bad')} data-testid="bs-check">{b.balanced ? <><CheckCircle2 size={15} /> Assets = Liabilities + Equity</> : <><AlertTriangle size={15} /> Out of balance</>}</span></div>
+        <span className={cx('balance-chip', b.balanced ? 'ok' : 'bad')} data-testid="bs-check">{b.balanced ? <><CheckCircle2 size={15} /> Assets = Liabilities + Equity</> : <><AlertTriangle size={15} /> Out of balance</>}</span><ViewSwitch view={view} setView={setView} /></div>
+      {view === 'groups' ? <div className="two-col">
+        <Section title="Assets"><GroupStatement testid="bs-assets-groups" parts={[{ title: '', nodes: groupTree(idx.data, ['Asset'], byAcc), total: b.ta, totalLabel: 'Total assets' }]} /></Section>
+        <Section title="Liabilities and equity"><GroupStatement testid="bs-le-groups" parts={[
+          { title: 'Liabilities', nodes: groupTree(idx.data, ['Liability'], byAcc), total: b.tl, totalLabel: 'Total liabilities' },
+          { title: 'Equity', nodes: groupTree(idx.data, ['Equity'], byAcc), total: round2(b.te - b.earnings), totalLabel: 'Capital and reserves' },
+          { line: 'Current period earnings', amount: b.earnings },
+          { line: 'Total liabilities and equity', amount: round2(b.tl + b.te) },
+        ]} /></Section>
+      </div> :
       <div className="two-col">
         <Section title="Assets"><StatementTable testid="bs-assets" sections={[{ title: '', rows: b.assets, total: b.ta, totalLabel: 'Total assets', strong: true }]} /></Section>
         <Section title="Liabilities and equity"><StatementTable testid="bs-le" sections={[
@@ -122,7 +203,7 @@ export function BalanceSheetPage() {
           { title: 'Equity', rows: [...b.equity, { code: 'P&L', name: 'Current period earnings', amount: b.earnings }], total: b.te, totalLabel: 'Total equity' },
           { title: '', rows: [], total: b.tl + b.te, totalLabel: 'Total liabilities and equity', strong: true },
         ]} /></Section>
-      </div>
+      </div>}
       <DemoScope />
     </div>
   )
@@ -133,6 +214,10 @@ export function TrialBalancePage() {
   const entries = useEntries()
   const [asOf, setAsOf] = useState(today())
   const tb = trialBalance(idx, entries, asOf)
+  const [view, setView] = useView()
+  const folds = useFolds()
+  const net = new Map(tb.rows.map(r => [r.code, round2(r.debit - r.credit)]))
+  const roots = groupTree(idx.data, TYPES, a => net.get(a.code) ?? 0)
   const rows: Row[] = tb.rows.map(r => ({ _id: r.code, ...r, debit: r.debit || null, credit: r.credit || null }))
   const cols: Col[] = [{ key: 'code', label: 'Code' }, { key: 'name', label: 'Account' }, { key: 'type', label: 'Type' }, { key: 'debit', label: 'Debit', type: 'aed', total: true }, { key: 'credit', label: 'Credit', type: 'aed', total: true }]
   const { navigate } = useApp()
@@ -141,8 +226,14 @@ export function TrialBalancePage() {
       <PageHeader title="Trial Balance" subtitle={<span className="muted">Closing balance of every account as of {fmtDate(asOf)}</span>}
         actions={<><Btn icon={<Download size={16} />} onClick={() => downloadText(`trial-balance-${asOf}.csv`, toCsv(cols, rows))}>Export CSV</Btn>{printBtn}</>} />
       <div className="toolbar slim"><label className="tf"><span>As of</span><input type="date" value={asOf} onChange={e => setAsOf(e.target.value || today())} /></label>
-        <span className={cx('balance-chip', tb.balanced ? 'ok' : 'bad')} data-testid="tb-check">{tb.balanced ? <><CheckCircle2 size={15} /> Debits equal credits · {fmtAED(tb.dr)}</> : <><AlertTriangle size={15} /> Difference {fmtAED(tb.dr - tb.cr)}</>}</span><DensityToggle /></div>
-      <div className="card table-card"><DataTable cols={cols} rows={rows} onRowClick={r => { sessionStorage.setItem('qanat.glAccount', r.code); navigate({ module: 'finance', page: 'ledger' }) }} /></div>
+        <span className={cx('balance-chip', tb.balanced ? 'ok' : 'bad')} data-testid="tb-check">{tb.balanced ? <><CheckCircle2 size={15} /> Debits equal credits · {fmtAED(tb.dr)}</> : <><AlertTriangle size={15} /> Difference {fmtAED(tb.dr - tb.cr)}</>}</span><ViewSwitch view={view} setView={setView} /><DensityToggle /></div>
+      {view === 'groups' ? <div className="card table-card"><table className="dt statement grp-tree" data-testid="tb-groups">
+        <thead><tr><th>Group / account</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead>
+        <tbody><GroupRows nodes={roots} mode="drcr" closed={folds.closed} toggle={folds.toggle} onAccount={a => { sessionStorage.setItem('qanat.glAccount', a.code); navigate({ module: 'finance', page: 'ledger' }) }} />
+          {/* as in Tally, each group shows its net balance, so the totals are of the groups' balances */}
+          <tr className="st-total st-strong"><td>Total</td><td className="num" data-testid="tb-groups-dr">{fmtAED(round2(roots.reduce((s, n) => s + Math.max(0, n.total), 0)))}</td><td className="num" data-testid="tb-groups-cr">{fmtAED(round2(roots.reduce((s, n) => s + Math.max(0, -n.total), 0)))}</td></tr></tbody>
+      </table></div> :
+      <div className="card table-card"><DataTable cols={cols} rows={rows} onRowClick={r => { sessionStorage.setItem('qanat.glAccount', r.code); navigate({ module: 'finance', page: 'ledger' }) }} /></div>}
       <DemoScope />
     </div>
   )
@@ -196,18 +287,33 @@ export function JournalEntries() {
 }
 
 export function ChartOfAccounts() {
-  const { idx, openDrawer, navigate } = useApp()
+  const { idx, openDrawer, can } = useApp()
   const entries = useEntries()
   const tb = trialBalance(idx, entries, today())
   const bal = new Map(tb.rows.map(r => [r.code, r.debit - r.credit]))
   const [sort, setSort] = useState<Sort>(null)
-  const rows: Row[] = idx.data.accounts.map(a => ({ _id: a.code, ...a, kind: a.bank ? 'Bank / cash' : a.system ? 'System' : '', balance: bal.get(a.code) ?? 0 }))
+  const d = idx.data
+  const rows: Row[] = d.accounts.map(a => ({ _id: a.code, ...a, group: groupPath(d, groupOf(d, a).id).join(' › '), kind: a.bank ? 'Bank / cash' : a.system ? 'System' : '', balance: bal.get(a.code) ?? 0 }))
+  const [view, setView] = useState<'tree' | 'list'>('tree')
+  const folds = useFolds()
+  const own = (d.accountGroups ?? []).length
   return (
     <div>
-      <PageHeader title="Chart of Accounts" subtitle={<span className="muted">{rows.length} accounts. System accounts are used by automatic postings.</span>}
-        actions={<Btn perm={['finance', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'account-new' })}>New account</Btn>} />
-      <div className="card table-card"><DataTable sort={sort} onSort={setSort} groupBy="type" rows={rows} onRowClick={r => { sessionStorage.setItem('qanat.glAccount', r.code); navigate({ module: 'finance', page: 'ledger' }) }}
-        cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Account name' }, { key: 'type', label: 'Type' }, { key: 'kind', label: 'Use' }, { key: 'balance', label: 'Balance (Dr + / Cr −)', type: 'aed' }]} /></div>
+      <PageHeader title="Chart of Accounts" subtitle={<span className="muted">{rows.length} accounts in {PRIMARY_COUNT + own} groups ({own} of your own). Groups and sub-groups work as in Tally: totals roll up from the accounts beneath.</span>}
+        actions={<><Btn perm={['finance', 'create']} icon={<FolderPlus size={16} />} onClick={() => openDrawer({ kind: 'group' })} data-testid="grp-new">New group</Btn><Btn perm={['finance', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'account-new' })} data-testid="acc-new">New account</Btn></>} />
+      <div className="toolbar slim"><div className="seg" role="tablist" aria-label="Show as">
+        <button role="tab" aria-selected={view === 'tree'} className={view === 'tree' ? 'on' : ''} onClick={() => setView('tree')} data-testid="coa-tree"><FolderTree size={14} /> Groups</button>
+        <button role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')} data-testid="coa-list"><List size={14} /> List</button></div>
+        <span className="chips-count">Click a group to rename or move it, an account to change its group</span></div>
+      {view === 'tree' ? (
+        <div className="card table-card"><table className="dt statement grp-tree" data-testid="coa-groups">
+          <thead><tr><th>Group / account</th><th className="num">Balance</th></tr></thead>
+          <tbody>{TYPES.map(t => <GroupRows key={t} nodes={groupTree(d, [t], a => bal.get(a.code) ?? 0, { showEmpty: true, keep: () => true })} mode="balance" closed={folds.closed} toggle={folds.toggle}
+            onGroup={id => openDrawer({ kind: 'group', id })} onAccount={a => openDrawer({ kind: 'account', code: a.code })} onAddSub={can('finance', 'create') ? id => openDrawer({ kind: 'group', parentId: id }) : undefined} />)}</tbody>
+        </table></div>
+      ) : (
+      <div className="card table-card"><DataTable sort={sort} onSort={setSort} groupBy="type" rows={rows} onRowClick={r => openDrawer({ kind: 'account', code: r.code })}
+        cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Account name' }, { key: 'group', label: 'Group' }, { key: 'type', label: 'Type' }, { key: 'kind', label: 'Use' }, { key: 'balance', label: 'Balance (Dr + / Cr −)', type: 'aed' }]} /></div>)}
     </div>
   )
 }

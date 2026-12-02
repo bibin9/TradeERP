@@ -30,7 +30,9 @@ export interface Item {
   minPrice?: number
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
-export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean }
+export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean
+  /** The account group it sits under (Tally style). Blank: a default group from its code and type. */
+  groupId?: string }
 
 export type LeadStage = 'Lead' | 'Qualified' | 'Customer' | 'Inactive'
 export interface Party {
@@ -183,6 +185,8 @@ export interface LandedCost {
 export interface Data {
   version: number; seededOn: string; company: CompanyProfile
   branches: Branch[]; warehouses: Warehouse[]; items: Item[]; accounts: Account[]
+  /** Your own account groups and sub-groups; the primary groups are fixed in coa.ts. */
+  accountGroups?: import('./coa').AccountGroup[]
   customers: Party[]; suppliers: Party[]
   pos: PurchaseOrder[]; transfers: Transfer[]; salesOrders: SalesOrder[]; invoices: Invoice[]
   enquiries: Enquiry[]; quotations: Quotation[]; approvals: Approval[]; audit: AuditEntry[]
