@@ -1,6 +1,6 @@
 import { AiBadge, AI_PAGES } from './components/AiBadge'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Database, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen } from 'lucide-react'
+import { Database, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen, ReceiptText } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage, isAdvanced } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, type DrawerSpec } from './lib/store'
@@ -17,7 +17,7 @@ export { DemoGuide }
 
 export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
   reports: <BarChart3 size={19} />, inventory: <Boxes size={19} />, procurement: <ShoppingCart size={19} />, sales: <BadgeDollarSign size={19} />,
-  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, manufacturing: <Factory size={19} />, masters: <Database size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
+  finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, manufacturing: <Factory size={19} />, transactions: <ReceiptText size={19} />, masters: <Database size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
 }
 /** Menus list master screens once, under Masters; each one still opens at its own module's address. */
 const menuPages = <P extends { id: string }>(id: ModuleId, list: P[]) => (id === 'masters' ? list : list.filter(p => !isMasterPage(id, p.id)))

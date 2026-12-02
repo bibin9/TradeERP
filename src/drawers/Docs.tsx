@@ -19,6 +19,9 @@ import { ApprovalBox, History } from '../components/Approvals'
 import { audit, createPOWithApproval } from '../lib/approvals'
 import { addDays, cx, daysBetween, fmtAED, fmtDate, fmtQty, round2, today } from '../lib/util'
 import { tracking } from '../lib/stock'
+import { belowBottom, controlsOf, discountSummary, lastPurchaseRate, lastSaleRate, overdueInvoices, retagInvoice, salesmanForCustomer, salesmanName, salesmenOf } from '../lib/trade'
+import { customerExposure } from '../lib/engine'
+import { countryName } from '../lib/trade'
 
 function useStock() {
   const { idx } = useApp()
@@ -96,12 +99,13 @@ export function ItemDrawer({ sku }: { sku: string }) {
   const margin = it.price ? (it.price - avg) / it.price : 0
   const tabLabel = { moves: 'Recent movements', sales: 'Sales orders', buys: 'Purchase orders' } as const
   return (
-    <Drawer wide title={<>{it.sku} · {it.name}</>} subtitle={<>Barcode {it.barcode} · {it.category} › {it.group} · Unit {it.uom}</>}
+    <Drawer wide title={<>{it.sku} · {it.name}</>} subtitle={<>Barcode {it.barcode} · {it.category} › {it.group} · Unit {it.uom}{it.hsCode ? ` · HS ${it.hsCode}` : ''}{it.origin ? ` · Origin ${countryName(it.origin)}` : ''}</>}
       head={<div className="item-head" data-testid="item-head">
         <div><span>Average cost</span><b>{fmtAED(avg)}</b></div>
         <div><span>List price</span><b>{fmtAED(it.price)}</b></div>
         <div><span>Margin at list</span><b className={margin < 0.15 ? 'neg' : ''}>{(margin * 100).toFixed(1)}%</b></div>
         <div><span>Reorder level</span><b>{it.reorderLevel} {it.uom}</b></div>
+        {it.minPrice ? <div><span>Bottom price</span><b data-testid="item-bottom">{fmtAED(it.minPrice)}</b></div> : null}
         <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span>{it.batchTracked && <span className="flag">Batch{it.shelfLifeDays ? `, ${it.shelfLifeDays}-day shelf life` : ''}</span>}{it.serialTracked && <span className="flag">Serial numbers</span>}{it.uoms?.map(u => <span key={u.uom} className="flag">{nestedLabel(it, u)}</span>)}</div>
       </div>}
       aside={<>
@@ -312,7 +316,7 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
         <WhSelect label="Deliver to" value={wh} onChange={setWh} />
         <Field label="Expected delivery"><input type="date" value={expected} min={today()} onChange={e => setExp(e.target.value)} /></Field>
       </div>
-      <LineEditor side="buy" lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => cost(i.sku)} info={sku => wh ? <>On hand here: <b>{st.onHand(sku, wh)}</b></> : null} />
+      <LineEditor side="buy" lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => (supplierId ? lastPurchaseRate(idx.data, supplierId, i.sku)?.price : undefined) ?? cost(i.sku)} info={sku => { const last = supplierId ? lastPurchaseRate(idx.data, supplierId, sku) : undefined; return <div className="so-checks">{wh && <span>On hand here: <b>{st.onHand(sku, wh)}</b></span>}{supplierId && <span className="muted" data-testid={`last-cost-${sku}`}>{last ? <>Last rate from this supplier: <b>{fmtAED(last.price)}</b> on {fmtDate(last.date)} ({last.doc})</> : 'Not bought from them before'}</span>}</div> }} />
       <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
     </Drawer>
   )
@@ -392,19 +396,55 @@ export function POView({ id }: { id: string }) {
 export function SONew() {
   const { idx, prefs, act, openDrawer, user } = useApp()
   const st = useStock()
+  const d = idx.data
+  const ctl = controlsOf(d)
   const [customerId, setCust] = useState('')
-  const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : idx.data.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
+  const [salesmanId, setSalesman] = useState('')
+  const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : d.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
-  const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
-  const save = () => { let id = '', held = false; if (act(d => { const so = createSO(d, { customerId, wh, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...lineUnit(l) })), by: user.id }); id = so.id; held = so.status === 'On credit hold'; audit(d, user.id, so.id, so.no, 'Created') }, () => held ? 'Sales order saved on credit hold: it takes the customer over their credit limit. Finance has been asked to release it.' : 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  const [discount, setDiscount] = useState('')
+  const pickCustomer = (v: string) => { setCust(v); setSalesman(salesmanForCustomer(d, v) ?? '') }
+  const afterLine = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0) * (1 - (l.disc ?? 0) / 100), 0)
+  const docDisc = Math.max(0, Number(discount) || 0)
+  const sum = discountSummary(lines.map(l => ({ qty: l.qty, list: l.amount ?? 0, disc: l.disc, price: (l.amount ?? 0) * (1 - (l.disc ?? 0) / 100) * (afterLine ? (afterLine - docDisc) / afterLine : 1) })), docDisc)
+  const net = sum.net
+  const factor = afterLine ? (afterLine - docDisc) / afterLine : 1
+  const cust = d.customers.find(c => c.id === customerId)
+  const late = customerId && ctl.creditDays !== 'off' ? overdueInvoices(d, customerId) : []
+  const exposure = customerId ? customerExposure(d, customerId) : 0
+  const limit = cust?.creditLimit ?? 0
+  const over = limit > 0 && exposure + net * (1 + VAT_RATE) > limit + 0.005
+  const save = () => { let id = '', held = false; if (act(dd => { const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id }); id = so.id; held = so.status === 'On credit hold'; audit(dd, user.id, so.id, so.no, 'Created', salesmanName(dd, so.salesmanId) ? `Salesman ${salesmanName(dd, so.salesmanId)}` : undefined) }, () => held ? 'Sales order saved on credit hold. Finance has been asked to release it.' : 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  const checks = (sku: string, qty: number) => {
+    const l = lines.find(x => x.sku === sku), it = idx.items.get(sku)
+    const unitNet = (l?.amount ?? 0) * (1 - (l?.disc ?? 0) / 100) * factor
+    const last = customerId ? lastSaleRate(d, customerId, sku) : undefined
+    const short = wh ? qty > st.avail(sku, wh) : false
+    return <div className="so-checks">
+      {wh && <span className={short ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{short ? (ctl.negativeStock === 'allow' ? ' · will go negative on delivery' : ' · short for delivery') : ''}</span>}
+      {customerId && <span className="muted" data-testid={`last-rate-${sku}`}>{last ? <>Last sold to them: <b>{fmtAED(last.price)}</b> on {fmtDate(last.date)} ({last.doc})</> : 'Not sold to them before'}</span>}
+      {it?.minPrice ? <span className={belowBottom(it, unitNet) && ctl.bottomPrice !== 'off' ? 'neg' : 'muted'} data-testid={`bottom-${sku}`}>Bottom price {fmtAED(it.minPrice)}{belowBottom(it, unitNet) && ctl.bottomPrice !== 'off' ? (ctl.bottomPrice === 'block' ? ' · below it: will be refused' : ' · below it') : ''}</span> : null}
+    </div>
+  }
   return (
     <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="so-save">Confirm sales order</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Customer"><MasterSelect kind="customer" value={customerId} onChange={v => setCust(v)} testid="so-customer"><option value="">Choose customer…</option>{idx.data.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</MasterSelect></Field>
+        <Field label="Customer"><MasterSelect kind="customer" value={customerId} onChange={pickCustomer} testid="so-customer"><option value="">Choose customer…</option>{d.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</MasterSelect></Field>
         <WhSelect label="Ship from" value={wh} onChange={setWh} testid="so-wh" />
+        <Field label="Salesman" hint="From the customer; change it if someone else made the sale"><select value={salesmanId} onChange={e => setSalesman(e.target.value)} data-testid="so-salesman"><option value="">Not tagged</option>{salesmenOf(d).filter(s => s.active || s.id === salesmanId).map(s => <option key={s.id} value={s.id}>{s.name} · {s.area}</option>)}</select></Field>
       </div>
-      <LineEditor side="sell" lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(idx.data, customerId, i.sku)} info={(sku, qty) => wh ? <span className={qty > st.avail(sku, wh) ? 'neg' : ''}>Available: <b>{st.avail(sku, wh)}</b>{qty > st.avail(sku, wh) ? ' · short for delivery' : ''}</span> : null} />
-      <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+      {cust && (late.length > 0 || over) && <div className={cx('banner', (over && ctl.creditLimit !== 'warn') || (late.length && (ctl.creditDays === 'hold' || ctl.creditDays === 'block')) ? 'warn' : 'info')} data-testid="so-credit-check">
+        {over && <div><b>Over credit limit.</b> Owes and has on order {fmtAED(exposure)}; with this order {fmtAED(exposure + net * (1 + VAT_RATE))} against a limit of {fmtAED(limit)}. {ctl.creditLimit === 'block' ? 'The order will be refused.' : ctl.creditLimit === 'hold' ? 'The order will wait for Finance to release it.' : 'Warning only.'}</div>}
+        {late.length > 0 && <div><b>Past credit days.</b> {late.length} invoice{late.length > 1 ? 's' : ''} unpaid beyond {cust.creditDays} days{ctl.graceDays ? ` + ${ctl.graceDays} grace` : ''}: {late.slice(0, 3).map(x => `${x.inv.no} (${x.late} days, ${fmtAED(x.balance)})`).join(', ')}{late.length > 3 ? '…' : ''}. {ctl.creditDays === 'block' ? 'The order will be refused.' : ctl.creditDays === 'hold' ? 'The order will wait for Finance to release it.' : 'Warning only.'}</div>}
+      </div>}
+      <LineEditor side="sell" withDisc lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(d, customerId, i.sku)} info={checks} />
+      <div className="totals so-totals" data-testid="so-totals">
+        <span>Gross {fmtAED(sum.gross)}</span>
+        {sum.lineDisc > 0 && <span>Line discounts −{fmtAED(sum.lineDisc)}</span>}
+        <label className="disc-total">Total discount (AED) <input type="number" min={0} step={1} value={discount} onChange={e => setDiscount(e.target.value)} placeholder="0" data-testid="so-discount" aria-label="Total discount in AED" />
+          <input type="number" min={0} max={99} step={0.5} placeholder="%" aria-label="Total discount as a percentage" data-testid="so-discount-pct" onChange={e => setDiscount(e.target.value === '' ? '' : String(round2(afterLine * Number(e.target.value) / 100)))} /></label>
+        <span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+      {ctl.maxLineDiscount < 100 && <p className="small muted">Line discounts up to {ctl.maxLineDiscount}% are allowed{ctl.bottomPrice !== 'off' ? `; prices below an item's bottom price are ${ctl.bottomPrice === 'block' ? 'refused' : 'flagged'}` : ''}. Set in Settings › Sales & Stock Controls.</p>}
     </Drawer>
   )
 }
@@ -419,6 +459,8 @@ export function SOView({ id }: { id: string }) {
   const bal = invs.reduce((s, i) => s + invoiceBalance(i), 0)
   const net = so.lines.reduce((s, l) => s + l.qty * l.price, 0)
   const out = soOutstanding(so)
+  const hasDisc = !!so.discount || so.lines.some(l => l.disc || (l.list != null && l.list !== l.price))
+  const ds = discountSummary(so.lines, so.discount)
   const canDeliver = so.status === 'Confirmed' || so.status === 'Partly delivered'
   const hold = so.status === 'On credit hold'
   const deliver = (lines?: { sku: string; qty: number }[]) => act(d => { const inv = deliverSO(d, so.id, today(), lines); audit(d, user.id, so.id, so.no, lines ? 'Part delivered and invoiced' : 'Delivered and invoiced', inv.no) }, () => lines ? 'Part delivery confirmed. Stock issued and an invoice raised for what went out.' : 'Delivery confirmed. Stock issued and invoice raised.')
@@ -439,6 +481,10 @@ export function SOView({ id }: { id: string }) {
           <AsideRow label="Branch">{idx.branches.get(idx.whs.get(so.wh)!.branchId)?.name}</AsideRow>
           <AsideRow label="Delivery notes">{dels.length ? dels.map(x => x.event.no).join(', ') : 'Not yet'}</AsideRow>
         </AsideBlock>
+        <AsideBlock title="Sale">
+          <AsideRow label="Salesman"><span data-testid="so-salesman-view">{salesmanName(idx.data, so.salesmanId) || 'Not tagged'}</span></AsideRow>
+          {(so.discount || so.lines.some(l => l.disc)) ? <AsideRow label="Discount given">{fmtAED(discountSummary(so.lines, so.discount).lineDisc + discountSummary(so.lines, so.discount).docDisc)}</AsideRow> : null}
+        </AsideBlock>
         <AsideBlock title="Amounts">
           <AsideRow label="Total incl. VAT">{fmtAED(net * (1 + VAT_RATE))}</AsideRow>
           {so.quoteId && <AsideRow label="From quotation"><button className="link" onClick={() => openDrawer({ kind: 'quote', id: so.quoteId! })}>{idx.data.quotations.find(q => q.id === so.quoteId)?.no}</button></AsideRow>}
@@ -455,10 +501,10 @@ export function SOView({ id }: { id: string }) {
       {hold && <div className="banner warn" data-testid="so-hold"><b>On credit hold.</b> This order takes the customer over their credit limit. The Owner or Finance Manager can release it below; until then it cannot be delivered.</div>}
       {hold && <ApprovalBox approvalId={so.approvalId} />}
       <Section title="Lines">
-        <table className="dt"><thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Delivered</th><th className="num">Unit price</th><th className="num">Line total</th>{canDeliver && dels.length + 1 > 0 && <th className="num">Deliver now</th>}</tr></thead>
-          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{!l.uom && !l.mix && compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}</div>}</td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtQty(l.qty - left)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
+        <table className="dt"><thead><tr><th>Item</th><th className="num">Ordered</th><th className="num">Delivered</th>{hasDisc && <th className="num">List price</th>}{hasDisc && <th className="num">Disc %</th>}<th className="num">{hasDisc ? 'Net price' : 'Unit price'}</th><th className="num">Line total</th>{canDeliver && dels.length + 1 > 0 && <th className="num">Deliver now</th>}</tr></thead>
+          <tbody>{so.lines.map(l => { const left = l.qty - deliveredQty(so, l.sku); return <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span>{!l.uom && !l.mix && compoundHint(idx.items.get(l.sku), l.qty) && <div className="muted small">= {compoundHint(idx.items.get(l.sku), l.qty)}</div>}</td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={l.uom} mix={l.mix} /></td><td className="num">{fmtQty(l.qty - left)}</td>{hasDisc && <td className="num">{fmtAED(l.list ?? l.price)}</td>}{hasDisc && <td className="num">{l.disc ? `${l.disc}%` : ''}</td>}<td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td>
             {canDeliver && <td className="num"><input type="number" min={0} max={left} disabled={!left} value={part[l.sku] ?? ''} placeholder={String(left)} style={{ width: 76 }} onChange={e => setPart({ ...part, [l.sku]: e.target.value })} aria-label={`Deliver now ${l.sku}`} data-testid={`so-part-${l.sku}`} /></td>}</tr> })}</tbody></table>
-        <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+        <div className="totals">{hasDisc && <><span>Gross {fmtAED(ds.gross)}</span>{ds.lineDisc > 0 && <span>Line discounts −{fmtAED(ds.lineDisc)}</span>}{ds.docDisc > 0.004 && <span>Total discount −{fmtAED(ds.docDisc)}</span>}</>}<span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
         {canDeliver && <div className="inline-form"><span className="muted small">Deliver only part of the order: enter the quantities going out now.</span>
           <Btn perm={['sales', 'post']} disabled={busy || !Object.values(part).some(v => Number(v) > 0)} data-testid="so-deliver-part" onClick={() => { if (deliver(Object.entries(part).map(([sku, v]) => ({ sku, qty: Number(v) || 0 })).filter(x => x.qty > 0))) setPart({}) }}>Deliver these quantities</Btn></div>}
         {!dels.length && !hold && <p className="muted small">Confirmed orders reserve stock, reducing available quantity until delivery.</p>}
@@ -489,7 +535,8 @@ export function InvoiceView({ id }: { id: string }) {
   const returns = (idx.data.salesReturns ?? []).filter(r => r.invoiceId === inv.id)
   const canReturn = returnableOnInvoice(idx.data, inv.id).some(l => l.left > 0) && !!inv.soId
   const so = idx.data.salesOrders.find(s => s.id === inv.soId)
-  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines: inv.serviceLines ? inv.serviceLines.map(l => ({ sku: l.description, qty: l.qty, price: l.price })) : lines.map(l => ({ ...l, uom: so?.lines.find(x => x.sku === l.sku)?.uom, mix: so?.lines.find(x => x.sku === l.sku)?.mix })), meta: [...(inv.fx ? [[`Total in ${inv.fx.currency}`, `${fmtFx(Math.round(inv.total / inv.fx.rate * 100) / 100, inv.fx.currency)} at ${inv.fx.rate}`] as [string, string]] : []), ['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? '']], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.${inv.zeroRated ? ' Zero-rated export: goods exported outside the UAE.' : ''}`, rate: inv.zeroRated ? 0 : undefined })
+  const invDisc = (lines as ({ price: number } & import('../lib/types').LineDisc)[]).some(l => l.disc || (l.list != null && l.list !== l.price))
+  const print = () => printDocument(idx.data, { kind: 'tax-invoice', no: inv.no, date: inv.date, customerId: inv.customerId, lines: inv.serviceLines ? inv.serviceLines.map(l => ({ sku: l.description, qty: l.qty, price: l.price })) : lines.map(l => ({ ...l, uom: so?.lines.find(x => x.sku === l.sku)?.uom, mix: so?.lines.find(x => x.sku === l.sku)?.mix })), meta: [...(inv.fx ? [[`Total in ${inv.fx.currency}`, `${fmtFx(Math.round(inv.total / inv.fx.rate * 100) / 100, inv.fx.currency)} at ${inv.fx.rate}`] as [string, string]] : []), ['Due date', fmtDate(inv.dueDate)], ['Sales order', so?.no ?? ''], ['Delivery note', inv.deliveryNo ?? so?.delivery?.no ?? ''], ['Supply from', idx.branches.get(inv.branchId)?.name ?? ''], ...(inv.salesmanId ? [['Salesman', salesmanName(idx.data, inv.salesmanId)] as [string, string]] : [])], note: `Payment terms: ${idx.customers.get(inv.customerId)?.creditDays ?? 30} days. Please quote ${inv.no} with your payment.${inv.zeroRated ? ' Zero-rated export: goods exported outside the UAE.' : ''}`, rate: inv.zeroRated ? 0 : undefined })
   return (
     <Drawer wide nav={nav} title={<>{inv.no} <StatusBadge status={invoiceStatus(inv)} /></>}
       head={<DocStepper steps={[
@@ -497,7 +544,12 @@ export function InvoiceView({ id }: { id: string }) {
         { label: 'Due', sub: fmtDate(inv.dueDate), state: bal <= 0 || late ? 'done' : 'current' },
         { label: 'Paid', sub: bal < 0 ? `${fmtAED(-bal)} to refund` : bal <= 0 ? 'Settled' : `${fmtAED(bal)} open`, state: bal <= 0 ? 'done' : late ? 'current' : 'todo' },
       ]} />}
-      aside={<PartyBlock title="Customer" id={inv.customerId} type="customers" />} subtitle={<>{idx.customers.get(inv.customerId)?.name} · {idx.branches.get(inv.branchId)?.name}</>}
+      aside={<><PartyBlock title="Customer" id={inv.customerId} type="customers" />
+        {!inv.posShiftId && !inv.interco && <AsideBlock title="Salesman">
+          {can('sales', 'post') ? <select value={inv.salesmanId ?? ''} onChange={e => act(d => retagInvoice(d, inv.id, e.target.value || undefined, user.id), 'Salesman changed on the invoice.')} aria-label="Salesman" data-testid="inv-salesman"><option value="">Not tagged</option>{salesmenOf(idx.data).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            : <span data-testid="inv-salesman-view">{salesmanName(idx.data, inv.salesmanId) || 'Not tagged'}</span>}
+          <p className="muted small">Credits the sale in Salesman Reports.</p>
+        </AsideBlock>}</>} subtitle={<>{idx.customers.get(inv.customerId)?.name} · {idx.branches.get(inv.branchId)?.name}{inv.salesmanId ? ` · ${salesmanName(idx.data, inv.salesmanId)}` : ''}</>}
       footer={<Actions>
         <Btn icon={<Printer size={16} />} onClick={print} data-testid="inv-print">Print tax invoice</Btn>
         {canReturn && can('sales', 'post') && <Btn icon={<Undo2 size={16} />} onClick={() => openDrawer({ kind: 'srn-new', invoiceId: inv.id })} data-testid="inv-return">Return goods</Btn>}
@@ -512,8 +564,9 @@ export function InvoiceView({ id }: { id: string }) {
         {inv.serviceId && <p className="small"><button className="link" onClick={() => openDrawer({ kind: 'service', id: inv.serviceId! })}>Open the service call</button></p>}
       </Section>}
       {lines.length > 0 && <Section title="Lines">
-        <table className="dt"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Net</th></tr></thead>
-          <tbody>{lines.map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={so?.lines.find(x => x.sku === l.sku)?.uom} mix={so?.lines.find(x => x.sku === l.sku)?.mix} /></td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+        <table className="dt"><thead><tr><th>Item</th><th>HS code · origin</th><th className="num">Qty</th>{invDisc && <th className="num">List price</th>}{invDisc && <th className="num">Disc %</th>}<th className="num">{invDisc ? 'Net price' : 'Unit price'}</th><th className="num">Net</th></tr></thead>
+          <tbody>{(lines as ({ sku: string; qty: number; price: number } & import('../lib/types').LineDisc)[]).map(l => <tr key={l.sku}><td><b>{l.sku}</b> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="small muted">{[idx.items.get(l.sku)?.hsCode, idx.items.get(l.sku)?.origin].filter(Boolean).join(' · ')}</td><td className="num"><QtyShown sku={l.sku} qty={l.qty} uom={so?.lines.find(x => x.sku === l.sku)?.uom} mix={so?.lines.find(x => x.sku === l.sku)?.mix} /></td>{invDisc && <td className="num">{fmtAED(l.list ?? l.price)}</td>}{invDisc && <td className="num">{l.disc ? `${l.disc}%` : ''}</td>}<td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.qty * l.price)}</td></tr>)}</tbody></table>
+        {invDisc && (() => { const x = discountSummary(lines as ({ qty: number; price: number } & import('../lib/types').LineDisc)[]); return <div className="totals" data-testid="inv-discounts"><span>Gross {fmtAED(x.gross)}</span><span>Discount −{fmtAED(round2(x.gross - x.net))}</span><span>Net {fmtAED(x.net)}</span></div> })()}
       </Section>}
       {returns.length > 0 && <Section title="Returns and credit notes">
         <table className="dt"><tbody>{returns.map(r => <tr key={r.id} className="clickable" onClick={() => openDrawer({ kind: 'srn', id: r.id })}><td className="link">{r.creditNoteNo}</td><td>{fmtDate(r.date)}</td><td>{r.reason}</td><td className="num">{fmtAED(r.total)}</td></tr>)}</tbody></table>

@@ -9,6 +9,7 @@ export const MASTERS: MasterDef[] = [
   { id: 'units', label: 'Units of Measure', module: 'inventory', page: 'units', blurb: 'PCS, BOX, CTN and the rest, and which items come in packs.', count: d => (d.units ?? []).length },
   { id: 'categories', label: 'Item Categories', module: 'inventory', page: 'categories', blurb: 'The categories and groups items are filed and reported under.', count: d => new Set(d.items.map(i => i.group)).size },
   { id: 'price-lists', label: 'Price Lists', module: 'sales', page: 'price-lists', blurb: 'Selling prices for trade, wholesale or project customers.', count: d => (d.priceLists ?? []).length },
+  { id: 'salesmen', label: 'Salesmen', module: 'sales', page: 'salesmen', blurb: 'Who sells: name, area, branch and monthly target. Tagged on every order and invoice.', count: d => (d.salesmen ?? []).filter(s => s.active).length },
   { id: 'customers', label: 'Customers', module: 'crm', page: 'customers', blurb: 'Who you sell to: contact details, TRN, credit days and limit.', count: d => d.customers.filter(c => !c.internal).length },
   { id: 'suppliers', label: 'Suppliers', module: 'crm', page: 'suppliers', blurb: 'Who you buy from, including subcontractors and overseas suppliers.', count: d => d.suppliers.filter(s => !s.internal).length },
   { id: 'contacts', label: 'Contacts', module: 'crm', page: 'contacts', blurb: 'The people at your customers and suppliers.', count: d => (d.contacts ?? []).length },

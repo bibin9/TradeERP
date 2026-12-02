@@ -573,6 +573,91 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'To put someone in a department, edit the employee and set Department.' },
     ] },
   ], terms: ['Master data'] },
+  'transactions:home': { purpose: 'Every transaction entry screen in one menu, grouped Sales, Purchase, Inventory, Finance, HR & Payroll, and Production & Projects. Each still lives in its own module too, with the same permissions.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:sales': { purpose: 'Sales transactions in one place: enquiry, quotation, sales order, delivery and tax invoice, returns and the till.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:purchase': { purpose: 'Purchase transactions in one place: material request, supplier quotes, purchase order, goods receipt, bill, returns, landed cost and advances.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:inventory': { purpose: 'Stock transactions in one place: opening stock, branch transfers, material issue and receipt, damage write-off, physical stock adjustment and pick lists.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:finance': { purpose: 'Money transactions in one place: customer receipts, supplier payments, post-dated cheques, cheque printing, journals, amortization and depreciation.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:hr': { purpose: 'People transactions in one place: payroll, leave, expense claims and end of service.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'transactions:production': { purpose: 'Production and project transactions: work orders and timesheets.', steps: [
+    { title: 'Find and start a transaction', clicks: [
+      { do: 'Type in the search box, such as "invoice", "cheque" or "damage", to narrow the list.' },
+      { do: 'Click a card name to open its list, or New to start one straight away.', see: 'The same screen opens as from its own module menu.' },
+    ] },
+  ], terms: ['Document'] },
+  'sales:salesmen': { purpose: 'The salesmen master: staff and outside agents who sell, with area, branch and monthly target.', steps: [
+    { title: 'Add a salesman', clicks: [
+      { do: 'Click New salesman. Pick their employee record, or leave it blank for an outside agent.' },
+      { do: 'Enter the area and monthly target, then click Add salesman.' },
+      { do: 'Open a customer and set Salesman so their orders and invoices are tagged automatically.' },
+    ] },
+  ], terms: ['Salesman', 'Sales target'] },
+  'sales:salesman-reports': report('Sales, gross margin, target achieved, collections, outstanding and overdue by salesman, by customer, by item and by month.', { extra: [{ do: 'Use the tabs for Summary, By customer, By item, By month or the invoice register. Pick one salesman to narrow it.' }], terms: ['Salesman', 'Sales target'] }),
+  'sales:last-rates': report('The last price each customer paid for each item, the price before it and the change. The same rate shows on each new sales order line.', { extra: [{ do: 'Choose a customer and an item to see every rate they paid, newest first.' }] }),
+  'procurement:last-rates': report('The last rate each supplier charged for each item and the change since the time before. A new purchase order fills in this rate.', { extra: [{ do: 'Choose a supplier and an item to see every rate, newest first.' }] }),
+  'inventory:opening-stock': { purpose: 'Bring in the stock you hold when you start, with quantity and valuation rate for each location, and batch number and expiry for batch-tracked items.', steps: [
+    { title: 'Enter opening stock', clicks: [
+      { do: 'Set the opening date and the default location.' },
+      { do: 'Pick each item. Add the same item again for another location or another batch.' },
+      { do: 'Type the quantity and rate. Check the location summary on the left.' },
+      { do: 'Click Post opening stock.', see: 'Stock is in each location; Inventory is debited and Opening Balance Equity credited.' },
+    ] },
+  ], mistakes: ['Entering the selling price instead of the cost. The rate is what the stock cost you.'], terms: ['Opening stock', 'Batch / lot'] },
+  'inventory:damage': { purpose: 'Write off goods that are broken, expired, water-damaged or missing. Their cost comes off stock and is charged to Stock Damage & Write-off in the P&L.', steps: [
+    { title: 'Record damage', clicks: [
+      { do: 'Click New damage entry. Choose the warehouse and what happened.' },
+      { do: 'Add the items and quantities, describe the damage, and click Write off.', see: 'Stock is down and the P&L shows the loss.' },
+    ] },
+  ], terms: ['Damage write-off'] },
+  'finance:monthly-ageing': report('Open customer or supplier balances split by the month each invoice or bill was raised, with the overdue part.', { extra: [{ do: 'Switch between Receivables and Payables. Choose 3, 6 or 12 months.' }], terms: ['Monthly ageing'] }),
+  'finance:amortization': { purpose: 'Spread costs paid in advance (rent, insurance, licences) over the months they cover.', steps: [
+    { title: 'Set up and post', clicks: [
+      { do: 'Click New schedule: what it is, amount, expense account, first month and number of months, and the bank it was paid from.' },
+      { do: 'Each month, click Post amortization for the month.', see: 'A journal charges the expense and reduces Prepaid Expenses.' },
+    ] },
+  ], terms: ['Amortization', 'Prepaid expense'] },
+  'finance:cheque-printing': { purpose: 'Print the date, payee and amount in words and figures on the bank\'s cheque leaf.', steps: [
+    { title: 'Print a cheque', clicks: [
+      { do: 'Choose your cheque book\'s bank layout once. Tick "Test on plain paper" and print one to check alignment; nudge it if needed.' },
+      { do: 'Type the payee and amount and click Print cheque, or click Print cheque on a cheque already issued to a supplier.' },
+    ] },
+  ], flows: ['pdc'] },
+  'settings:controls': { purpose: 'Company-wide rules for selling and stock: bottom price, negative stock, credit limit, credit days with grace, and the highest line discount.', steps: [
+    { title: 'Set a control', clicks: [
+      { do: 'For each rule choose Refuse, Hold for approval, Warn only or Off.' },
+      { do: 'New sales orders, deliveries and stock entries follow the rule from now on.' },
+    ] },
+  ], terms: ['Bottom price', 'Negative stock', 'Credit days', 'Credit limit'] },
   'masters:home': { purpose: 'Master data is the set of lists every document picks from: items, customers, suppliers, employees, accounts, warehouses and the rest. Masters puts them all in one menu, so you set them up in one place. Each list only shows when your industry, edition and role use it.', steps: [
     { title: 'Set up a list', clicks: [
       { do: 'Click a card, such as Customers, to open the full list.', see: 'The list opens with its own search, filters and export.' },
