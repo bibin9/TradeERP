@@ -827,7 +827,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ] },
   'settings:navigation': { purpose: 'Arrange the menu, the shortcut buttons in the top bar and the Quick Create list for this device.', steps: [
     { title: 'Four menus or every module', clicks: [
-      { do: 'Under What the menu shows, keep Four menus (default) for just Reports, Transactions, Masters and Settings.', see: 'Every screen is still one or two clicks away: entry screens under Transactions, lists under Masters, dashboards and reports under Reports › All Reports, setup under Settings.' },
+      { do: 'Under What the menu shows, keep Four menus (default) for just Transactions, Masters, Reports and Settings.', see: 'Every screen is still one or two clicks away: entry screens under Transactions, lists under Masters, dashboards and reports under Reports › All Reports, setup under Settings.' },
       { do: 'Choose Every module to add the Inventory, Sales, Finance, HR and other module menus back. Edit menu in the menu bar has the same switch.' },
     ] },
     { title: 'Arrange', clicks: [{ do: 'Tick or untick items, use Pin for top-bar shortcuts and Add group for your own menu groups. Restore defaults undoes it.' }] },

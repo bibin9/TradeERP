@@ -2332,10 +2332,10 @@ test('units: bulbs bought by the carton and sold by the box, mixed units on a li
   await expect(page.getByTestId('stock-total-BLB-09')).toContainText(/CTN|BOX/)
 })
 
-test('four menus by default: Reports, Transactions, Masters and Settings reach every screen; module menus can be switched back on', async ({ page }, info) => {
+test('four menus by default: Transactions, Masters, Reports and Settings reach every screen; module menus can be switched back on', async ({ page }, info) => {
   await page.goto('/')
   const btns = page.locator('nav.topnav .tn-btn')
-  await expect(page.locator('nav.topnav [data-testid^="topnav-"]')).toHaveText(['Reports', 'Transactions', 'Masters', 'Settings'].map(x => new RegExp(x)))
+  await expect(page.locator('nav.topnav [data-testid^="topnav-"]')).toHaveText(['Transactions', 'Masters', 'Reports', 'Settings'].map(x => new RegExp(x)))
   await shot(page, `190-four-menus-${info.project.name}`)
   // an entry screen through Transactions, and the menu stays lit while on it
   await page.getByTestId('topnav-transactions').click()

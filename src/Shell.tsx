@@ -414,7 +414,7 @@ export function TopNav() {
         {!me.editing && <div className="tn-group"><DemoGuide collapsed={false} nav /></div>}
       </div>
       <div className="tn-right">
-        {me.editing && <button className="menu-edit-btn tn-edit" onClick={() => app.setPrefs(p => ({ ...p, menu: p.menu === 'full' ? 'simple' : 'full' }))} data-testid="menu-mode" aria-label={prefs.menu === 'full' ? 'Show only the four main menus' : 'Show every module menu'} title={prefs.menu === 'full' ? 'Show only Reports, Transactions, Masters and Settings' : 'Show every module menu too'}>
+        {me.editing && <button className="menu-edit-btn tn-edit" onClick={() => app.setPrefs(p => ({ ...p, menu: p.menu === 'full' ? 'simple' : 'full' }))} data-testid="menu-mode" aria-label={prefs.menu === 'full' ? 'Show only the four main menus' : 'Show every module menu'} title={prefs.menu === 'full' ? 'Show only Transactions, Masters, Reports and Settings' : 'Show every module menu too'}>
           <LayoutGrid size={15} aria-hidden /><span>{prefs.menu === 'full' ? '4 menus' : 'All menus'}</span></button>}
         <button className={cx('menu-edit-btn tn-edit', me.editing && 'on')} onClick={() => me.setEditing(!me.editing)} data-testid="menu-edit" title="Hide modules and screens you don't use">
           <PencilLine size={15} /><span>{me.editing ? 'Done' : me.hiddenCount ? `Edit menu · ${me.hiddenCount} hidden` : 'Edit menu'}</span></button>
