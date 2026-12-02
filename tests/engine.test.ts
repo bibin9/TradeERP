@@ -1225,7 +1225,9 @@ test('check-in: late against the shift, hours less a break, overtime; the month 
   const { addDays } = await import('../src/lib/util')
   const d = seedData()
   const T = today()
-  assert.ok(C.checkins(d).length > 20, 'seeded check-ins this month')
+  // the seed covers this month so far: early in a month there are only a few working days
+  let wd = 0; for (let x = T.slice(0, 8) + '01'; x <= T; x = addDays(x, 1)) if (![0, 6].includes(new Date(x + 'T00:00:00Z').getUTCDay())) wd++
+  assert.ok(C.checkins(d).length >= Math.min(20, wd), 'seeded check-ins this month')
   const e = d.employees.find(x => x.status !== 'Left' && x.joinDate < addDays(T, -10) && !C.checkins(d).some(c => c.empId === x.id) && !d.leaves.some(l => l.empId === x.id && l.status === 'Approved' && l.from <= T && l.to >= addDays(T, -10)))!
   // a weekday in the past ten days
   let day = addDays(T, -3); while ([0, 6].includes(new Date(day + 'T00:00:00Z').getUTCDay())) day = addDays(day, -1)
@@ -1239,6 +1241,8 @@ test('check-in: late against the shift, hours less a break, overtime; the month 
   assert.equal(f.hours, 10) // 11 hours less a one-hour break
   assert.equal(f.ot, 2) // shift is 8 working hours
   const month = day.slice(0, 7)
+  // early in a month the chosen day falls in last month, whose seeded payroll may already be approved: reopen it for this test
+  d.payrolls = d.payrolls.filter(r => r.month !== month)
   const m = C.monthFromCheckins(d, e.id, month, T)
   assert.equal(m.present, 1); assert.equal(m.late, 1); assert.equal(m.otHours, 2)
   assert.ok(m.absent >= 1)
