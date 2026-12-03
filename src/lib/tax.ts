@@ -314,9 +314,13 @@ export function postOpeningBalances(d: Data, p: OpeningInput, by: string): Openi
     if ([ACC.ar, ACC.ap].includes(l.account as '1200')) fail('Enter receivables and payables as open invoices and bills, so they can be collected and paid one by one.')
     if (l.account === ACC.inventory) fail('Enter stock through Opening Stock, so each item has a quantity and cost.')
   }
-  const invs = p.invoices.filter(i => i.customerId || i.ref || i.amount), bills = p.bills.filter(b => b.supplierId || b.ref || b.amount)
-  for (const i of invs) { if (!d.customers.find(c => c.id === i.customerId)) fail(`Choose the customer for invoice ${i.ref || '(no number)'}.`); if (!i.ref.trim()) fail('Each open invoice needs its number.'); if (!(i.amount > 0)) fail(`Enter the amount still due on ${i.ref}.`) }
-  for (const b of bills) { if (!d.suppliers.find(c => c.id === b.supplierId)) fail(`Choose the supplier for bill ${b.ref || '(no number)'}.`); if (!b.ref.trim()) fail('Each open bill needs the supplier invoice number.'); if (!(b.amount > 0)) fail(`Enter the amount still owed on ${b.ref}.`) }
+  // rows added for every customer or supplier and left at zero (no number either) are skipped
+  const invs = p.invoices.filter(i => i.ref.trim() || i.amount), bills = p.bills.filter(b => b.ref.trim() || b.amount)
+  // party-wise: a customer's or supplier's whole opening amount may be entered as one line with no document number
+  const autoRef = (code: string, n: number) => `OB-${code}${n > 1 ? `-${n}` : ''}`
+  const seenRef = new Map<string, number>()
+  for (const i of invs) { const c = d.customers.find(x => x.id === i.customerId) ?? fail(`Choose the customer for invoice ${i.ref || '(no number)'}.`); if (!(i.amount > 0)) fail(`Enter the amount ${c.name} owed${i.ref ? ` on ${i.ref}` : ''}.`); if (!i.ref.trim()) { const n = (seenRef.get(c.id) ?? 0) + 1; seenRef.set(c.id, n); i.ref = autoRef(c.code, n) } }
+  for (const b of bills) { const sp = d.suppliers.find(x => x.id === b.supplierId) ?? fail(`Choose the supplier for bill ${b.ref || '(no number)'}.`); if (!(b.amount > 0)) fail(`Enter the amount owed to ${sp.name}${b.ref ? ` on ${b.ref}` : ''}.`); if (!b.ref.trim()) { const n = (seenRef.get(sp.id) ?? 0) + 1; seenRef.set(sp.id, n); b.ref = autoRef(sp.code, n) } }
   if (!lines.length && !invs.length && !bills.length) fail('Enter at least one balance.')
   const chk = openingCheck({ ...p, accounts: lines, invoices: invs, bills })
   const jl = [...lines.map(l => ({ account: l.account, debit: l.debit || 0, credit: l.credit || 0 }))]

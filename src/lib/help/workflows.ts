@@ -44,6 +44,44 @@ export const WORKFLOWS: Workflow[] = [
       ] },
     ],
     mistakes: ['Creating a new sales order instead of accepting the quotation. Always accept the quotation, so the chain stays linked.', 'Typing a payment on the wrong invoice. Check the invoice number on the customer\'s remittance.', 'Delivering more than is available. The line shows "short for delivery" in red when stock is not enough.'] },
+  { id: 'lead-to-order', area: 'Selling', title: 'Lead to order: work a new lead into a customer and a sale (CRM)', who: 'Sales', industries: B2B,
+    intro: 'A new prospect comes in. You record them as a lead, follow up with calls and meetings, qualify them, convert them into a customer with a deal, quote, and win the order.',
+    steps: [
+      { title: 'Record the lead', screen: 'crm:leads', clicks: [
+        { do: 'Click New lead. Type the name, company, email, mobile, source and rating, and the estimated value. Click Add lead.', see: 'It shows as New with no follow-up booked.' },
+      ] },
+      { title: 'Follow up', screen: 'crm:activities', clicks: [
+        { do: 'Click Log or schedule call. Choose A lead and the new lead, type the subject and today\'s date, tick It has happened and type the outcome. Click Log call.', see: 'The lead moves to Contacted.' },
+        { do: 'Click New meeting for the site visit, with the date, time and place.', see: 'It shows under Upcoming, and under Today on the day.' },
+        { do: 'After the meeting, click Mark done, type the outcome and tick Schedule the next step.' },
+      ] },
+      { title: 'Qualify and convert', screen: 'crm:leads', clicks: [
+        { do: 'Open the lead and click Qualified.' },
+        { do: 'Click Convert, tick Also create a deal, check the amount and close date, and click Convert.', see: 'A customer, its contact and a deal are created; open follow-ups move to the deal.' },
+      ] },
+      { title: 'Quote and win', screen: 'crm:pipeline', clicks: [
+        { do: 'Open the deal, click Edit if you need to change the amount or next step.' },
+        { do: 'For a deal with item lines click Create quotation; for an estimate-only deal, prepare the quotation in Sales › Quotations for the customer.', see: 'The deal moves to Proposal.' },
+        { do: 'When the customer agrees, accept the quotation or click Mark won and create sales order.', see: 'The sales order goes on to delivery and invoicing as in Quote to cash.' },
+        { do: 'If they say no, click Mark lost and choose the reason.' },
+      ] },
+      { title: 'Review', screen: 'crm:reports', clicks: [
+        { do: 'Open CRM Reports to see conversion by source, pipeline by stage and each salesperson\'s follow-ups.' },
+      ] },
+    ], mistakes: ['Creating a customer for every enquiry: keep them as leads until qualified.', 'Not booking the next activity: deals with no follow-up are listed in CRM Reports.'] },
+  { id: 'direct-invoice', area: 'Selling', title: 'Sell from stock with a direct sales invoice, then receive payment', who: 'Sales, then Finance', industries: STOCK,
+    intro: 'For a sale with no quotation or order: raise the tax invoice directly. Goods leave the warehouse in the same step. Then record the money when it comes in.',
+    steps: [
+      { title: 'Raise the invoice', screen: 'sales:invoices', clicks: [
+        { do: 'Click New invoice. Choose the customer, date and warehouse.' },
+        { do: 'Add the items with quantity and price. Check the credit warning, available stock and last price shown.' },
+        { do: 'Click Post sales invoice.', see: 'The invoice opens: stock issued, VAT posted. Click Print tax invoice.' },
+      ] },
+      { title: 'Receive payment', screen: 'finance:receipts', clicks: [
+        { do: 'Click New receipt, choose the customer and the bank account.' },
+        { do: 'Tick the invoices paid (or none for oldest first), type the amount and reference, and click Record receipt.', see: 'The invoices show Paid or Partly paid.' },
+      ] },
+    ] },
   { id: 'campaign', area: 'Selling', title: 'Run a campaign and see what it brought in', who: 'Sales or Marketing', minEdition: 'business',
     intro: 'Plan an offer, an exhibition or a broadcast, tag the enquiries it brings in, and compare the orders won with what it cost.',
     steps: [
@@ -274,6 +312,23 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'When the bank confirms, click Mark cleared. If it bounces, click Mark returned unpaid.', see: 'A returned cheque makes the invoices unpaid again.' },
       ] },
     ] },
+  { id: 'go-live', area: 'Setup', title: 'Go live: units, opening stock and opening balances', who: 'Owner or Finance, with the Warehouse',
+    intro: 'Moving from another system or from spreadsheets. Set up your units, bring in the stock you hold with its value, and enter what customers owe you and you owe suppliers on the go-live date.',
+    steps: [
+      { title: 'Units', screen: 'inventory:units', clicks: [
+        { do: 'Add any unit you use that is missing with New unit (just the unit, such as SQM, and whether it can be split).' },
+        { do: 'Add compound units such as BOX of 12 PCS with New compound unit, picking both units from the list.' },
+      ] },
+      { title: 'Opening stock', screen: 'inventory:opening-stock', clicks: [
+        { do: 'Set the opening date. Click Add items with no stock here, or pick items one by one, per location.' },
+        { do: 'Type each quantity and either the rate or the total value. Click Post opening stock.', see: 'Stock and its value are in each location.' },
+      ] },
+      { title: 'Opening balances', screen: 'finance:opening', clicks: [
+        { do: 'Use the same go-live date. Enter bank, cash, assets, loans and capital by account.' },
+        { do: 'Click Add every customer and type what each one owes; click Add every supplier and type what you owe each.' },
+        { do: 'Click Post opening balances.', see: 'Customer Balances and supplier bills show the amounts, ready to collect and pay.' },
+      ] },
+    ], mistakes: ['Using different dates for opening stock and balances: use one go-live date for both.'] },
   { id: 'month-end', area: 'Money', title: 'Month end: bank, VAT and closing the month', who: 'Finance',
     intro: 'Once a month, agree the bank, check the numbers and lock the month so nothing changes behind you.',
     steps: [

@@ -78,11 +78,12 @@ Optional extras after the three minutes, if time allows:
 
 ## The menu: four entries by default
 
-The menu shows only **Transactions, Masters, Reports and Settings**. Together they open every screen:
+The menu shows only **Masters, Transactions, Reports and Settings**. Together they open every screen:
 
-- **Transactions:** every entry screen (orders, invoices, receipts, payroll, deals and so on), grouped
+- **Masters:** every list you set up once (items, customers, suppliers, units, branches and warehouses, and more).
+- **Transactions:** every entry screen (orders, invoices, receipts, payroll, leads, deals and so on), grouped
   Sales, Purchase, Inventory, Finance, HR & Payroll, Production & Projects and CRM, with a search box.
-- **Masters:** every list you set up once (items, customers, suppliers, branches and warehouses, and more).
+  Every card has a **New** button that creates the record straight away.
 - **Reports:** dashboards and reports. **Reports › All Reports** also opens each module's dashboard
   and reports such as Trial Balance, Monthly Ageing and Salesman Reports.
 - **Settings:** company, users, controls, navigation and the rest of setup.
@@ -113,7 +114,7 @@ from the accounts and sub-groups beneath it.
 
 These screens answer the client's comment list. Reset demo data first (the data version changed).
 
-1. **Transactions** (top menu, before Masters): every "new document" screen in one place, grouped
+1. **Transactions** (top menu, after Masters): every "new document" screen in one place, grouped
    Sales, Purchase, Inventory, Finance and HR & Payroll, with a search box. The screens still live
    in their own modules too.
 2. **Sales › Salesmen:** the salesman master (SM-001 to SM-004, including one agent). Each customer
@@ -141,6 +142,43 @@ These screens answer the client's comment list. Reset demo data first (the data 
 Already in the prototype before this round: budgets, outstanding and collections, post-dated
 cheques, bill of materials, customer price lists, physical stock count adjustments and user
 access by role.
+
+## Create from every screen, CRM, opening balances and compound units (client feedback round)
+
+Reset demo data first (the data version changed to 33).
+
+1. **Every Transactions card creates.** Each card on **Transactions** has a **New** button.
+   - **Sales Invoice** opens **New sales invoice**: customer, invoice date, lines and totals. Posting delivers and
+     invoices in one step. A customer on credit hold is saved as a held order instead.
+   - **Purchase Bill**, **Goods Receipt**, **Sales Return** and **Purchase Return** open the form, or a short
+     picker of the open orders or invoices they start from.
+   - **Receipt** opens **Receive payment**: customer, bank, amount and the invoices it pays. With no ticks it pays
+     the oldest invoices first.
+   - **Project Task** has a form on the task board.
+2. **Opening stock with quantity and value.** On **Inventory › Opening Stock**, type the quantity and either the
+   rate or the total value. The other one fills in by itself.
+3. **Opening balances by party.** **Finance › Opening Balances** has a customer section (receivable) and a
+   supplier section (payable).
+   - **Add every customer** and **Add every supplier** list all parties.
+   - Enter the amount, with an optional invoice number and due date. Rows left at zero are skipped.
+   - A new customer or supplier can also be given its opening balance on its own form.
+4. **CRM, in the spirit of Zoho CRM.**
+   - **CRM › Leads:** source, rating, status steps (New, Contacted, Qualified), Not qualified with a reason, and
+     **Convert**, which creates the customer, contact and an optional deal.
+   - **CRM › Sales Pipeline:** deals by stage. A deal has a source, contact, next step and estimated amount.
+     From a deal you can **Create quotation** or **Mark lost** with a reason.
+   - **CRM › Activities:** tasks, calls and meetings, grouped as overdue, today, upcoming and done. Completing one
+     records the outcome and can book the next follow-up.
+   - The lead, deal and customer screens each show the activity timeline.
+   - **CRM › CRM Reports:** leads by source, lead funnel, pipeline by stage, lost reasons, results by
+     salesperson, and deals with no follow-up.
+   - **CRM home** has cards for open leads, pipeline, overdue follow-ups and deals closing this month.
+5. **Units without a code, plus compound units.** **Masters › Units of Measure** asks only for the unit and a
+   description.
+   - **New compound unit** picks the first unit and the second unit from the existing units, with a factor,
+     for example DZN of 12 PCS.
+   - When an item is given a pack, the factor fills in from the compound unit (chains work too).
+6. **Menu order:** Masters, Transactions, Reports, Settings.
 
 ## AI demo script (5 minutes)
 

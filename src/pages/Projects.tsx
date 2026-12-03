@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Plus, FolderKanban, Clock, Receipt, AlertTriangle, Wrench, ShieldCheck, Copy, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useApp } from '../lib/store'
-import { projectSummary, setTaskStatus, slaDue, assignShift, copyWeek, weekStart, SHIFT_TYPES, hourlyCost } from '../lib/projects'
+import { addTask, projectSummary, setTaskStatus, slaDue, assignShift, copyWeek, weekStart, SHIFT_TYPES, hourlyCost } from '../lib/projects'
 import { DataTable, type Row } from '../components/DataTable'
-import { Btn, PageHeader, StatusBadge, EmptyState, Field } from '../components/ui'
+import { Btn, PageHeader, StatusBadge, EmptyState, Field, Section } from '../components/ui'
 import { Kpi } from '../components/Kpi'
 import { DemoScope } from './Finance'
 import { addDays, fmtAEDShort, fmtDate, today, cx } from '../lib/util'
@@ -49,9 +49,23 @@ export function TasksPage() {
   const emp = (id?: string) => idx.data.employees.find(e => e.id === id)?.name ?? 'Unassigned'
   const hours = (id: string) => (idx.data.timesheets ?? []).filter(t => t.taskId === id).reduce((s, t) => s + t.hours, 0)
   const t0 = today()
+  const openProjects = (idx.data.projects ?? []).filter(p => p.status === 'Open')
+  const [nt, setNt] = useState<null | { projectId: string; title: string; empId: string; due: string; est: string }>(null)
+  const addNew = () => { if (nt && act(d => addTask(d, { projectId: nt.projectId, title: nt.title, empId: nt.empId || undefined, due: nt.due, estHours: Number(nt.est) || 0 }, user.id), 'Task added.')) setNt(null) }
   return (
     <div>
-      <PageHeader title="Tasks" subtitle={<span className="muted">Work on open projects, by status. Move a card when the work moves.</span>} />
+      <PageHeader title="Tasks" subtitle={<span className="muted">Work on open projects, by status. Move a card when the work moves.</span>}
+        actions={<Btn perm={['projects', 'create']} variant="primary" icon={<Plus size={16} />} disabled={!openProjects.length} onClick={() => setNt({ projectId: openProjects[0]?.id ?? '', title: '', empId: '', due: addDays(t0, 7), est: '' })} data-testid="task-new">New task</Btn>} />
+      {nt && <Section title="New task" className="card pad">
+        <div className="form-grid">
+          <Field label="Project"><select value={nt.projectId} onChange={e => setNt({ ...nt, projectId: e.target.value })} data-testid="nt-project">{openProjects.map(p => <option key={p.id} value={p.id}>{p.no} · {p.name}</option>)}</select></Field>
+          <Field label="Task" wide><input value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} placeholder="e.g. Second-fix wiring, block B" data-testid="nt-title" /></Field>
+          <Field label="Assigned to"><select value={nt.empId} onChange={e => setNt({ ...nt, empId: e.target.value })}><option value="">Unassigned</option>{idx.data.employees.filter(e => e.status !== 'Left').map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>
+          <Field label="Due"><input type="date" value={nt.due} onChange={e => setNt({ ...nt, due: e.target.value })} /></Field>
+          <Field label="Estimated hours"><input type="number" min={0} value={nt.est} onChange={e => setNt({ ...nt, est: e.target.value })} /></Field>
+        </div>
+        <div className="inline-form"><Btn variant="primary" onClick={addNew} data-testid="nt-save">Add task</Btn><Btn variant="ghost" onClick={() => setNt(null)}>Cancel</Btn></div>
+      </Section>}
       <div className="kanban" data-testid="task-board">
         {cols.map(c => <div key={c} className="kanban-col"><h4>{c} <span className="muted">{tasks.filter(t => t.status === c).length}</span></h4>
           {tasks.filter(t => t.status === c).sort((a, b) => a.due.localeCompare(b.due)).map(t => {

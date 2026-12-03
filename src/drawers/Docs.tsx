@@ -393,13 +393,15 @@ export function POView({ id }: { id: string }) {
 }
 
 /* =================== SALES ORDER =================== */
-export function SONew() {
+/** A sales order, or (direct) a sales invoice: the order is confirmed and delivered in one step, so stock is issued and the tax invoice raised at once. */
+export function SONew({ direct, customerId: preCust }: { direct?: boolean; customerId?: string } = {}) {
   const { idx, prefs, act, openDrawer, user } = useApp()
   const st = useStock()
   const d = idx.data
   const ctl = controlsOf(d)
-  const [customerId, setCust] = useState('')
-  const [salesmanId, setSalesman] = useState('')
+  const [customerId, setCust] = useState(preCust ?? '')
+  const [salesmanId, setSalesman] = useState(preCust ? salesmanForCustomer(d, preCust) ?? '' : '')
+  const [invDate, setInvDate] = useState(today())
   const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : d.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
   const [discount, setDiscount] = useState('')
@@ -414,7 +416,15 @@ export function SONew() {
   const exposure = customerId ? customerExposure(d, customerId) : 0
   const limit = cust?.creditLimit ?? 0
   const over = limit > 0 && exposure + net * (1 + VAT_RATE) > limit + 0.005
-  const save = () => { let id = '', held = false; if (act(dd => { const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id }); id = so.id; held = so.status === 'On credit hold'; audit(dd, user.id, so.id, so.no, 'Created', salesmanName(dd, so.salesmanId) ? `Salesman ${salesmanName(dd, so.salesmanId)}` : undefined) }, () => held ? 'Sales order saved on credit hold. Finance has been asked to release it.' : 'Sales order confirmed. Stock is reserved until delivery.')) openDrawer({ kind: 'so', id }, true) }
+  const save = () => {
+    let id = '', held = false, invId = '', invNo = ''
+    const ok = act(dd => {
+      const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id, ...(direct ? { date: invDate } : {}) }); id = so.id; held = so.status === 'On credit hold'
+      audit(dd, user.id, so.id, so.no, direct ? 'Created for a direct invoice' : 'Created', salesmanName(dd, so.salesmanId) ? `Salesman ${salesmanName(dd, so.salesmanId)}` : undefined)
+      if (direct && !held) { const inv = deliverSO(dd, so.id, invDate); invId = inv.id; invNo = inv.no; audit(dd, user.id, inv.id, inv.no, 'Direct sales invoice', `${so.no} delivered in the same step`) }
+    }, () => held ? (direct ? 'Over the credit controls: saved as a sales order on credit hold. Deliver it once Finance releases it.' : 'Sales order saved on credit hold. Finance has been asked to release it.') : direct ? `Sales invoice ${invNo} raised. Stock issued and the sale posted.` : 'Sales order confirmed. Stock is reserved until delivery.')
+    if (ok) openDrawer(invId ? { kind: 'invoice', id: invId } : { kind: 'so', id }, true)
+  }
   const checks = (sku: string, qty: number) => {
     const l = lines.find(x => x.sku === sku), it = idx.items.get(sku)
     const unitNet = (l?.amount ?? 0) * (1 - (l?.disc ?? 0) / 100) * factor
@@ -427,8 +437,9 @@ export function SONew() {
     </div>
   }
   return (
-    <Drawer wide title="New sales order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid="so-save">Confirm sales order</Btn></Actions>}>
+    <Drawer wide title={direct ? 'New sales invoice' : 'New sales order'} subtitle={direct ? <>Bill and deliver in one step: stock leaves the warehouse and the tax invoice is posted. <ScopeLine /></> : <ScopeLine />} footer={<Actions><Btn perm={['sales', 'create']} variant="primary" onClick={save} data-testid={direct ? 'inv-save' : 'so-save'}>{direct ? 'Post sales invoice' : 'Confirm sales order'}</Btn></Actions>}>
       <div className="form-grid">
+        {direct && <Field label="Invoice date"><input type="date" value={invDate} onChange={e => setInvDate(e.target.value)} data-testid="inv-date" /></Field>}
         <Field label="Customer"><MasterSelect kind="customer" value={customerId} onChange={pickCustomer} testid="so-customer"><option value="">Choose customer…</option>{d.customers.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage !== 'Customer' ? ` (${c.stage})` : ''}</option>)}</MasterSelect></Field>
         <WhSelect label="Ship from" value={wh} onChange={setWh} testid="so-wh" />
         <Field label="Salesman" hint="From the customer; change it if someone else made the sale"><select value={salesmanId} onChange={e => setSalesman(e.target.value)} data-testid="so-salesman"><option value="">Not tagged</option>{salesmenOf(d).filter(s => s.active || s.id === salesmanId).map(s => <option key={s.id} value={s.id}>{s.name} · {s.area}</option>)}</select></Field>

@@ -2,27 +2,64 @@ import type { Data, Item, ItemUnit } from './types'
 import { PostingError } from './engine'
 
 /** Units master: the codes items can be counted in. `whole` units cannot be split (no 2.5 PCS). */
-export interface UnitDef { code: string; name: string; whole: boolean }
+export interface UnitDef {
+  code: string; name: string; whole: boolean
+  /** A compound unit (Tally style): one `first` unit holds `factor` of the `second` unit, e.g. BOX of 12 PCS. Both are existing units. */
+  compound?: { first: string; factor: number; second: string }
+}
 
 export const DEFAULT_UNITS: UnitDef[] = [
+  // simple units
   { code: 'PCS', name: 'Pieces', whole: true }, { code: 'BOX', name: 'Box', whole: true }, { code: 'CTN', name: 'Carton', whole: true },
   { code: 'PKT', name: 'Packet', whole: true }, { code: 'DZN', name: 'Dozen', whole: true }, { code: 'SET', name: 'Set', whole: true },
   { code: 'PLT', name: 'Pallet', whole: true }, { code: 'ROLL', name: 'Roll', whole: true }, { code: 'LEN', name: 'Length', whole: true },
   { code: 'MTR', name: 'Metre', whole: false }, { code: 'KG', name: 'Kilogram', whole: false }, { code: 'LTR', name: 'Litre', whole: false },
 ]
+/** Sample compound units: a dozen is 12 pieces, a cable roll is 100 metres, a pallet holds 40 cartons. */
+export const DEFAULT_COMPOUNDS = [{ first: 'DZN', factor: 12, second: 'PCS' }, { first: 'ROLL', factor: 100, second: 'MTR' }, { first: 'PLT', factor: 40, second: 'CTN' }]
 const fail = (m: string): never => { throw new PostingError(m) }
 const r4 = (n: number) => Math.round(n * 10000) / 10000
 
 export const unitList = (d: Data) => d.units ?? DEFAULT_UNITS
 export const unitDef = (d: Data, code: string) => unitList(d).find(u => u.code === code)
 
-export function addUnit(d: Data, u: { code: string; name: string; whole: boolean }) {
+/** A simple unit: just its name as printed on documents (BOX, CTN, KG), and an optional longer description. */
+export function addUnit(d: Data, u: { code: string; name?: string; whole: boolean }) {
   const code = u.code.trim().toUpperCase()
-  if (!/^[A-Z0-9]{1,6}$/.test(code)) fail('Use a short code of up to 6 letters or digits, such as BOX or CTN.')
-  if (!u.name.trim()) fail('Give the unit a name, such as Carton.')
+  if (!code) fail('Enter the unit, such as BOX, CTN or KG.')
+  if (!/^[A-Z0-9.]{1,8}$/.test(code)) fail('Keep the unit short, up to 8 letters or digits with no spaces, such as BOX, CTN or SQM. Put the full name in the description.')
   if (unitList(d).some(x => x.code === code)) fail(`Unit ${code} already exists.`)
-  d.units = [...unitList(d), { code, name: u.name.trim(), whole: u.whole }]
+  d.units = [...unitList(d), { code, name: u.name?.trim() || code, whole: u.whole }]
   return code
+}
+export const simpleUnits = (d: Data) => unitList(d).filter(u => !u.compound)
+export const compoundUnits = (d: Data) => unitList(d).filter(u => !!u.compound)
+export const compoundName = (c: { first: string; factor: number; second: string }) => `${c.first} of ${c.factor} ${c.second}`
+/** A compound unit made of two existing units, e.g. first BOX, factor 12, second PCS: "BOX of 12 PCS". */
+export function addCompoundUnit(d: Data, c: { first: string; factor: number; second: string }) {
+  const first = simpleUnits(d).find(u => u.code === c.first) ?? fail('Choose the first (bigger) unit from the list.')
+  const second = simpleUnits(d).find(u => u.code === c.second) ?? fail('Choose the second (smaller) unit from the list.')
+  if (first.code === second.code) fail('The two units must be different, such as BOX of 12 PCS.')
+  if (!(c.factor > 1)) fail(`Enter how many ${second.code} make one ${first.code}: a number above 1.`)
+  if (second.whole && !Number.isInteger(c.factor)) fail(`${second.code} is counted in whole units, so one ${first.code} must hold a whole number of them.`)
+  const code = compoundName({ first: first.code, factor: c.factor, second: second.code })
+  if (unitList(d).some(x => x.code === code)) fail(`${code} already exists.`)
+  if (compoundUnits(d).some(x => x.compound!.first === first.code && x.compound!.second === second.code)) fail(`${first.code} is already set as a compound of ${second.code}. Each pair can have one conversion.`)
+  if (resolveFactor(d, second.code, first.code)) fail(`${second.code} is already made of ${first.code}; the conversion cannot go both ways.`)
+  d.units = [...unitList(d), { code, name: `${first.name} of ${c.factor} ${second.name}`, whole: first.whole, compound: { first: first.code, factor: c.factor, second: second.code } }]
+  return code
+}
+/** How many `base` units one `unit` holds, following compound units (BOX of 12 PCS, CTN of 10 BOX → CTN = 120 PCS). Undefined when no chain links them. */
+export function resolveFactor(d: Data, unit: string, base: string, seen = new Set<string>()): number | undefined {
+  if (unit === base) return 1
+  if (seen.has(unit)) return undefined
+  seen.add(unit)
+  for (const c of compoundUnits(d)) {
+    if (c.compound!.first !== unit) continue
+    const rest = resolveFactor(d, c.compound!.second, base, seen)
+    if (rest) return c.compound!.factor * rest
+  }
+  return undefined
 }
 
 /** Every unit of an item, smallest (the stock unit, factor 1) first. */
@@ -111,6 +148,7 @@ export function nestedLabel(it: Item, u: ItemUnit) {
 /** Sample data: bulbs bought by the carton and sold by the box, sockets bought by the carton, sealant by the box. */
 export function seedUnits(d: Data) {
   d.units = [...DEFAULT_UNITS]
+  for (const c of DEFAULT_COMPOUNDS) addCompoundUnit(d, c)
   const it = (sku: string) => d.items.find(i => i.sku === sku)
   const blb = it('BLB-09')
   if (blb) { blb.uoms = [{ uom: 'BOX', factor: 24, barcode: '100010-24', price: 204 }, { uom: 'CTN', factor: 240, barcode: '100010-240', price: 1944 }]; blb.buyUom = 'CTN'; blb.sellUom = 'BOX' }

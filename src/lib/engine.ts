@@ -458,17 +458,21 @@ export function postOpening(d: Data, date: string, lines: { sku: string; wh: str
 export const UOMS: Uom[] = ['PCS', 'ROLL', 'LEN', 'BOX']
 
 /* ---------------- sales pipeline ---------------- */
-export const dealValue = (d: Deal) => round2(d.lines.reduce((s, l) => s + l.qty * l.price, 0))
-export function createDeal(d: Data, p: { title: string; customerId: string; owner: string; stage?: DealStage; expectedClose: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string }): Deal {
+/** A deal's value: its item lines when it has them, otherwise the estimated amount. */
+export const dealValue = (d: Deal) => (d.lines.length ? round2(d.lines.reduce((s, l) => s + l.qty * l.price, 0)) : round2(d.amount ?? 0))
+export function createDeal(d: Data, p: { title: string; customerId: string; owner: string; stage?: DealStage; expectedClose: string; wh: string; lines: { sku: string; qty: number; price: number }[]; date?: string; amount?: number; source?: string; leadId?: string; contactId?: string; nextStep?: string }): Deal {
   dRef = d
   if (!p.title.trim()) fail('Give the deal a short title.')
   if (!d.customers.find(c => c.id === p.customerId)) fail('Choose a customer or lead.')
   whName(d, p.wh)
-  const lines = cleanLines(p.lines)
+  // a deal may start with just an estimated amount; item lines can be added when it is quoted
+  const lines = p.lines.some(l => l.sku && l.qty > 0) || !(p.amount && p.amount > 0) ? cleanLines(p.lines) : []
+  if (!lines.length && !(p.amount && p.amount > 0)) fail('Add item lines or an estimated amount.')
   for (const l of lines) if (!(l.price > 0)) fail(`Enter a price for ${l.sku}.`)
   const date = p.date ?? today()
   const deal: Deal = { id: uid('deal'), no: nextNo(d, 'DL'), title: p.title.trim(), customerId: p.customerId, owner: p.owner || 'Unassigned', stage: p.stage ?? 'Lead',
-    created: date, expectedClose: p.expectedClose || addDays(date, 30), wh: p.wh, lines: lines.map(l => ({ ...l, price: round4(l.price) })), history: [{ date, stage: p.stage ?? 'Lead' }] }
+    created: date, expectedClose: p.expectedClose || addDays(date, 30), wh: p.wh, lines: lines.map(l => ({ ...l, price: round4(l.price) })), history: [{ date, stage: p.stage ?? 'Lead' }],
+    ...(!lines.length ? { amount: round2(p.amount ?? 0) } : {}), ...(p.source ? { source: p.source } : {}), ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.contactId ? { contactId: p.contactId } : {}), ...(p.nextStep ? { nextStep: p.nextStep } : {}) }
   d.deals.push(deal)
   return deal
 }
@@ -486,6 +490,7 @@ export function convertDeal(d: Data, id: string): SalesOrder {
   const deal = d.deals.find(x => x.id === id) ?? fail('Deal not found.')
   if (deal.soId) fail(`${deal.no} has already been converted. Duplicate sales order was blocked.`)
   if (deal.stage !== 'Won') fail('Move the deal to Won before creating a sales order.')
+  if (!deal.lines.length) fail(`${deal.no} has no item lines yet. Prepare a quotation from it, or add the items, before creating the sales order.`)
   const so = createSO(d, { customerId: deal.customerId, wh: deal.wh, lines: deal.lines, by: deal.owner })
   deal.soId = so.id
   const c = d.customers.find(x => x.id === deal.customerId)

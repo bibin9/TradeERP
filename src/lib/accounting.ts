@@ -1,7 +1,7 @@
 /* Double-entry ledger for the demo. Every entry is derived from the posted records, so the books always tie to the documents.
    Demo scope: simplified UAE VAT at 5%; foreign-currency documents are kept in AED at their own rate. */
 import { fxTag } from './currency'
-import type { Account, Bill, Data, Payment } from './types'
+import type { Account, Bill, Data, Invoice, Payment } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
 import { ADV_ACC, termsOnCreate } from './terms'
@@ -422,6 +422,24 @@ export function receiveCustomer(d: Data, invoiceId: string, amount: number, bank
   return pay
 }
 export const recordPayment = (d: Data, invoiceId: string, amount: number) => receiveCustomer(d, invoiceId, amount)
+/** One customer receipt allocated over several invoices: the ones ticked, or the oldest first. */
+export function receiveFromCustomer(d: Data, p: { customerId: string; amount: number; bankAccount: string; date?: string; ref?: string; invoiceIds?: string[] }): Payment {
+  const date = p.date ?? today()
+  bankOk(d, p.bankAccount)
+  assertVatOpen(d, date, 'The receipt')
+  if (!d.customers.some(c => c.id === p.customerId)) fail('Choose the customer.')
+  if (!(p.amount > 0)) fail('Enter the amount received.')
+  const due = (i: Invoice) => round2(i.total - i.paid - (i.credits ?? 0))
+  const open = d.invoices.filter(i => i.customerId === p.customerId && !i.fx && due(i) > 0.005 && (!p.invoiceIds?.length || p.invoiceIds.includes(i.id))).sort((a, b) => a.date.localeCompare(b.date) || a.no.localeCompare(b.no))
+  if (!open.length) fail('This customer has no unpaid AED invoices to receive against.')
+  const total = round2(open.reduce((s, i) => s + due(i), 0))
+  if (p.amount > total + 0.001) fail(`That is more than the AED ${total.toFixed(2)} due on the ${p.invoiceIds?.length ? 'invoices ticked' : 'open invoices'}.`)
+  let left = round2(p.amount); const allocations: Payment['allocations'] = []
+  for (const i of open) { if (left <= 0) break; const a = Math.min(left, due(i)); i.paid = round2(i.paid + a); left = round2(left - a); allocations.push({ docId: i.id, amount: round2(a) }) }
+  const pay: Payment = { id: uid('rcpt'), no: nextNo(d, 'RV'), date, kind: 'receipt', partyId: p.customerId, bankAccount: p.bankAccount, amount: round2(p.amount), ref: p.ref?.trim() || allocations.map(a => d.invoices.find(i => i.id === a.docId)?.no).join(', '), allocations }
+  d.payments.push(pay)
+  return pay
+}
 
 /* ---------------- manual journals and bank reconciliation ---------------- */
 export function addJournal(d: Data, p: { date: string; memo: string; lines: { account: string; debit: number; credit: number }[]; costCentre?: string }, auto = false) {

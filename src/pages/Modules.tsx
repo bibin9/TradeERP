@@ -24,7 +24,7 @@ import { RemindersPage } from './Reminders'
 import { CommissionsPage } from './Commissions'
 import { PickListsPage } from './Picking'
 import { SubcontractingPage } from './Subcontracting'
-import { ContactsPage, CampaignsPage } from './Crm'
+import { ContactsPage, CampaignsPage, LeadsPage, ActivitiesPage, CrmReportsPage } from './Crm'
 import { RecruitmentPage, AppraisalsPage } from './Talent'
 import { SupplierAdvancesPage, PaymentTermsPage } from './Terms'
 import { CheckinPage } from './Checkin'
@@ -155,7 +155,8 @@ function GoodsReceipts() {
   const scope = useWhScope()
   const rows: Row[] = idx.data.pos.filter(p => scope.has(p.wh)).flatMap(p => p.receipts.map(r => ({ _id: r.id, _po: p.id, no: r.no, date: r.date, po: p.no, supplier: idx.suppliers.get(p.supplierId)?.name, wh: idx.whs.get(p.wh)?.name, lines: r.lines.map(l => `${l.qty} × ${l.sku}`).join(', '),
     value: r.lines.reduce((s, l) => s + l.qty * (p.lines.find(x => x.sku === l.sku)?.cost ?? 0), 0) }))).sort((a, b) => b.date.localeCompare(a.date))
-  return <ListPage title="Goods Receipts" sub="Every receipt posted against a purchase order." rows={rows} onRow={r => openDrawer({ kind: 'po', id: r._po })}
+  return <ListPage title="Goods Receipts" sub="Every receipt posted against a purchase order. New goods receipt picks the order the goods came in on." rows={rows} onRow={r => openDrawer({ kind: 'po', id: r._po })}
+    actions={<Btn perm={['procurement', 'post']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'doc-pick', for: 'grn' })} data-testid="grn-new">New goods receipt</Btn>}
     cols={[{ key: 'no', label: 'GRN' }, { key: 'date', label: 'Received', type: 'date' }, { key: 'po', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'wh', label: 'Warehouse' }, { key: 'lines', label: 'Lines' }, { key: 'value', label: 'Net value', type: 'aed', total: true }]} />
 }
 
@@ -195,7 +196,8 @@ function PurchaseReturns() {
   const rows: Row[] = [...idx.data.purchaseReturns].reverse().filter(r => scope.has(r.wh)).map(r => ({
     _id: r.id, no: r.no, dn: r.debitNoteNo, date: r.date, po: idx.data.pos.find(p => p.id === r.poId)?.no, supplier: idx.suppliers.get(r.supplierId)?.name, reason: r.reason,
     lines: r.lines.map(l => `${l.qty} × ${l.sku}`).join(', '), total: r.total, treatment: r.mode === 'debit-note' ? 'Set off against bill' : r.billId ? 'Deducted on bill' : 'Off next bill' }))
-  return <ListPage title="Purchase Returns" sub="Goods sent back to suppliers, each with a debit note. Start a return from the purchase order." rows={rows} onRow={r => openDrawer({ kind: 'prn', id: r._id })}
+  return <ListPage title="Purchase Returns" sub="Goods sent back to suppliers, each with a debit note. Start one with New purchase return, or from the purchase order." rows={rows} onRow={r => openDrawer({ kind: 'prn', id: r._id })}
+    actions={<Btn perm={['procurement', 'post']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'doc-pick', for: 'prn' })} data-testid="prn-new">New purchase return</Btn>}
     cols={[{ key: 'no', label: 'Return' }, { key: 'dn', label: 'Debit note' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'po', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'lines', label: 'Items' }, { key: 'reason', label: 'Reason' },
       { key: 'total', label: 'Debit note total', type: 'aed', total: true }, { key: 'treatment', label: 'Treatment' }]} />
 }
@@ -246,7 +248,8 @@ function Invoices() {
   const { idx, openDrawer, prefs } = useApp()
   const rows: Row[] = [...idx.data.invoices].reverse().filter(i => prefs.branch === 'all' || i.branchId === prefs.branch).map(i => ({ _id: i.id, no: i.no, date: i.date, due: i.dueDate, customer: idx.customers.get(i.customerId)?.name, branch: idx.branches.get(i.branchId)?.name, total: i.total, balance: invoiceBalance(i),
     status: invoiceStatus(i) }))
-  return <ListPage title="Invoices" sub="Seeded and delivery-generated invoices. Values include 5% VAT (demo scope)." rows={rows} onRow={r => openDrawer({ kind: 'invoice', id: r._id })}
+  return <ListPage title="Invoices" sub="Sales invoices: raised directly with New invoice (stock issued at once) or from a sales order's delivery. Values include 5% VAT (demo scope)." rows={rows} onRow={r => openDrawer({ kind: 'invoice', id: r._id })}
+    actions={<><Btn perm={['finance', 'post']} icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'receipt-new' })}>Receive payment</Btn><Btn perm={['sales', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'invoice-new' })} data-testid="inv-new">New invoice</Btn></>}
     cols={[{ key: 'no', label: 'Invoice' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'due', label: 'Due', type: 'date' }, { key: 'customer', label: 'Customer' }, { key: 'branch', label: 'Branch' }, { key: 'total', label: 'Total', type: 'aed', total: true }, { key: 'balance', label: 'Balance', type: 'aed', total: true }, { key: 'status', label: 'Status', render: r => <StatusBadge status={r.status} /> }]} />
 }
 
@@ -404,6 +407,9 @@ export function ModulePage({ route }: { route: Route }) {
     case 'crm/customers': return <Parties type="customers" />
     case 'crm/suppliers': return <Parties type="suppliers" />
     case 'crm/contacts': return <ContactsPage />
+    case 'crm/leads': return <LeadsPage />
+    case 'crm/activities': return <ActivitiesPage />
+    case 'crm/reports': return <CrmReportsPage />
     case 'crm/campaigns': return <CampaignsPage />
     case 'branches/locations': return <Locations />
     default: return <EmptyState title="Page not found">Pick a page from the menu.</EmptyState>

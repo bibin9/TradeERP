@@ -38,6 +38,7 @@ export function TransactionsHub({ group }: { group?: string }) {
               <button className="ms-open" onClick={() => navigate({ module: x.module, page: x.page })} data-testid={`tx-open-${x.id}`}><b>{x.label}</b>{x.count && <span className="ws-count">{x.count(data)}</span>}<ArrowRight size={14} aria-hidden /></button>
               <p className="small muted">{x.blurb}</p>
               {x.create && can(x.create.perm[0], x.create.perm[1]) && <button className="link small" onClick={() => openDrawer(x.create!.spec)} data-testid={`tx-new-${x.id}`}><Plus size={13} /> {x.create.label ?? 'New'}</button>}
+              {!x.create && x.start && can(x.start.perm[0], x.start.perm[1]) && <button className="link small" onClick={() => navigate({ module: x.module, page: x.page })} data-testid={`tx-new-${x.id}`}><Plus size={13} /> {x.start.label}</button>}
             </div>)}
           </div>
         </Section>) })}
@@ -186,7 +187,7 @@ export function LastRatesPage({ kind }: { kind: 'customer' | 'supplier' }) {
 }
 
 /* =================== Opening stock =================== */
-interface OLine extends Omit<OpeningLine, 'qty' | 'cost'> { qty: string; cost: string }
+interface OLine extends Omit<OpeningLine, 'qty' | 'cost'> { qty: string; cost: string; value?: string }
 export function OpeningStockPage() {
   const { idx, act, user, busy, openDrawer } = useApp()
   const d = idx.data
@@ -204,7 +205,7 @@ export function OpeningStockPage() {
   const fill = () => { const skus = d.items.filter(i => !i.hasVariants && !(idx.balance.get(key(i.sku, wh)) ?? 0)); setLines(ls => [...ls, ...skus.slice(0, 12).map(it => ({ sku: it.sku, wh, qty: '', cost: String(it.cost), batch: it.batchTracked ? '' : undefined }))]) }
   return (
     <div>
-      <PageHeader title="Opening Stock" subtitle={<span className="muted">Bring in stock on hand when you start: quantity and valuation rate by location, with the batch (lot) and expiry for batch-tracked items. Posting debits Inventory and credits Opening Balance Equity.</span>}
+      <PageHeader title="Opening Stock" subtitle={<span className="muted">Bring in stock on hand when you start: the quantity and value of each item by location (enter the rate or the total value; the other is worked out), with the batch (lot) and expiry for batch-tracked items. Posting debits Inventory and credits Opening Balance Equity.</span>}
         actions={<Btn perm={['inventory', 'post']} variant="primary" icon={<PackagePlus size={16} />} disabled={busy || !lines.some(l => Number(l.qty) > 0)} onClick={save} data-testid="os-post">Post opening stock{value ? ` · ${fmtAED(value)}` : ''}</Btn>} />
       <div className="toolbar slim">
         <label className="tf"><span>Opening date</span><input type="date" value={date} onChange={e => setDate(e.target.value)} data-testid="os-date" /></label>
@@ -212,16 +213,17 @@ export function OpeningStockPage() {
         <label className="tf"><span>Add item</span><MasterSelect kind="item" value={pick} onChange={v => { add(v); setPick('') }} testid="os-add"><option value="">Choose item…</option>{d.items.filter(i => !i.hasVariants).map(i => <option key={i.sku} value={i.sku}>{i.sku} · {i.name}{i.batchTracked ? ' (batch)' : ''}</option>)}</MasterSelect></label>
         <Btn size="sm" onClick={fill}>Add items with no stock here</Btn>
       </div>
-      <div className="card table-card"><table className="dt line-table" data-testid="os-lines"><thead><tr><th>Item</th><th>Location</th><th>Batch no.</th><th>Expiry</th><th className="num">Quantity</th><th className="num">Rate (AED)</th><th className="num">Value</th><th aria-label="Remove" /></tr></thead><tbody>
+      <div className="card table-card"><table className="dt line-table" data-testid="os-lines"><thead><tr><th>Item</th><th>Location</th><th>Batch no.</th><th>Expiry</th><th className="num">Quantity</th><th className="num">Rate (AED)</th><th className="num">Value (AED)</th><th aria-label="Remove" /></tr></thead><tbody>
         {!lines.length && <tr><td colSpan={8} className="empty-cell">No lines yet. Pick an item above. Add the same item again for another location or batch.</td></tr>}
         {lines.map((l, i) => { const it = idx.items.get(l.sku)!; return <tr key={i}>
           <td><b>{l.sku}</b> <span className="muted">{it.name}</span>{it.batchTracked && <div className="muted small">Batch tracked{it.shelfLifeDays ? ` · ${it.shelfLifeDays} days shelf life` : ''}</div>}</td>
           <td><select value={l.wh} onChange={e => set(i, { wh: e.target.value })} aria-label={`Location for ${l.sku}`}>{d.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></td>
           <td>{it.batchTracked ? <input value={l.batch ?? ''} onChange={e => set(i, { batch: e.target.value })} placeholder="e.g. LOT-2411" aria-label={`Batch for ${l.sku}`} data-testid={`os-batch-${i}`} /> : <span className="muted">—</span>}</td>
           <td>{it.batchTracked ? <input type="date" value={l.expiry ?? ''} onChange={e => set(i, { expiry: e.target.value || undefined })} aria-label={`Expiry for ${l.sku}`} /> : <span className="muted">—</span>}</td>
-          <td className="num"><input type="number" min={0} className="amt" value={l.qty} onChange={e => set(i, { qty: e.target.value })} aria-label={`Quantity for ${l.sku}`} data-testid={`os-qty-${i}`} /> <span className="muted small">{it.uom}</span></td>
-          <td className="num"><input type="number" min={0} step={0.01} className="amt" value={l.cost} onChange={e => set(i, { cost: e.target.value })} aria-label={`Rate for ${l.sku}`} data-testid={`os-cost-${i}`} /></td>
-          <td className="num">{fmtAED((Number(l.qty) || 0) * (Number(l.cost) || 0))}</td>
+          <td className="num"><input type="number" min={0} className="amt" value={l.qty} onChange={e => set(i, { qty: e.target.value, ...(l.value && Number(e.target.value) > 0 ? { cost: String(Math.round(Number(l.value) / Number(e.target.value) * 10000) / 10000) } : {}) })} aria-label={`Quantity for ${l.sku}`} data-testid={`os-qty-${i}`} /> <span className="muted small">{it.uom}</span></td>
+          <td className="num"><input type="number" min={0} step={0.01} className="amt" value={l.cost} onChange={e => set(i, { cost: e.target.value, value: undefined })} aria-label={`Rate for ${l.sku}`} data-testid={`os-cost-${i}`} /></td>
+          <td className="num"><input type="number" min={0} step={0.01} className="amt" disabled={!(Number(l.qty) > 0)} value={l.value ?? (Number(l.qty) > 0 && l.cost !== '' ? String(round2(Number(l.qty) * (Number(l.cost) || 0))) : '')} placeholder={Number(l.qty) > 0 ? '0.00' : 'Qty first'}
+            onChange={e => { const q = Number(l.qty) || 0; if (q > 0) set(i, { value: e.target.value, cost: e.target.value === '' ? '' : String(Math.round(Number(e.target.value) / q * 10000) / 10000) }) }} aria-label={`Value for ${l.sku}`} data-testid={`os-value-${i}`} /></td>
           <td><button className="icon-btn" aria-label={`Remove ${l.sku}`} onClick={() => setLines(ls => ls.filter((_, j) => j !== i))}><Trash2 size={15} /></button></td></tr> })}
       </tbody></table></div>
       <div className="ms-two">
