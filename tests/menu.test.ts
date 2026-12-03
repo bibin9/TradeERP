@@ -5,9 +5,9 @@ import { TRANSACTIONS } from '../src/lib/transactions'
 import { MASTERS } from '../src/lib/masters'
 import { LIBRARY } from '../src/reports/builder'
 
-test('simple menu is the default: Reports, Transactions, Masters, Settings', () => {
+test('simple menu is the default: Masters, Transactions, Reports, Settings', () => {
   assert.equal(defaultPrefs().menu, 'simple')
-  assert.deepEqual(menuSections(defaultPrefs()).map(s => s.label), ['Transactions', 'Masters', 'Reports', 'Settings'])
+  assert.deepEqual(menuSections(defaultPrefs()).map(s => s.label), ['Masters', 'Transactions', 'Reports', 'Settings'])
   assert.deepEqual(menuSections({ ...defaultPrefs(), menu: 'full' }), defaultPrefs().sections)
 })
 

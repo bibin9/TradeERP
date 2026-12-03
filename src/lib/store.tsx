@@ -30,7 +30,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
     { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'group', label: 'Group Companies' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'amortization', label: 'Amortization' }, { id: 'period-close', label: 'Period Close' },
     { id: 'currencies', label: 'Currencies & Rates' }, { id: 'fx-revaluation', label: 'Exchange Revaluation' }] },
-  { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'contacts', label: 'Contacts' }, { id: 'campaigns', label: 'Campaigns' }] },
+  { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'leads', label: 'Leads' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'activities', label: 'Activities' }, { id: 'reports', label: 'CRM Reports' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'contacts', label: 'Contacts' }, { id: 'campaigns', label: 'Campaigns' }] },
   { id: 'hr', label: 'HR & Payroll', optional: true, pages: [
     { id: 'home', label: 'HR Home' },
     { id: 'employees', label: 'Employees' }, { id: 'departments', label: 'Departments' }, { id: 'documents', label: 'Visas & Documents' }, { id: 'attendance', label: 'Attendance' }, { id: 'checkins', label: 'Check-in' },
@@ -64,8 +64,8 @@ export function defaultPrefs(): Prefs {
       { id: 'operations', label: 'Operations', modules: ['inventory', 'procurement', 'sales', 'projects', 'manufacturing'] },
       { id: 'money', label: 'Finance & Relationships', modules: ['finance', 'crm'] },
       { id: 'people', label: 'People', modules: ['hr'] },
-      { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
       { id: 'masters', label: 'Masters', modules: ['masters'] },
+      { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
       { id: 'setup', label: 'Setup', modules: ['branches', 'settings'] },
     ],
     hidden: [], pinned: ['report:low-stock', 'inventory:transfers'], quickCreate: ['transfer', 'po', 'enquiry', 'so', 'item'],
@@ -74,8 +74,8 @@ export function defaultPrefs(): Prefs {
 }
 /** The simple menu: four entries that together reach every screen (see tests/menu.test.ts). */
 export const SIMPLE_SECTIONS: NavSection[] = [
-  { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
   { id: 'masters', label: 'Masters', modules: ['masters'] },
+  { id: 'transactions', label: 'Transactions', modules: ['transactions'] },
   { id: 'insights', label: 'Reports', modules: ['reports'] },
   { id: 'setup', label: 'Settings', modules: ['settings', 'branches'] },
 ]
@@ -92,16 +92,18 @@ export type DrawerSpec = { keep?: boolean } & (
   | { kind: 'item'; sku: string } | { kind: 'item-new'; pick?: string } | { kind: 'item-edit'; sku: string }
   | { kind: 'transfer'; id: string } | { kind: 'transfer-new'; preset?: { sku?: string; toWh?: string; fromWh?: string; qty?: number; reason?: string } }
   | { kind: 'po'; id: string } | { kind: 'po-new'; preset?: { sku?: string; wh?: string; qty?: number } }
-  | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string } }
+  | { kind: 'so'; id: string } | { kind: 'so-new' } | { kind: 'deal'; id: string } | { kind: 'deal-new'; preset?: { stage?: string; customerId?: string } }
   | { kind: 'invoice'; id: string } | { kind: 'srn'; id: string } | { kind: 'srn-new'; invoiceId: string } | { kind: 'refund'; invoiceId: string } | { kind: 'mr'; id: string } | { kind: 'mr-new' } | { kind: 'rfq'; id: string } | { kind: 'rfq-new' } | { kind: 'prn'; id: string } | { kind: 'prn-new'; poId: string } | { kind: 'enquiry'; id: string } | { kind: 'enquiry-new' } | { kind: 'quote-new' } | { kind: 'quote'; id: string }
   | { kind: 'party'; type: 'customers' | 'suppliers'; id: string } | { kind: 'party-new'; type: 'customers' | 'suppliers'; pick?: string } | { kind: 'party-edit'; type: 'customers' | 'suppliers'; id: string }
-  | { kind: 'warehouse-new'; pick?: string } | { kind: 'unit-new'; pick?: string } | { kind: 'branch-new' } | { kind: 'account-new'; pick?: string; type?: import('./types').AccountType; groupId?: string } | { kind: 'account'; code: string } | { kind: 'group'; id?: string; parentId?: string } | { kind: 'opening'; id: string }
+  | { kind: 'warehouse-new'; pick?: string } | { kind: 'unit-new'; pick?: string; compound?: boolean } | { kind: 'branch-new' } | { kind: 'account-new'; pick?: string; type?: import('./types').AccountType; groupId?: string } | { kind: 'account'; code: string } | { kind: 'group'; id?: string; parentId?: string } | { kind: 'opening'; id: string }
   | { kind: 'bill'; id: string } | { kind: 'bill-new'; poId?: string } | { kind: 'payment'; id: string } | { kind: 'supplier-pay'; supplierId?: string; billId?: string }
   | { kind: 'journal'; id: string } | { kind: 'journal-new' } | { kind: 'pdc'; id: string } | { kind: 'ste'; id: string } | { kind: 'ste-new'; purpose: 'Material Issue' | 'Material Receipt' | 'Damage' } | { kind: 'lcv'; id: string } | { kind: 'lcv-new'; receiptNo?: string } | { kind: 'pdc-new'; direction: 'in' | 'out'; partyId?: string }
   | { kind: 'wo'; id: string } | { kind: 'wo-new'; bomId?: string } | { kind: 'bom'; id: string } | { kind: 'bom-new' }
   | { kind: 'project'; id: string } | { kind: 'project-new' } | { kind: 'time-new'; projectId?: string } | { kind: 'service'; id: string } | { kind: 'service-new' }
   | { kind: 'asset'; id: string } | { kind: 'asset-new' } | { kind: 'claim'; id: string } | { kind: 'claim-new' }
-  | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string })
+  | { kind: 'employee'; id: string } | { kind: 'leave-new'; empId?: string } | { kind: 'payroll'; id: string } | { kind: 'payslip'; runId: string; empId: string }
+  | { kind: 'lead'; id: string } | { kind: 'lead-new'; id?: string } | { kind: 'activity-new'; id?: string; type?: import('./crm').ActivityType; related?: { kind: import('./crm').RelatedKind; id: string } }
+  | { kind: 'invoice-new'; customerId?: string } | { kind: 'receipt-new'; customerId?: string } | { kind: 'doc-pick'; for: 'grn' | 'srn' | 'prn' })
 
 export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; columns: string[] | null; sort: SavedView['sort']; groupBy: string; viewId: string | null }
 export interface Toast { id: string; kind: 'ok' | 'err' | 'info'; text: string }
@@ -161,7 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!p.sections.some(x => x.modules.includes('masters'))) { const at = p.sections.findIndex(x => x.id === 'setup'); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'masters', label: 'Masters', modules: ['masters'] }, ...p.sections.slice(i)] }
     // Transactions arrived later: one menu for every entry screen, just before Masters
     if (!p.sections.some(x => x.modules.includes('transactions'))) { const at = p.sections.findIndex(x => x.modules.includes('masters')); const i = at < 0 ? p.sections.length : at; p.sections = [...p.sections.slice(0, i), { id: 'transactions', label: 'Transactions', modules: ['transactions'] }, ...p.sections.slice(i)] }
-    // v4: the menu starts with just Transactions, Masters, Reports and Settings; module menus can be switched back on
+    // v4: the menu starts with just Masters, Transactions, Reports and Settings; module menus can be switched back on
     if ((saved.v ?? 1) < 4) p.menu = 'simple'
     p.v = 4
     // A new browser session starts on the user's default branch; reloads keep the active one.

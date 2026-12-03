@@ -1,5 +1,7 @@
 // Module home pages, after ERPNext's "workspaces": shortcuts with live counts, number cards,
 // one trend chart, and link cards for every screen, report and create action of the module.
+import { crmSummary } from '../lib/crm'
+import { dealValue } from '../lib/engine'
 import { useMemo, type ReactNode } from 'react'
 import { projectSummary, slaDue } from '../lib/projects'
 import { woNeeds, produced } from '../lib/manufacturing'
@@ -114,18 +116,18 @@ function build(m: ModuleId, idx: Index): WS {
     }
     case 'crm': {
       const open = d.deals.filter(x => x.stage !== 'Won' && x.stage !== 'Lost')
-      const decided = d.quotations.filter(q => q.status === 'Accepted' || q.status === 'Declined')
+      const cs = crmSummary(d, t)
       return {
-        blurb: 'Customers, suppliers and the sales pipeline.',
+        blurb: 'Leads, deals, follow-ups, customers and campaigns.',
         cards: [
-          { label: 'Customers', value: n(d.customers.length), sub: `${d.customers.filter(c => (c.stage ?? 'Customer') !== 'Customer').length} leads and prospects`, go: ['crm', 'customers'] },
-          { label: 'Open pipeline', value: fmtAEDShort(open.reduce((s, x) => s + soVal(x.lines), 0)), sub: plural(open.length, 'deal'), go: ['crm', 'pipeline'] },
-          { label: 'Quotation win rate', value: decided.length ? `${Math.round(100 * decided.filter(q => q.status === 'Accepted').length / decided.length)}%` : '—', sub: `${decided.length} decided`, go: ['sales', 'quotations'] },
-          { label: 'Suppliers', value: n(d.suppliers.length), go: ['crm', 'suppliers'] },
+          { label: 'Open leads', value: n(cs.openLeads), sub: `${cs.hotLeads} hot · ${Math.round(cs.conversionRate * 100)}% convert`, go: ['crm', 'leads'] },
+          { label: 'Open pipeline', value: fmtAEDShort(open.reduce((s, x) => s + dealValue(x), 0)), sub: plural(open.length, 'deal'), go: ['crm', 'pipeline'] },
+          { label: 'Follow-ups overdue', value: n(cs.overdue), sub: `${cs.dueToday} due today`, go: ['crm', 'activities'] },
+          { label: 'Closing this month', value: n(cs.closingThisMonth.length), sub: fmtAEDShort(cs.closingThisMonth.reduce((s, x) => s + dealValue(x), 0)), go: ['crm', 'reports'] },
         ],
-        shorts: [{ page: 'pipeline', count: `${open.length} open` }, { page: 'customers' }, { page: 'suppliers' }, { page: 'contacts', count: `${(d.contacts ?? []).length} people` }, { page: 'campaigns', count: `${(d.campaigns ?? []).filter(c => c.start <= t && c.end >= t).length} running` }],
-        chart: { title: 'New enquiries by month', aed: false, data: byMonth(d.enquiries, e => e.date, () => 1) },
-        create: [{ label: 'Customer', spec: { kind: 'party-new', type: 'customers' }, perm: 'crm' }, { label: 'Supplier', spec: { kind: 'party-new', type: 'suppliers' }, perm: 'crm' }, { label: 'Deal', spec: { kind: 'deal-new' }, perm: 'crm' }],
+        shorts: [{ page: 'leads', count: `${cs.openLeads} open` }, { page: 'pipeline', count: `${open.length} open` }, { page: 'activities', count: `${cs.overdue} overdue`, tone: cs.overdue ? 'warn' : undefined }, { page: 'reports' }, { page: 'customers' }, { page: 'contacts', count: `${(d.contacts ?? []).length} people` }, { page: 'campaigns', count: `${(d.campaigns ?? []).filter(c => c.start <= t && c.end >= t).length} running` }, { page: 'suppliers' }],
+        chart: { title: 'New leads by month', aed: false, data: byMonth(d.leads ?? [], l => l.created, () => 1) },
+        create: [{ label: 'Lead', spec: { kind: 'lead-new' }, perm: 'crm' }, { label: 'Deal', spec: { kind: 'deal-new' }, perm: 'crm' }, { label: 'Task, call or meeting', spec: { kind: 'activity-new' }, perm: 'crm' }, { label: 'Customer', spec: { kind: 'party-new', type: 'customers' }, perm: 'crm' }],
       }
     }
     case 'manufacturing': {

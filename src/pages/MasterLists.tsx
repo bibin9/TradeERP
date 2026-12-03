@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { DataTable } from '../components/DataTable'
 import { Btn, PageHeader, Section } from '../components/ui'
-import { nestedLabel, renameEmpClass, renameItemClass, unitList } from '../lib/units'
+import { compoundUnits, nestedLabel, renameEmpClass, renameItemClass, simpleUnits } from '../lib/units'
 
 /** Masters › Units of Measure: the unit codes, and which items are packed in more than one. */
 export function UnitsPage() {
@@ -13,11 +13,16 @@ export function UnitsPage() {
   const multi = d.items.filter(i => i.uoms?.length)
   return (
     <div>
-      <PageHeader title="Units of Measure" subtitle={<span className="muted">The units items are counted in. Every item keeps its stock in its smallest unit (such as PCS); bigger packs such as BOX of 24 or CTN of 240 are set on the item, each with its own barcode and price. Documents can be entered in any of them, or as mixed units like 2 CTN 3 BOX 5 PCS.</span>}
+      <PageHeader title="Units of Measure" subtitle={<span className="muted">The units items are counted in: simple units such as PCS or KG, and compound units made of two of them, such as DZN of 12 PCS. Every item keeps its stock in its smallest unit (such as PCS); bigger packs such as BOX of 24 or CTN of 240 are set on the item, each with its own barcode and price. Documents can be entered in any of them, or as mixed units like 2 CTN 3 BOX 5 PCS.</span>}
         actions={<Btn perm={['inventory', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'unit-new' })} data-testid="unit-new">New unit</Btn>} />
       <Section title="Units">
-        <div data-testid="unit-list"><DataTable compact cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'whole', label: 'Whole units only' }, { key: 'items', label: 'Items using it', type: 'num' }]}
-          rows={unitList(d).map(u => ({ _id: u.code, code: u.code, name: u.name, whole: u.whole ? 'Yes' : 'No, can be split', items: used(u.code) }))} /></div>
+        <div data-testid="unit-list"><DataTable compact cols={[{ key: 'code', label: 'Unit' }, { key: 'name', label: 'Description' }, { key: 'whole', label: 'Whole units only' }, { key: 'items', label: 'Items using it', type: 'num' }]}
+          rows={simpleUnits(d).map(u => ({ _id: u.code, code: u.code, name: u.name === u.code ? '' : u.name, whole: u.whole ? 'Yes' : 'No, can be split', items: used(u.code) }))} /></div>
+      </Section>
+      <Section title="Compound units" actions={<Btn perm={['inventory', 'create']} size="sm" icon={<Plus size={14} />} onClick={() => openDrawer({ kind: 'unit-new', compound: true })} data-testid="cu-new">New compound unit</Btn>}>
+        <p className="small muted">Two existing units joined by a conversion, such as DZN of 12 PCS. When an item counted in the smaller unit is given the bigger one as a pack, the conversion fills in by itself (chains work too: PLT of 40 CTN and CTN of 10 BOX give a pallet of 400 boxes).</p>
+        <div data-testid="cu-list"><DataTable compact cols={[{ key: 'code', label: 'Compound unit' }, { key: 'first', label: 'First unit' }, { key: 'factor', label: 'Conversion', type: 'num' }, { key: 'second', label: 'Second unit' }]}
+          rows={compoundUnits(d).map(u => ({ _id: u.code, code: u.code, first: u.compound!.first, factor: u.compound!.factor, second: u.compound!.second }))} empty="No compound units yet." /></div>
       </Section>
       <Section title="Items packed in more than one unit">
         <div data-testid="unit-items"><DataTable compact cols={[{ key: 'sku', label: 'Item' }, { key: 'name', label: 'Name' }, { key: 'base', label: 'Stock unit' }, { key: 'packs', label: 'Packs' }, { key: 'buy', label: 'Buy in' }, { key: 'sell', label: 'Sell in' }]}

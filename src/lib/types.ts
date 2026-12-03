@@ -211,6 +211,7 @@ export interface Data {
   bankFeed?: import('./cashai').FeedLine[]
   reminders?: import('./reminders').Reminder[]
   units?: import('./units').UnitDef[]; contacts?: import('./crm').Contact[]; campaigns?: import('./crm').Campaign[]
+  leads?: import('./crm').Lead[]; activities?: import('./crm').Activity[]
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
   checkins?: import('./checkin').Checkin[]
@@ -347,7 +348,7 @@ export interface Prefs {
   defaultBranch: string; landing: ModuleId; sidebarCollapsed: boolean; presentation: boolean
   branch: string; warehouse: string; demoGuide: boolean; navLayout: 'sidebar' | 'top'; currentUser: string; v?: number; dark?: boolean
   lang?: 'en' | 'ar'; density?: 'comfortable' | 'compact'; tourDone?: boolean
-  /** simple (default): only Transactions, Masters, Reports and Settings in the menu, which together reach every screen. full: every module's own menu too. */
+  /** simple (default): only Masters, Transactions, Reports and Settings in the menu, which together reach every screen. full: every module's own menu too. */
   menu?: 'simple' | 'full'
 }
 
@@ -370,6 +371,9 @@ export interface Deal {
   created: string; expectedClose: string; wh: string
   lines: ({ sku: string; qty: number; price: number } & LineUnit)[]
   soId?: string; history: { date: string; stage: DealStage }[]
+  /** CRM: an estimated amount when no item lines are known yet, where the deal came from, the lead it was converted from,
+   *  the main contact, the quotation made from it and why it was lost. */
+  amount?: number; source?: string; leadId?: string; contactId?: string; quoteId?: string; lostReason?: string; nextStep?: string
 }
 
 export interface CompanyProfile {

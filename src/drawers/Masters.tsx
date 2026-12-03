@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { CustomFieldsSection } from '../components/Customize'
 import { CURRENCIES } from '../lib/currency'
 import { useApp } from '../lib/store'
-import { addBranch, addItem, addParty, addWarehouse, customerExposure, invoiceBalance, updateItem, updateParty } from '../lib/engine'
-import { addUnit, saveItemUnits, unitList } from '../lib/units'
+import { addBranch, addItem, addParty, addWarehouse, customerExposure, dealValue, invoiceBalance, updateItem, updateParty } from '../lib/engine'
+import { contacts } from '../lib/crm'
+import { ActivityPanel } from './Crm'
+import { postOpeningBalances } from '../lib/tax'
+import { addUnit, addCompoundUnit, compoundName, resolveFactor, saveItemUnits, simpleUnits } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
 import { Trash2 } from 'lucide-react'
 import type { AccountType, Data, Item, ItemUnit, LeadStage, Party } from '../lib/types'
 import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
-import { fmtAED, fmtDate } from '../lib/util'
+import { addDays, fmtAED, fmtDate, today } from '../lib/util'
 import { ORIGINS, salesmenOf } from '../lib/trade'
 import { addAccountUnder, childGroups, createGroup, deleteGroup, groupById, groupOf, groupOptions, groupPath, updateAccount, updateGroup, type AccountGroup } from '../lib/coa'
 
@@ -33,7 +36,7 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
         <Field label="SKU"><input value={f.sku} disabled={!!existing} onChange={s('sku')} placeholder="e.g. LED-24" /></Field>
         <Field label="Barcode" hint="Type it or scan with a keyboard-style scanner"><input value={f.barcode} onChange={s('barcode')} placeholder="e.g. 100004" /></Field>
         <Field label="Item name" wide><input value={f.name} onChange={s('name')} /></Field>
-        <Field label="Stock unit" hint="The smallest unit you count, such as PCS"><MasterSelect kind="unit" noOpen value={f.uom} disabled={!!existing} onChange={v => setF(x => ({ ...x, uom: v }))} testid="item-uom">{unitList(idx.data).map(u => <option key={u.code} value={u.code}>{u.code} · {u.name}</option>)}</MasterSelect></Field>
+        <Field label="Stock unit" hint="The smallest unit you count, such as PCS"><MasterSelect kind="unit" noOpen value={f.uom} disabled={!!existing} onChange={v => setF(x => ({ ...x, uom: v }))} testid="item-uom">{simpleUnits(idx.data).map(u => <option key={u.code} value={u.code}>{u.code} · {u.name}</option>)}</MasterSelect></Field>
         <Field label="Stock category"><input list="cats" value={f.category} onChange={s('category')} /><datalist id="cats">{cats.map(c => <option key={c} value={c} />)}</datalist></Field>
         <Field label="Stock group"><input list="groups" value={f.group} onChange={s('group')} /><datalist id="groups">{groups.map(c => <option key={c} value={c} />)}</datalist></Field>
         <Field label="Standard cost (AED)"><input type="number" min={0} step={0.01} value={f.cost} onChange={s('cost')} /></Field>
@@ -50,7 +53,7 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
       <p className="small muted">Stock is always kept in {f.uom || 'the stock unit'}. Add each pack with how many {f.uom} it holds, for example BOX of 24 and CTN of 240 (a carton of 10 boxes). A pack can have its own barcode and its own selling price.</p>
       <table className="dt compact-table unit-edit" data-testid="item-units"><thead><tr><th>Unit</th><th className="num">Holds ({f.uom})</th><th>Barcode</th><th className="num">Price (AED)</th><th aria-label="Remove" /></tr></thead>
         <tbody>{(f.uoms ?? []).map((u, i) => <tr key={i}>
-          <td><MasterSelect kind="unit" noOpen value={u.uom} onChange={v => setUnit(i, { uom: v })} aria-label={`Unit ${i + 1}`} testid={`iu-uom-${i}`}><option value="">Choose…</option>{unitList(idx.data).filter(x => x.code !== f.uom).map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</MasterSelect></td>
+          <td><MasterSelect kind="unit" noOpen value={u.uom} onChange={v => setUnit(i, { uom: v, ...(!u.factor && resolveFactor(idx.data, v, f.uom) ? { factor: resolveFactor(idx.data, v, f.uom)! } : {}) })} aria-label={`Unit ${i + 1}`} testid={`iu-uom-${i}`}><option value="">Choose…</option>{simpleUnits(idx.data).filter(x => x.code !== f.uom).map(x => { const k = resolveFactor(idx.data, x.code, f.uom); return <option key={x.code} value={x.code}>{x.code} · {x.name}{k ? ` (compound: ${k} ${f.uom})` : ''}</option> })}</MasterSelect></td>
           <td className="num"><input type="number" min={2} step={1} value={u.factor || ''} onChange={e => setUnit(i, { factor: Math.floor(Number(e.target.value)) })} aria-label={`${u.uom || 'Unit'} holds`} data-testid={`iu-factor-${i}`} /></td>
           <td><input value={u.barcode ?? ''} onChange={e => setUnit(i, { barcode: e.target.value })} aria-label={`${u.uom || 'Unit'} barcode`} data-testid={`iu-barcode-${i}`} /></td>
           <td className="num"><input type="number" min={0} step={0.01} value={u.price ?? ''} placeholder={u.factor ? String(Math.round(f.price * u.factor * 100) / 100) : ''} onChange={e => setUnit(i, { price: e.target.value === '' ? undefined : Number(e.target.value) })} aria-label={`${u.uom || 'Unit'} price`} data-testid={`iu-price-${i}`} /></td>
@@ -74,14 +77,22 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
 
 const STAGES: LeadStage[] = ['Lead', 'Qualified', 'Customer', 'Inactive']
 export function PartyForm({ type, id, pick }: { type: 'customers' | 'suppliers'; id?: string; pick?: string }) {
-  const { idx, act, openDrawer, closeDrawer, setPicked } = useApp()
+  const { idx, act, openDrawer, closeDrawer, setPicked, user, can } = useApp()
   const existing = id ? idx.data[type].find(p => p.id === id) : undefined
   const [f, setF] = useState<Omit<Party, 'id' | 'code'>>(existing ?? { name: '', contact: '', phone: '', email: '', city: 'Dubai', trn: '', creditDays: 30, stage: type === 'customers' ? 'Lead' : undefined })
   const s = (k: keyof Party) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: k === 'creditDays' || k === 'creditLimit' ? Number(e.target.value) : k === 'priceListId' ? (e.target.value || undefined) : e.target.value }))
   const label = type === 'customers' ? 'customer' : 'supplier'
+  const hasOpening = !!existing && (type === 'customers' ? idx.data.invoices.some(i => i.customerId === existing.id && i.opening) : idx.data.bills.some(b => b.supplierId === existing.id && b.opening))
+  const [ob, setOb] = useState({ amount: 0, date: idx.data.openingBatches?.[0]?.date ?? today(), ref: '', dueDays: existing?.creditDays ?? 30 })
+  const postOb = (d: Data, pid: string) => {
+    if (!(ob.amount > 0)) return
+    const ref = ob.ref.trim() || `OPENING-${d[type].find(x => x.id === pid)?.code ?? ''}`
+    const row = { ref, date: ob.date, dueDate: addDays(ob.date, ob.dueDays), amount: ob.amount }
+    postOpeningBalances(d, { date: ob.date, accounts: [], invoices: type === 'customers' ? [{ customerId: pid, ...row }] : [], bills: type === 'suppliers' ? [{ supplierId: pid, ...row }] : [] }, user.id)
+  }
   const save = () => {
     let newId = id ?? ''
-    const ok = existing ? act(d => updateParty(d, type, existing.id, f), 'Saved.') : act(d => { newId = addParty(d, type, f).id }, `New ${label} created.`)
+    const ok = existing ? act(d => { updateParty(d, type, existing.id, f); if (!hasOpening) postOb(d, existing.id) }, 'Saved.') : act(d => { newId = addParty(d, type, f).id; postOb(d, newId) }, ob.amount > 0 ? `New ${label} created with an opening balance of ${fmtAED(ob.amount)}.` : `New ${label} created.`)
     if (ok && pick) { setPicked(pick, newId); closeDrawer() }
     else if (ok) openDrawer({ kind: 'party', type, id: newId }, true)
   }
@@ -102,8 +113,36 @@ export function PartyForm({ type, id, pick }: { type: 'customers' | 'suppliers';
         {type === 'customers' && <Field label="Price list"><select value={f.priceListId ?? ''} onChange={s('priceListId')} data-testid="party-price-list"><option value="">Standard selling</option>{(idx.data.priceLists ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Lead stage"><select value={f.stage} onChange={s('stage')}>{STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>}
       </div>
+      {!hasOpening && can('finance', 'post') && <>
+        <h3 className="form-sub">Opening balance</h3>
+        <p className="small muted">{type === 'customers' ? 'What this customer owed you on your go-live date (a debit balance).' : 'What you owed this supplier on your go-live date (a credit balance).'} It is posted as an open {type === 'customers' ? 'invoice they can pay against' : 'bill you can pay'}, against Opening Balance Equity. Leave blank if none. Several old invoices can be entered one by one in Finance › Opening Balances.</p>
+        <div className="form-grid">
+          <Field label={type === 'customers' ? 'Amount receivable (AED, Dr)' : 'Amount payable (AED, Cr)'}><input type="number" min={0} step={0.01} value={ob.amount || ''} onChange={e => setOb({ ...ob, amount: Number(e.target.value) })} data-testid="party-ob-amount" /></Field>
+          <Field label="As on (go-live date)"><input type="date" value={ob.date} onChange={e => setOb({ ...ob, date: e.target.value })} data-testid="party-ob-date" /></Field>
+          <Field label="Reference" hint="Old invoice or ledger reference"><input value={ob.ref} onChange={e => setOb({ ...ob, ref: e.target.value })} placeholder="e.g. OLD-1042" /></Field>
+          <Field label="Due in (days)"><input type="number" min={0} value={ob.dueDays} onChange={e => setOb({ ...ob, dueDays: Number(e.target.value) })} /></Field>
+        </div>
+      </>}
+      {hasOpening && <p className="small muted">Opening balance already posted for this {label}. See Finance › Opening Balances.</p>}
     </Drawer>
   )
+}
+/** On a customer: its people, deals and the activity timeline (Zoho-style account view). */
+function CustomerCrm({ id }: { id: string }) {
+  const { idx, openDrawer } = useApp()
+  const people = contacts(idx.data).filter(c => c.partyType === 'customer' && c.partyId === id)
+  const deals = idx.data.deals.filter(x => x.customerId === id).sort((a, b) => b.created.localeCompare(a.created))
+  return <>
+    <Section title={`Deals (${deals.length})`}>
+      {deals.length ? <table className="dt"><thead><tr><th>Deal</th><th>Stage</th><th>Owner</th><th>Expected close</th><th className="num">Value</th></tr></thead>
+        <tbody>{deals.slice(0, 10).map(x => <tr key={x.id} className="clickable" onClick={() => openDrawer({ kind: 'deal', id: x.id })}><td className="link">{x.no} · {x.title}</td><td><StatusBadge status={x.stage} /></td><td>{x.owner}</td><td>{fmtDate(x.expectedClose)}</td><td className="num">{fmtAED(dealValue(x))}</td></tr>)}</tbody></table>
+        : <p className="muted small">No deals yet.</p>}
+    </Section>
+    <Section title={`Contacts (${people.length})`}>
+      {people.length ? <ul className="plain">{people.map(c => <li key={c.id}><b>{c.name}</b>{c.role ? `, ${c.role}` : ''}{c.primary ? ' · main contact' : ''} · {c.phone || c.email}{c.lastContact ? ` · last contact ${fmtDate(c.lastContact)}` : ''}</li>)}</ul> : <p className="muted small">No contacts yet. Add them under Masters › Contacts.</p>}
+    </Section>
+    <ActivityPanel kind="customer" id={id} />
+  </>
 }
 export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: string }) {
   const { idx, openDrawer, act } = useApp()
@@ -114,7 +153,11 @@ export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: s
   const bal = invs.reduce((s, i) => s + invoiceBalance(i), 0)
   return (
     <Drawer wide title={<>{p.name} {p.stage && <StatusBadge status={p.stage} />}</>} subtitle={`${p.code} · ${p.city}`}
-      footer={<Actions><Btn variant="primary" onClick={() => openDrawer({ kind: 'party-edit', type, id })}>Edit details</Btn></Actions>}>
+      footer={<Actions><Btn variant="primary" onClick={() => openDrawer({ kind: 'party-edit', type, id })}>Edit details</Btn>
+        {type === 'customers' && <Btn perm={['crm', 'create']} onClick={() => openDrawer({ kind: 'deal-new', preset: { customerId: id } })} data-testid="party-new-deal">New deal</Btn>}
+        {type === 'customers' && <Btn perm={['sales', 'create']} onClick={() => openDrawer({ kind: 'invoice-new', customerId: id })} data-testid="party-new-invoice">New invoice</Btn>}
+        {type === 'customers' && bal > 0 && <Btn perm={['finance', 'post']} onClick={() => openDrawer({ kind: 'receipt-new', customerId: id })} data-testid="party-receive">Receive payment</Btn>}
+        {type === 'suppliers' && <Btn perm={['finance', 'create']} onClick={() => openDrawer({ kind: 'bill-new' })}>New bill</Btn>}</Actions>}>
       <KV items={[['Contact', p.contact], ['Phone', p.phone], ['Email', p.email], ['TRN', p.trn || '—'], ['Credit terms', `${p.creditDays} days`], ...(type === 'customers' ? [['Balance due', <b key="b">{fmtAED(bal)}</b>] as [string, React.ReactNode], ['Credit limit', p.creditLimit ? `${fmtAED(p.creditLimit)} · ${fmtAED(Math.max(0, p.creditLimit - customerExposure(idx.data, p.id)))} available` : 'No limit'] as [string, React.ReactNode], ['Price list', idx.data.priceLists?.find(x => x.id === p.priceListId)?.name ?? 'Standard selling'] as [string, React.ReactNode], ...(p.salesRep ? [['Salesperson', idx.data.employees.find(e => e.id === p.salesRep)?.name ?? ''] as [string, React.ReactNode]] : []), ['Salesman', salesmenOf(idx.data).find(m => m.id === (p.salesmanId ?? salesmenOf(idx.data).find(x => x.empId === p.salesRep)?.id))?.name ?? 'None'] as [string, React.ReactNode]] : [])]} />
       {type === 'customers' && <Section title="Lead stage">
         <div className="seg" role="group" aria-label="Lead stage">{STAGES.map(s => <button key={s} className={p.stage === s ? 'on' : ''} onClick={() => act(d => updateParty(d, 'customers', id, { stage: s }), `Stage set to ${s}.`)}>{s}</button>)}</div>
@@ -124,6 +167,7 @@ export function PartyView({ type, id }: { type: 'customers' | 'suppliers'; id: s
           <tbody>{invs.slice(0, 15).map(i => <tr key={i.id} className="clickable" onClick={() => openDrawer({ kind: 'invoice', id: i.id })}><td className="link">{i.no}</td><td>{fmtDate(i.date)}</td><td>{fmtDate(i.dueDate)}</td><td className="num">{fmtAED(i.total)}</td><td className="num">{fmtAED(invoiceBalance(i))}</td></tr>)}</tbody></table>
           : <p className="muted">No invoices yet.</p>}
       </Section>}
+      {type === 'customers' && <CustomerCrm id={p.id} />}
       {type === 'suppliers' && <Section title={`Purchase orders (${pos.length})`}>
         <table className="dt"><thead><tr><th>PO</th><th>Date</th><th>Status</th></tr></thead>
           <tbody>{pos.slice(0, 15).map(x => <tr key={x.id} className="clickable" onClick={() => openDrawer({ kind: 'po', id: x.id })}><td className="link">{x.no}</td><td>{fmtDate(x.date)}</td><td><StatusBadge status={x.status} /></td></tr>)}</tbody></table>
@@ -261,16 +305,35 @@ export function AccountEditForm({ code }: { code: string }) {
   )
 }
 
-export function UnitForm({ pick }: { pick?: string }) {
-  const { act, closeDrawer, setPicked } = useApp()
-  const [f, setF] = useState({ code: '', name: '', whole: true })
+export function UnitForm({ pick, compound }: { pick?: string; compound?: boolean }) {
+  const { idx, act, closeDrawer, setPicked } = useApp()
+  const simple = simpleUnits(idx.data)
+  const [type, setType] = useState<'simple' | 'compound'>(compound ? 'compound' : 'simple')
+  const [f, setF] = useState({ symbol: '', name: '', whole: true })
+  const [c, setC] = useState({ first: '', factor: 0, second: '' })
+  const save = () => {
+    let code = ''
+    if (act(d => { code = type === 'simple' ? addUnit(d, { code: f.symbol, name: f.name, whole: f.whole }) : addCompoundUnit(d, c) }, () => `Unit ${code} added.`)) { if (pick && type === 'simple') setPicked(pick, code); closeDrawer() }
+  }
+  const preview = c.first && c.second && c.factor > 1 ? compoundName(c) : ''
   return (
-    <Drawer title="New unit" footer={<Actions><Btn variant="primary" onClick={() => { let code = ''; if (act(d => { code = addUnit(d, f) }, `Unit ${f.code.toUpperCase()} added.`)) { if (pick) setPicked(pick, code); closeDrawer() } }} data-testid="unit-save">Create unit</Btn></Actions>}>
-      <div className="form-grid">
-        <Field label="Code" hint="Short, as printed on documents: BOX, CTN, PKT"><input value={f.code} onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="e.g. PLT" data-testid="unit-code" /></Field>
-        <Field label="Name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Pallet" data-testid="unit-name" /></Field>
-        <label className="check-row"><input type="checkbox" checked={f.whole} onChange={e => setF({ ...f, whole: e.target.checked })} /> Whole units only (no 2.5 of it)</label>
+    <Drawer title="New unit" subtitle="A simple unit is one you count in, such as PCS, BOX or KG. A compound unit is made of two of them, such as BOX of 12 PCS." footer={<Actions><Btn variant="primary" onClick={save} data-testid="unit-save">Create unit</Btn></Actions>}>
+      <div className="seg" role="radiogroup" aria-label="Unit type">
+        <button role="radio" aria-checked={type === 'simple'} className={`seg-btn${type === 'simple' ? ' on' : ''}`} onClick={() => setType('simple')} data-testid="unit-type-simple">Simple unit</button>
+        <button role="radio" aria-checked={type === 'compound'} className={`seg-btn${type === 'compound' ? ' on' : ''}`} onClick={() => setType('compound')} data-testid="unit-type-compound">Compound unit</button>
       </div>
+      {type === 'simple' ? <div className="form-grid">
+        <Field label="Unit" hint="As printed on documents: BOX, CTN, KG, SQM"><input value={f.symbol} onChange={e => setF({ ...f, symbol: e.target.value.toUpperCase().replace(/\s+/g, '') })} placeholder="e.g. PLT" data-testid="unit-symbol" autoFocus /></Field>
+        <Field label="Description (optional)"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="e.g. Pallet" data-testid="unit-name" /></Field>
+        <label className="check-row"><input type="checkbox" checked={f.whole} onChange={e => setF({ ...f, whole: e.target.checked })} /> Whole units only (no 2.5 of it)</label>
+      </div> : <>
+        <div className="form-grid compound-grid">
+          <Field label="First unit (bigger)"><select value={c.first} onChange={e => setC({ ...c, first: e.target.value })} data-testid="cu-first"><option value="">Choose…</option>{simple.filter(u => u.code !== c.second).map(u => <option key={u.code} value={u.code}>{u.code} · {u.name}</option>)}</select></Field>
+          <Field label="Holds (conversion)"><input type="number" min={2} step={1} value={c.factor || ''} onChange={e => setC({ ...c, factor: Number(e.target.value) })} placeholder="e.g. 12" data-testid="cu-factor" /></Field>
+          <Field label="Second unit (smaller)"><select value={c.second} onChange={e => setC({ ...c, second: e.target.value })} data-testid="cu-second"><option value="">Choose…</option>{simple.filter(u => u.code !== c.first).map(u => <option key={u.code} value={u.code}>{u.code} · {u.name}</option>)}</select></Field>
+        </div>
+        <p className="small" data-testid="cu-preview">{preview ? <>This creates <b>{preview}</b>: one {c.first} = {c.factor} {c.second}. When an item counted in {c.second} gets a {c.first} pack, the {c.factor} is filled in for you.</> : <span className="muted">Pick both units from the list and how many of the second make one of the first, for example BOX of 12 PCS. A new unit can be added as a simple unit first.</span>}</p>
+      </>}
     </Drawer>
   )
 }

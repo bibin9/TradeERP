@@ -244,21 +244,22 @@ export function OpeningBalancesPage() {
     const parties = kind === 'customer' ? idx.data.customers : idx.data.suppliers
     const upd = (i: number, patch: Record<string, unknown>) => setP(x => kind === 'customer' ? { ...x, invoices: x.invoices.map((r, j) => j === i ? { ...r, ...patch } : r) } : { ...x, bills: x.bills.map((r, j) => j === i ? { ...r, ...patch } : r) })
     return (
-      <table className="dt line-table"><thead><tr><th>{kind === 'customer' ? 'Customer' : 'Supplier'}</th><th>{kind === 'customer' ? 'Invoice no.' : 'Supplier invoice no.'}</th><th>Date</th><th>Due</th><th className="num">Amount due (AED)</th></tr></thead><tbody>
-        {list.length === 0 && <tr><td colSpan={5} className="empty-cell">None yet. Add a row or paste from a spreadsheet.</td></tr>}
+      <table className="dt line-table"><thead><tr><th>{kind === 'customer' ? 'Customer' : 'Supplier'}</th><th>{kind === 'customer' ? 'Invoice no.' : 'Supplier invoice no.'} <span className="muted small">(optional)</span></th><th>Date</th><th>Due</th><th className="num">{kind === 'customer' ? 'Receivable, Dr (AED)' : 'Payable, Cr (AED)'}</th><th aria-label="Remove" /></tr></thead><tbody>
+        {list.length === 0 && <tr><td colSpan={6} className="empty-cell">None yet. Add a row, add every {kind} at once, or paste from a spreadsheet.</td></tr>}
         {list.map((r, i) => { const pid = 'customerId' in r ? r.customerId : (r as { supplierId: string }).supplierId; return <tr key={i}>
           <td><select value={pid} onChange={e => upd(i, kind === 'customer' ? { customerId: e.target.value } : { supplierId: e.target.value })} data-testid={`ob-${kind}-party-${i}`} className={cx(!pid && 'bad')}><option value="">Choose…</option>{parties.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>
           <td><input value={r.ref} onChange={e => upd(i, { ref: e.target.value })} data-testid={`ob-${kind}-ref-${i}`} /></td>
           <td><input type="date" value={r.date} onChange={e => upd(i, { date: e.target.value })} /></td>
           <td><input type="date" value={r.dueDate} onChange={e => upd(i, { dueDate: e.target.value })} /></td>
-          <td className="num"><input type="number" className="amt" value={r.amount || ''} onChange={e => upd(i, { amount: Number(e.target.value) })} data-testid={`ob-${kind}-amt-${i}`} /></td></tr> })}
+          <td className="num"><input type="number" className="amt" value={r.amount || ''} onChange={e => upd(i, { amount: Number(e.target.value) })} data-testid={`ob-${kind}-amt-${i}`} /></td>
+          <td><button className="link small" aria-label="Remove row" onClick={() => setP(x => kind === 'customer' ? { ...x, invoices: x.invoices.filter((_, j) => j !== i) } : { ...x, bills: x.bills.filter((_, j) => j !== i) })}>Remove</button></td></tr> })}
       </tbody></table>
     )
   }
   const post = () => { let no = ''; if (act(d => { no = postOpeningBalances(d, p, user.id).no }, () => `${no} posted. Customers and suppliers now show their opening balances.`)) setP(blank()) }
   return (
     <div>
-      <PageHeader title="Opening Balances" subtitle={<span className="muted">Moving from another system? Enter balances on your go-live date: bank, assets, loans and equity by account, and every open customer invoice and supplier bill.</span>}
+      <PageHeader title="Opening Balances" subtitle={<span className="muted">Moving from another system? Enter balances on your go-live date: bank, assets, loans and equity by account, and what each customer owes you and you owe each supplier (party-wise, or invoice by invoice).</span>}
         actions={<Btn perm={['finance', 'post']} variant="primary" disabled={busy} onClick={post} data-testid="ob-post">Post opening balances</Btn>} />
       <div className="toolbar slim"><label className="tf"><span>Go-live date</span><input type="date" value={p.date} onChange={e => setP(x => ({ ...x, date: e.target.value }))} data-testid="ob-date" /></label>
         <div className={cx('ob-check', chk.toEquity === 0 ? 'ok' : 'warn')} data-testid="ob-check"><span>Debits {fmtAED(chk.dr)}</span><span>Credits {fmtAED(chk.cr)}</span><b>{chk.toEquity === 0 ? 'Balanced' : `${fmtAED(Math.abs(chk.toEquity))} goes to Opening Balance Equity`}</b></div></div>
@@ -272,8 +273,11 @@ export function OpeningBalancesPage() {
           <p className="muted small">Receivables and payables come from the open documents on the right. Stock comes from Opening Stock, so every item has a quantity and cost.</p>
         </Section>
         <div>
-          {(['customer', 'supplier'] as const).map(k => <Section key={k} title={k === 'customer' ? `Open customer invoices · ${fmtAED(chk.ar)}` : `Open supplier bills · ${fmtAED(chk.ap)}`}
+          <p className="small muted">Customer and supplier opening balances: enter one line per party with its total, or one line per old invoice or bill so each can be collected or paid on its own. Lines with no number get OB-code. Rows left at zero are skipped. A balance can also be entered when creating the customer or supplier.</p>
+          {(['customer', 'supplier'] as const).map(k => <Section key={k} title={k === 'customer' ? `Customer opening balances (receivable) · ${fmtAED(chk.ar)}` : `Supplier opening balances (payable) · ${fmtAED(chk.ap)}`}
             actions={<><Btn size="sm" onClick={() => setP(x => k === 'customer' ? { ...x, invoices: [...x.invoices, { customerId: '', ref: '', date: x.date, dueDate: x.date, amount: 0 }] } : { ...x, bills: [...x.bills, { supplierId: '', ref: '', date: x.date, dueDate: x.date, amount: 0 }] })} data-testid={`ob-add-${k}`}>Add row</Btn>
+              <Btn size="sm" onClick={() => setP(x => { const have = new Set(k === 'customer' ? x.invoices.map(r => r.customerId) : x.bills.map(r => r.supplierId)); const all = (k === 'customer' ? idx.data.customers : idx.data.suppliers).filter(c => !c.internal && c.id !== 'c-walkin' && !have.has(c.id))
+                return k === 'customer' ? { ...x, invoices: [...x.invoices, ...all.map(c => ({ customerId: c.id, ref: '', date: x.date, dueDate: x.date, amount: 0 }))] } : { ...x, bills: [...x.bills, ...all.map(c => ({ supplierId: c.id, ref: '', date: x.date, dueDate: x.date, amount: 0 }))] } })} data-testid={`ob-all-${k}`}>Add every {k}</Btn>
               <Btn size="sm" onClick={() => setPaste({ kind: k, text: '' })} data-testid={`ob-paste-${k}`}>Paste from spreadsheet</Btn></>}>
             {paste?.kind === k && <div className="ob-paste"><textarea rows={4} value={paste.text} onChange={e => setPaste({ kind: k, text: e.target.value })} placeholder={k === 'customer' ? 'C-001, OLD-1042, 2026-10-12, 2026-11-11, 12500' : 'S-002, CC-88812, 2026-10-20, 2026-12-04, 8400'} data-testid="ob-paste-text" />
               <Btn size="sm" variant="primary" onClick={apply} data-testid="ob-paste-apply">Add rows</Btn></div>}

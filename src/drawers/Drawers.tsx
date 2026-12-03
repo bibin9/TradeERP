@@ -8,6 +8,8 @@ import { useApp, type DrawerSpec } from '../lib/store'
 import { DrawerTop } from '../components/ui'
 import { ItemDrawer, TransferNew, TransferView, PONew, POView, SONew, SOView, InvoiceView, OpeningView } from './Docs'
 import { DealView, DealNew } from './Deals'
+import { LeadView, LeadForm, ActivityForm } from './Crm'
+import { ReceiptNew, DocPick } from './Direct'
 import { EnquiryView, EnquiryNew, QuoteNew, QuoteView } from './Quotes'
 import { MRView, MRNew, RFQView, RFQNew, PRNView, PRNNew } from './Buying'
 import { BillView, BillNew, SupplierPay, PaymentView, JournalView, JournalNew } from './Books'
@@ -41,6 +43,12 @@ function one(d: DrawerSpec, k: string) {
     case 'so-new': return <SONew key={k} />
     case 'deal': return <DealView key={k} id={d.id} />
     case 'deal-new': return <DealNew key={k} preset={d.preset} />
+    case 'invoice-new': return <SONew key={k} direct customerId={d.customerId} />
+    case 'receipt-new': return <ReceiptNew key={k} customerId={d.customerId} />
+    case 'doc-pick': return <DocPick key={k} kind={d.for} />
+    case 'lead': return <LeadView key={k} id={d.id} />
+    case 'lead-new': return <LeadForm key={k} id={d.id} />
+    case 'activity-new': return <ActivityForm key={k} id={d.id} type={d.type} related={d.related} />
     case 'enquiry': return <EnquiryView key={k} id={d.id} />
     case 'enquiry-new': return <EnquiryNew key={k} />
     case 'quote-new': return <QuoteNew key={k} />
@@ -78,7 +86,7 @@ function one(d: DrawerSpec, k: string) {
     case 'party-new': return <PartyForm key={k} type={d.type} pick={d.pick} />
     case 'party-edit': return <PartyForm key={k} type={d.type} id={d.id} />
     case 'warehouse-new': return <WarehouseForm key={k} pick={d.pick} />
-    case 'unit-new': return <UnitForm key={k} pick={d.pick} />
+    case 'unit-new': return <UnitForm key={k} pick={d.pick} compound={d.compound} />
     case 'branch-new': return <BranchForm key={k} />
     case 'account-new': return <AccountForm key={k} pick={d.pick} type={d.type} groupId={d.groupId} />
     case 'account': return <AccountEditForm key={k} code={d.code} />

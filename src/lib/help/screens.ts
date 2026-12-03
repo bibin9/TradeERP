@@ -217,11 +217,20 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click Award and raise PO.', see: 'A purchase order is created for the winning supplier.' },
     ] },
   ], flows: ['procure-to-pay'], terms: ['RFQ', 'Supplier scorecard'] },
-  'procurement:receipts': { purpose: 'Every goods receipt (GRN) posted against a purchase order, so you can check what came in and when.', steps: [
+  'procurement:receipts': { purpose: 'Every goods receipt (GRN) posted against a purchase order, so you can check what came in and when. Start a new one here too.', steps: [
+    { title: 'Receive goods', clicks: [
+      { do: 'Click New goods receipt.', see: 'A list of purchase orders still waiting for goods opens, with what is still to come.' },
+      { do: 'Type a number, supplier or item in the filter, then click the order the goods came in on.', see: 'The purchase order opens at its receive form.' },
+      { do: 'Enter the quantities that arrived (all, or part) and click Receive.', see: 'Stock goes up, a GRN number is given and the order shows Partially Received or Received.' },
+    ] },
     { title: 'Check a receipt', clicks: [{ do: 'Click a row to open the receipt and its purchase order.' }] },
   ], flows: ['procure-to-pay'], terms: ['GRN'] },
   'procurement:returns': { purpose: 'Goods sent back to suppliers, each with a debit note that reduces what you owe.', steps: [
-    { title: 'Return goods', clicks: [{ do: 'Returns start from the purchase order: open it and click Return goods. This list shows every return made.' }] },
+    { title: 'Return goods', clicks: [
+      { do: 'Click New purchase return.', see: 'Purchase orders with received goods that can still go back are listed.' },
+      { do: 'Click the order, type the quantity going back on each line and the reason, then post.', see: 'Stock goes down and a debit note is raised against the supplier.' },
+      { do: 'You can also start a return from the purchase order itself with Return goods.' },
+    ] },
   ], flows: ['purchase-return'], terms: ['Debit note'] },
   'procurement:landed-costs': { purpose: 'Add freight, customs duty and clearing charges to the cost of the imported goods they relate to, so your margins show the true cost.', steps: [
     { title: 'Add a landed cost', clicks: [
@@ -276,15 +285,27 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click Proforma invoice if the customer must pay before delivery.' },
     ] },
   ], mistakes: ['Delivering an order that is On credit hold: Finance must release it first.'], flows: ['quote-to-cash', 'quick-sale'], terms: ['Sales order (SO)', 'Credit hold', 'Proforma invoice'] },
-  'sales:invoices': { purpose: 'Tax invoices to customers, with 5% VAT. Record payments, print invoices and start returns from here.', steps: [
+  'sales:invoices': { purpose: 'Tax invoices to customers, with 5% VAT. Raise an invoice directly (goods leave the warehouse in the same step), or let a sales order\'s delivery raise it. Record payments, print invoices and start returns from here.', steps: [
+    { title: 'Raise a sales invoice directly', clicks: [
+      { do: 'Click New invoice.', see: 'The New sales invoice panel opens.' },
+      { do: 'Choose the customer, the invoice date and the warehouse the goods go from.', see: 'Credit limit and overdue warnings show at once if the customer is over their limit.' },
+      { do: 'Scan or type each item, then the quantity, unit price and any discount. Available stock, the last price they paid and the bottom price show under each line.' },
+      { do: 'Click Post sales invoice.', see: 'Stock is issued, the tax invoice is posted with VAT, and it opens ready to print. Behind it a sales order and delivery note are made so every report stays the same.' },
+      { do: 'If the customer is over the credit controls, it is saved as a sales order on credit hold instead; deliver it once Finance releases it.' },
+    ] },
     { title: 'Collect payment', clicks: [
-      { do: 'Choose the Overdue tab to see who to chase. Click an invoice to open it.' },
-      { do: 'Type the amount received (empty means the full balance) and click Record payment.', see: 'The balance and status update.' },
+      { do: 'Click Receive payment to record money against one or several invoices of a customer, or open an invoice and click Record payment.' },
+      { do: 'Choose the Overdue tab to see who to chase.' },
     ] },
     { title: 'Other actions', clicks: [{ do: 'Print tax invoice for the customer, or Return goods to issue a credit note.' }] },
-  ], flows: ['quote-to-cash', 'sales-return'], terms: ['Tax invoice (INV)', 'TRN'] },
+  ], mistakes: ['Raising a direct invoice for goods already invoiced from a sales order: use the order\'s delivery instead, or the goods are issued twice.'], flows: ['direct-invoice', 'quote-to-cash', 'sales-return'], terms: ['Tax invoice (INV)', 'TRN'] },
   'sales:returns': { purpose: 'Goods customers sent back. Each return puts the stock back and issues a credit note that reverses the sale and its VAT.', steps: [
-    { title: 'Return goods', clicks: [{ do: 'Returns start from the invoice: open it and click Return goods. This list shows every credit note.' }] },
+    { title: 'Return goods', clicks: [
+      { do: 'Click New sales return.', see: 'Recent invoices with goods that can still come back are listed.' },
+      { do: 'Filter by invoice number, customer or item and click the invoice.', see: 'The return form opens with what can be returned on each line.' },
+      { do: 'Enter the quantities coming back, the reason and the warehouse, then post.', see: 'Stock goes back and a credit note (CN) reduces what the customer owes.' },
+      { do: 'Or open the invoice and click Return goods.' },
+    ] },
   ], flows: ['sales-return'], terms: ['Credit note'] },
   'sales:commissions': { purpose: 'What each salesperson earns: a percentage of the money their customers actually paid in the month (VAT taken out), with a higher rate on everything above their monthly target. Approved commissions are paid with the payroll.', steps: [
     { title: 'Check a month', clicks: [
@@ -363,9 +384,15 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   'finance:balances': { purpose: 'How much each customer owes in total and how much is overdue.', steps: [
     { title: 'Use it', clicks: [{ do: 'Sort by Overdue to see who to chase. Click a customer to open their record and invoices.' }] },
   ], terms: ['Receivables'] },
-  'finance:receipts': { purpose: 'Money received from customers against their invoices.', steps: [
-    { title: 'Record a receipt', clicks: [{ do: 'Receipts are recorded on the invoice: click Open an unpaid invoice, type the amount and click Record payment.' }] },
-  ], flows: ['quote-to-cash'] },
+  'finance:receipts': { purpose: 'Money received from customers against their invoices. One receipt can settle several invoices.', steps: [
+    { title: 'Record a receipt', clicks: [
+      { do: 'Click New receipt.', see: 'The customer list shows only customers who owe money.' },
+      { do: 'Choose the customer and the bank or cash account it went into.', see: 'Their unpaid invoices are listed, oldest first, with the total owed.' },
+      { do: 'Tick the invoices being paid, or leave all unticked to settle the oldest first. Type the amount (empty means everything ticked, or everything owed).' },
+      { do: 'Add the transfer reference or cheque number and click Record receipt.', see: 'A receipt voucher (RV) is posted: bank debited, receivables credited, and each invoice\'s balance drops.' },
+    ] },
+    { title: 'Other ways in', clicks: [{ do: 'From a customer (Masters › Customers) click Receive payment, or from an invoice click Record payment. Post-dated cheques go through Post-Dated Cheques.' }] },
+  ], mistakes: ['Receiving foreign-currency invoices here: open the invoice and use its foreign-currency panel so the exchange difference is booked.'], flows: ['quote-to-cash', 'direct-invoice'] },
   'finance:cheques': { purpose: 'Post-dated cheques from customers and to suppliers. They settle invoices when received and reach the bank on their date.', steps: [
     { title: 'Received cheques', clicks: [
       { do: 'Click Receive cheque, fill in the customer, cheque number, bank, date, amount and invoices it pays. Click Record cheque.' },
@@ -439,13 +466,21 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Book the provision so the tax shows in the accounts.' },
     ] },
   ], terms: ['Corporate tax'] },
-  'finance:opening': { purpose: 'Starting balances when you move from another system: bank, assets, loans, equity, and every open customer invoice and supplier bill on your go-live date.', steps: [
-    { title: 'Enter balances', clicks: [
-      { do: 'Click Add row for each account balance, or Paste from spreadsheet.' },
-      { do: 'Add each open customer invoice and supplier bill.' },
-      { do: 'Click Post opening balances.' },
+  'finance:opening': { purpose: 'Starting balances when you move from another system: bank, assets, loans and equity by account, and what each customer owes you and you owe each supplier on your go-live date.', steps: [
+    { title: 'Account balances', clicks: [
+      { do: 'Set the go-live date.' },
+      { do: 'Type each account\'s balance in the Debit or Credit column: bank, cash, fixed assets, loans, capital.', see: 'The check at the top shows debits, credits and any difference, which goes to Opening Balance Equity.' },
     ] },
-  ], mistakes: ['Entering opening stock here: count it under Inventory › Stock Count instead.'], terms: ['Opening balances'] },
+    { title: 'Customer and supplier opening balances (party-wise)', clicks: [
+      { do: 'Under Customer opening balances click Add every customer.', see: 'One row per customer appears.' },
+      { do: 'Type what each customer owed you. Leave the invoice number empty to enter just their total; rows left at zero are skipped.', see: 'A total-only line gets the reference OB- and the customer code.' },
+      { do: 'To collect old invoices one by one, add a row per invoice with its number, date and due date instead.' },
+      { do: 'Do the same for suppliers under Supplier opening balances (what you owe them).' },
+      { do: 'Or click Paste from spreadsheet and paste lines: code or name, number, date, due date, amount.' },
+      { do: 'Click Post opening balances.', see: 'Each customer shows a balance they can pay against; each supplier an open bill you can pay.' },
+    ] },
+    { title: 'One party at a time', clicks: [{ do: 'When creating a customer or supplier, fill in Opening balance in the same form. It posts in the same way.' }] },
+  ], mistakes: ['Entering opening stock here: use Inventory › Opening Stock, so every item has a quantity and value.', 'Entering receivables on the 1200 account line: enter them as customer rows so they can be collected.'], flows: ['go-live'], terms: ['Opening balances'] },
   'finance:cash-flow': { purpose: 'Where the money in bank and cash came from and went: operating, investing and financing.', steps: [
     { title: 'Read it', clicks: [{ do: 'Set the dates. Click a line to see the entries behind it.' }] },
   ] },
@@ -483,13 +518,62 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ], terms: ['Exchange revaluation'] },
   // ---------- CRM ----------
   'crm:home': home('customers and suppliers', ['quote-to-cash']),
-  'crm:pipeline': { purpose: 'Possible sales (deals) by stage. Drag a deal as it moves; won deals become sales orders.', steps: [
-    { title: 'Track deals', clicks: [
-      { do: 'Click New deal, choose the customer, value and stage. Click Add to pipeline.' },
-      { do: 'Drag a card to the next stage, or use its arrows.' },
-      { do: 'When won, click Create sales order.' },
+  'crm:pipeline': { purpose: 'Deals (opportunities) by stage, from Lead to Won or Lost, with value, probability and the weighted forecast. Won deals become sales orders.', steps: [
+    { title: 'Add a deal', clicks: [
+      { do: 'Click New deal. Type a title, choose the customer, owner, stage, expected close date, source and contact.' },
+      { do: 'Choose Item lines to add the items and prices now, or Estimated amount only if you only know the size of the business.' },
+      { do: 'Click Add to pipeline.', see: 'The deal card shows in its stage column.' },
     ] },
-  ], terms: ['Pipeline'] },
+    { title: 'Work the deal', clicks: [
+      { do: 'Drag a card to the next stage, or use its arrows.', see: 'Probability and the weighted forecast change with the stage.' },
+      { do: 'Open the deal. Under Activities add a Task, Call or Meeting with a date, so the next step is never forgotten.' },
+      { do: 'Click Create quotation.', see: 'A draft quotation opens with the deal\'s lines and the deal moves to Proposal.' },
+      { do: 'Click Edit to change the owner, close date, next step or estimated amount.' },
+    ] },
+    { title: 'Close it', clicks: [
+      { do: 'Won: click Mark won and create sales order (or accept the quotation).' },
+      { do: 'Lost: click Mark lost and choose why, such as Price too high.', see: 'CRM Reports totals lost deals by reason.' },
+    ] },
+  ], flows: ['lead-to-order'], terms: ['Pipeline', 'Lead', 'Activity'] },
+  'crm:leads': { purpose: 'People who may buy, kept apart from customers until they are qualified. Each lead has a source, rating, owner and estimated value; converting it makes the customer, its contact and a deal in one step.', steps: [
+    { title: 'Add a lead', clicks: [
+      { do: 'Click New lead.' },
+      { do: 'Type the person\'s name, company, job title, email and mobile. Choose the industry, where the lead came from (website, referral, exhibition…) and the campaign if any.' },
+      { do: 'Rate it Hot, Warm or Cold, set the owner and the estimated value, and add notes. Click Add lead.', see: 'It gets a number such as LD-0013 and shows as New.' },
+    ] },
+    { title: 'Work the lead', clicks: [
+      { do: 'Open the lead and click Call, Meeting or Task under Activities to book the next follow-up, or log one that already happened.', see: 'Logging a call moves a New lead to Contacted.' },
+      { do: 'Click Contacted or Qualified in the status bar as you learn more.' },
+      { do: 'If it goes nowhere, click Not qualified and give the reason. Reopen it later if things change.' },
+      { do: 'Use the tabs (Open, New, Contacted…), Owner and Source filters, and the Next follow-up column to see what needs doing.' },
+    ] },
+    { title: 'Convert a qualified lead', clicks: [
+      { do: 'Open the lead and click Convert.' },
+      { do: 'Keep Create a new customer, or choose Add to an existing customer if the company already buys from you.' },
+      { do: 'Tick Also create a deal, check the title, amount, stage and close date, and click Convert.', see: 'The customer opens with the person as its contact and the deal in its Deals list. Open follow-ups move to the deal.' },
+    ] },
+  ], mistakes: ['Adding someone as a customer straight away: keep them as a lead until they are qualified, so the customer list and reports stay clean.', 'Leaving a lead with no next follow-up: the list shows "None booked" in red.'], flows: ['lead-to-order'], terms: ['Lead', 'Lead conversion', 'Activity'] },
+  'crm:activities': { purpose: 'Every task, call and meeting for leads, customers and deals, with a due date and an owner. Overdue follow-ups come first.', steps: [
+    { title: 'Book a follow-up', clicks: [
+      { do: 'Click New task, Log or schedule call, or New meeting.' },
+      { do: 'Choose what it is about (a lead, a customer or a deal) and which one, the subject, the date and time, owner and priority. For a meeting add where.' },
+      { do: 'If it has already happened, tick It has happened and type the outcome. Click Schedule (or Log).', see: 'It appears under Today, Upcoming or Done.' },
+    ] },
+    { title: 'Close it with the outcome', clicks: [
+      { do: 'Use the tiles or tabs: Overdue, Today, Upcoming, Done.' },
+      { do: 'Hover a row and click Mark done. Type what came of it.' },
+      { do: 'Tick Schedule the next step to book the follow-up in the same go, then click Mark done.', see: 'The next activity is added with the same owner and subject link.' },
+      { do: 'Click a row to open the lead, customer or deal it is about.' },
+    ] },
+  ], mistakes: ['Marking a call done without an outcome: the next person to pick it up won\'t know what was said.'], flows: ['lead-to-order'], terms: ['Activity'] },
+  'crm:reports': { purpose: 'How the sales team is doing: leads by source and how many convert, the lead funnel, the pipeline by stage, lost deals by reason, each salesperson\'s pipeline, wins and follow-up discipline, and deals nobody is following up.', steps: [
+    { title: 'Read the reports', clicks: [
+      { do: 'Leads by source: which channel brings the most leads and the best conversion rate.' },
+      { do: 'Pipeline by stage: deals, value and weighted value in each stage. Click a row for the pipeline board.' },
+      { do: 'By salesperson: open leads, open deals, pipeline, won, win rate, and open and overdue activities.' },
+      { do: 'Open deals with no follow-up: book an activity on each one from the deal.' },
+    ] },
+  ], flows: ['lead-to-order'], terms: ['Pipeline', 'Lead conversion'] },
   'crm:customers': { purpose: 'Your customer list with contacts, payment terms, credit limit, price list and balance.', steps: [
     list('customers', 'New customer'),
     { title: 'Add a customer', clicks: [
@@ -555,9 +639,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Check-ins made on a project site are listed under Site hours. Click Add to timesheet.', see: 'The hours go on the project as billable time.' },
     ] },
   ], mistakes: ['Updating attendance after the month\'s payroll is approved: it is locked by then. Update it before Finance approves the run.', 'Checking someone in on a day of approved leave: it is refused, because they are on leave.'], flows: ['checkin'], terms: ['Check-in', 'Late arrival', 'Overtime'] },
-  'inventory:units': { purpose: 'The units items are counted in: PCS, BOX, CTN, MTR, KG and the rest. Stock is always kept in each item\'s smallest unit; bigger packs are set on the item, so you can buy by the carton, sell by the box and still see exact stock.', steps: [
-    { title: 'Add a unit', clicks: [
-      { do: 'Click New unit. Give a short code (such as PLT) and a name (Pallet). Untick Whole units only for things sold by length or weight.', see: 'The unit appears in the list and in every item\'s unit choices.' },
+  'inventory:units': { purpose: 'The units items are counted in: simple units such as PCS, BOX, CTN, MTR and KG, and compound units made of two of them, such as DZN of 12 PCS. Stock is always kept in each item\'s smallest unit; bigger packs are set on the item, so you can buy by the carton, sell by the box and still see exact stock.', steps: [
+    { title: 'Add a simple unit', clicks: [
+      { do: 'Click New unit and keep Simple unit selected.' },
+      { do: 'Type the unit as it should print on documents, such as PLT. Add a description such as Pallet if you like. There is no separate code: the unit is its own code.' },
+      { do: 'Untick Whole units only for things sold by length or weight. Click Create unit.', see: 'The unit appears in the list and in every item\'s unit choices.' },
+    ] },
+    { title: 'Add a compound unit', clicks: [
+      { do: 'Click New compound unit (or New unit, then Compound unit).' },
+      { do: 'Choose the first (bigger) unit from the list, type how many it holds, and choose the second (smaller) unit, for example BOX, 12, PCS.', see: 'The preview reads BOX of 12 PCS.' },
+      { do: 'Click Create unit.', see: 'It is listed under Compound units. Chains work: PLT of 40 CTN plus CTN of 10 BOX means a pallet is 400 boxes.' },
+      { do: 'Now when an item counted in PCS gets a BOX pack, the 12 is filled in for you. You can still change it for that item.' },
     ] },
     { title: 'Pack an item in boxes and cartons', clicks: [
       { do: 'Open the item and click Edit item. Under Units, click Add a unit, choose BOX and enter how many pieces it holds, for example 24.' },
@@ -569,7 +661,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Save the order and open it again.', see: 'The quantity still reads 2 CTN 3 BOX 5 PCS, with 557 PCS underneath. Printed copies show it the same way.' },
       { do: 'When goods arrive, type the received quantity the same way in the Receive box of the purchase order or transfer, for example 1 CTN 5 BOX.', see: 'It shows = 360 PCS before you post. A plain number means pieces.' },
     ] },
-  ], mistakes: ['Changing what a pack holds after it has been used: past documents were saved in pieces, so they stay right, but people may be confused. Add a new unit instead.'], terms: ['Unit of measure', 'Stock unit', 'Pack', 'Mixed units'] },
+  ], mistakes: ['Changing what a pack holds after it has been used: past documents were saved in pieces, so they stay right, but people may be confused. Add a new unit instead.', 'Making a compound unit both ways (BOX of 12 PCS and PCS of … BOX): only the bigger-to-smaller direction is allowed.'], terms: ['Unit of measure', 'Stock unit', 'Pack', 'Mixed units', 'Compound unit'] },
   'inventory:categories': { purpose: 'The categories and groups items are filed under, such as Lighting › Indoor Lighting. Reports, filters and price lists use them.', steps: [
     { title: 'Tidy a group name', clicks: [
       { do: 'Find the group and click Rename. Type the new name and click Save.', see: 'Every item in that group now carries the new name.' },
@@ -640,14 +732,15 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   'sales:salesman-reports': report('Sales, gross margin, target achieved, collections, outstanding and overdue by salesman, by customer, by item and by month.', { extra: [{ do: 'Use the tabs for Summary, By customer, By item, By month or the invoice register. Pick one salesman to narrow it.' }], terms: ['Salesman', 'Sales target'] }),
   'sales:last-rates': report('The last price each customer paid for each item, the price before it and the change. The same rate shows on each new sales order line.', { extra: [{ do: 'Choose a customer and an item to see every rate they paid, newest first.' }] }),
   'procurement:last-rates': report('The last rate each supplier charged for each item and the change since the time before. A new purchase order fills in this rate.', { extra: [{ do: 'Choose a supplier and an item to see every rate, newest first.' }] }),
-  'inventory:opening-stock': { purpose: 'Bring in the stock you hold when you start, with quantity and valuation rate for each location, and batch number and expiry for batch-tracked items.', steps: [
+  'inventory:opening-stock': { purpose: 'Bring in the stock you hold when you start: the quantity and value of each item in each location, with batch number and expiry for batch-tracked items.', steps: [
     { title: 'Enter opening stock', clicks: [
       { do: 'Set the opening date and the default location.' },
-      { do: 'Pick each item. Add the same item again for another location or another batch.' },
-      { do: 'Type the quantity and rate. Check the location summary on the left.' },
-      { do: 'Click Post opening stock.', see: 'Stock is in each location; Inventory is debited and Opening Balance Equity credited.' },
+      { do: 'Pick each item, or click Add items with no stock here to list them all. Add the same item again for another location or another batch.' },
+      { do: 'Type the quantity. Then type either the rate (cost of one) or the total value of that line.', see: 'Whichever you type, the other is worked out: 100 PCS with a value of 1,250 gives a rate of 12.50.' },
+      { do: 'Check the location summary: items, quantity and value per location.' },
+      { do: 'Click Post opening stock.', see: 'Stock is in each location at that value; Inventory is debited and Opening Balance Equity credited. The entry is listed under Opening stock already posted.' },
     ] },
-  ], mistakes: ['Entering the selling price instead of the cost. The rate is what the stock cost you.'], terms: ['Opening stock', 'Batch / lot'] },
+  ], mistakes: ['Entering the selling price instead of the cost. The rate and value are what the stock cost you.'], flows: ['go-live'], terms: ['Opening stock', 'Batch / lot'] },
   'inventory:damage': { purpose: 'Write off goods that are broken, expired, water-damaged or missing. Their cost comes off stock and is charged to Stock Damage & Write-off in the P&L.', steps: [
     { title: 'Record damage', clicks: [
       { do: 'Click New damage entry. Choose the warehouse and what happened.' },
@@ -794,7 +887,11 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Open a project to see cost against budget and invoice unbilled hours or a stage.' },
     ] },
   ], flows: ['estimate-to-invoice'] },
-  'projects:tasks': { purpose: 'Work on open projects by status. Move a card when the work moves.', steps: [
+  'projects:tasks': { purpose: 'Work on open projects by status. Add tasks and move a card when the work moves.', steps: [
+    { title: 'Add a task', clicks: [
+      { do: 'Click New task. Choose the project, type the task, who does it, the due date and estimated hours.' },
+      { do: 'Click Add task.', see: 'It appears under To do.' },
+    ] },
     { title: 'Move work', clicks: [{ do: 'Click → In progress or → Done on a card.' }] },
   ] },
   'projects:timesheets': { purpose: 'Hours people spend on projects. Billable hours are invoiced from the project.', steps: [
@@ -827,7 +924,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ] },
   'settings:navigation': { purpose: 'Arrange the menu, the shortcut buttons in the top bar and the Quick Create list for this device.', steps: [
     { title: 'Four menus or every module', clicks: [
-      { do: 'Under What the menu shows, keep Four menus (default) for just Transactions, Masters, Reports and Settings.', see: 'Every screen is still one or two clicks away: entry screens under Transactions, lists under Masters, dashboards and reports under Reports › All Reports, setup under Settings.' },
+      { do: 'Under What the menu shows, keep Four menus (default) for just Masters, Transactions, Reports and Settings.', see: 'Every screen is still one or two clicks away: entry screens under Transactions, lists under Masters, dashboards and reports under Reports › All Reports, setup under Settings.' },
       { do: 'Choose Every module to add the Inventory, Sales, Finance, HR and other module menus back. Edit menu in the menu bar has the same switch.' },
     ] },
     { title: 'Arrange', clicks: [{ do: 'Tick or untick items, use Pin for top-bar shortcuts and Add group for your own menu groups. Restore defaults undoes it.' }] },

@@ -24,7 +24,7 @@ import { seedQuality } from './quality'
 import { seedReminders } from './reminders'
 import { seedCommissions } from './commissions'
 import { seedSubcontracting } from './subcontract'
-import { seedCrm } from './crm'
+import { seedCrm, seedCrmActivity } from './crm'
 import { seedTalent } from './talent'
 import { seedTerms } from './terms'
 import { seedUnits } from './units'
@@ -38,7 +38,7 @@ import { seedBankFeed } from './cashai'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 32
+export const DATA_VERSION = 33
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -299,6 +299,7 @@ export function seedData(): Data {
   seedCommissions(d)
   seedSubcontracting(d, T)
   seedCrm(d, T)
+  seedCrmActivity(d, T)
   seedTalent(d, T)
   seedUnits(d)
   seedTerms(d, T, { createExpenseBill })

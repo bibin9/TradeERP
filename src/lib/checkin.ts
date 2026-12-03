@@ -106,14 +106,15 @@ export function toTimesheet(d: Data, id: string, by: string) {
 }
 export const attendanceSynced = (d: Data, empId: string, month: string) => !!attendanceFor(d, empId, month)
 
-/** Seed: this month's check-ins for the warehouse and drivers (device), one person on a project site (mobile). */
+/** Seed: this month's check-ins (at least the last three weeks) for the warehouse and drivers (device), one person on a project site (mobile). */
 export function seedCheckins(d: Data, T: string) {
   const list: Checkin[] = d.checkins = []
   const team = d.employees.filter(e => e.status !== 'Left' && (e.department === 'Warehouse' || e.department === 'Logistics')).slice(0, 4)
   const site = (d.projects ?? []).find(p => p.status === 'Open')
   const month = T.slice(0, 7)
   team.forEach((e, k) => {
-    for (let day = monthStart(month), n = 0; day <= T; day = addDays(day, 1), n++) {
+    const from = addDays(T, -20) < monthStart(month) ? addDays(T, -20) : monthStart(month) // early in a month, keep the last few weeks too
+    for (let day = from, n = 0; day <= T; day = addDays(day, 1), n++) {
       if (!weekday(day) || day < e.joinDate || onLeave(d, e.id, day)) continue
       if ((n + k * 3) % 11 === 7 && day < T) continue // an absence now and then
       const sh = shiftFor(d, e.id, day)
@@ -122,7 +123,7 @@ export function seedCheckins(d: Data, T: string) {
       const longDay = (n + 2 * k) % 5 === 1
       const end = mins(sh.end) + (longDay ? 90 + k * 15 : (n % 3) * 5)
       const hhmm = (m: number) => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`
-      const onSite = site && k === team.length - 1 && day >= site.start && (n % 2 === 0)
+      const onSite = site && k === team.length - 1 && day >= site.start && (n % 2 === 0) && !(d.timesheets ?? []).some(t => t.empId === e.id && t.date === day)
       const c: Checkin = { id: uid('chk'), empId: e.id, date: day, in: hhmm(start), source: onSite ? 'Mobile' : 'Device', ...(onSite ? { projectId: site!.id } : {}) }
       if (day < T) c.out = hhmm(end)
       list.push(c)
