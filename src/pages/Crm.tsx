@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Contact as ContactIcon, Megaphone, MailCheck, TrendingUp, Users, Wallet, Plus, Search, Target, UserPlus, CalendarClock, ListTodo, CheckCircle2, Pencil, XCircle } from 'lucide-react'
 import { ACTIVITY_TYPES, CRM_OWNERS, LEAD_SOURCES, activities, activityBucket, cancelActivity, crmSummary, leads, relatedLabel, type Activity, type ActivityType, type LeadStatus } from '../lib/crm'
-import { ActivityDone, bucketTone, leadTone } from '../drawers/Crm'
+import { ActivityDone, bucketTone, gradeTone, leadTone } from '../drawers/Crm'
+import { leadScore } from '../lib/crmplus'
 import { dealValue } from '../lib/engine'
 import { DEAL_STAGES, STAGE_PROBABILITY } from '../lib/types'
 import { useApp } from '../lib/store'
@@ -157,7 +158,8 @@ export function LeadsPage() {
   const rows = leads(d).filter(l => (tab === 'All' || (tab === 'Open' ? isOpen(l.status) : l.status === tab)) && (owner === 'all' || l.owner === owner) && (source === 'all' || l.source === source)
     && (!q.trim() || `${l.no} ${l.name} ${l.company} ${l.email} ${l.phone} ${l.city}`.toLowerCase().includes(q.trim().toLowerCase())))
     .slice().reverse().map(l => { const next = activities(d).filter(a => a.status === 'Open' && a.related.kind === 'lead' && a.related.id === l.id).sort((a, b) => a.due.localeCompare(b.due))[0]
-      return { _id: l.id, no: l.no, name: l.name, company: l.company, city: l.city, source: l.source, rating: l.rating, owner: l.owner, value: l.estValue, status: l.status, created: l.created, last: l.lastActivity ?? '', next: next ? `${next.type}: ${next.subject}` : '', nextDue: next?.due ?? '', overdue: next ? next.due < today() : false } })
+      const sc = leadScore(d, l)
+      return { _id: l.id, no: l.no, score: sc.score, grade: sc.grade, name: l.name, company: l.company, city: l.city, source: l.source, rating: l.rating, owner: l.owner, value: l.estValue, status: l.status, created: l.created, last: l.lastActivity ?? '', next: next ? `${next.type}: ${next.subject}` : '', nextDue: next?.due ?? '', overdue: next ? next.due < today() : false } })
   return (
     <div>
       <PageHeader title="Leads" subtitle={<span className="muted">People who may buy, kept apart from customers until they are qualified. Work each one with calls, meetings and tasks, then convert it into a customer, a contact and a deal in one step.</span>}
@@ -179,6 +181,7 @@ export function LeadsPage() {
         empty={<span>No leads here. Add one with New lead.</span>}
         cols={[{ key: 'no', label: 'Lead' }, { key: 'name', label: 'Name' }, { key: 'company', label: 'Company' }, { key: 'city', label: 'City' }, { key: 'source', label: 'Source' },
           { key: 'rating', label: 'Rating', render: r => <Badge tone={r.rating === 'Hot' ? 'red' : r.rating === 'Warm' ? 'amber' : 'blue'}>{String(r.rating)}</Badge> },
+          { key: 'score', label: 'Score', type: 'num', render: r => <Badge tone={gradeTone(String(r.grade))}>{String(r.score)} · {String(r.grade)}</Badge> },
           { key: 'value', label: 'Est. value', type: 'aed', total: true }, { key: 'owner', label: 'Owner' },
           { key: 'next', label: 'Next follow-up', render: r => r.next ? <span className={r.overdue ? 'neg' : ''}>{String(r.next)} · {fmtDate(String(r.nextDue))}</span> : <span className="muted">None booked</span> },
           { key: 'status', label: 'Status', render: r => <Badge tone={leadTone(String(r.status))}>{r.status === 'Unqualified' ? 'Not qualified' : String(r.status)}</Badge> }]} /></div>

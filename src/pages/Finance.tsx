@@ -362,7 +362,7 @@ export function PaymentsList({ kind }: { kind: 'supplier' | 'receipt' }) {
 
 /* ---------------- bank ---------------- */
 export function BankCash() {
-  const { idx, act, can } = useApp()
+  const { idx, act, can, navigate } = useApp()
   const entries = useEntries()
   const banks = idx.data.accounts.filter(a => a.bank)
   const [account, setAccount] = useState(banks[0]?.code ?? '1110')
@@ -379,7 +379,7 @@ export function BankCash() {
   useEffect(() => { takeFocus() }, [])
   return (
     <div>
-      <PageHeader title="Bank & Cash" subtitle={<span className="muted">Book balances and a simple statement reconciliation: tick the items that appear on the bank statement.</span>} />
+      <PageHeader title="Bank & Cash" subtitle={<span className="muted">Book balances and a simple statement reconciliation: tick the items that appear on the bank statement.</span>} actions={<Btn onClick={() => navigate({ module: 'finance', page: 'bank-rules' })} data-testid="bank-rules-link">Bank rules ({(idx.data.bankRules ?? []).filter(r => r.active).length})</Btn>} />
       <div className="bank-cards">
         {banks.map(b => {
           const bal = lines && bankLines(entries, b.code).reduce((s, l) => s + l.debit - l.credit, 0)

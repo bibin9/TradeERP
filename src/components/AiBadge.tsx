@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react'
 
-/** Marks a screen, section or button that uses Qanat's AI, so the features are easy to point out in a demo. */
+/** Marks a screen, section or button that uses PROfix's AI, so the features are easy to point out in a demo. */
 export function AiBadge({ label = 'AI' }: { label?: string }) {
   return <span className="ai-badge" title="AI feature"><Sparkles size={11} aria-hidden />{label}</span>
 }

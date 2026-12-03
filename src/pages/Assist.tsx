@@ -24,7 +24,7 @@ export function AssistPage() {
   const go = (question: string) => { markDemo('ai:ask'); setQ(question); setA({ ...ask(idx, question), q: question }) }
   return (
     <div>
-      <PageHeader title="Qanat Assist" subtitle={<span className="muted">Forecasts, risks and checks worked out from your own records, chosen for your industry. Ask in plain words and it points you to the screen with the detail.</span>} />
+      <PageHeader title="PROfix Assist" subtitle={<span className="muted">Forecasts, risks and checks worked out from your own records, chosen for your industry. Ask in plain words and it points you to the screen with the detail.</span>} />
       <div id="ai-ask"><Section className="assist-ask" title={<span><Sparkles size={16} aria-hidden /> Ask, or tell it what to do <AiBadge /></span>}>
         <form className="inline-form" onSubmit={e => { e.preventDefault(); if (q.trim()) go(q) }}>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Ask, or tell it what to do: e.g. create a quote for Corniche with last month's prices" aria-label="Question" data-testid="assist-q" />

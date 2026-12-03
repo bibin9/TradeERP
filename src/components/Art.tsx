@@ -1,16 +1,15 @@
 import { chart } from '../lib/theme'
 
-/** Qanat ERP mark: a "Q" ring with a water channel running through it. */
+/** PROfix mark: a bold "P" with a check stroke (see lib/brand.ts for the printed version). Follows the theme colour. */
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="logo-mark">
       <defs>
-        <linearGradient id="qmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={chart.light} /><stop offset="1" stopColor={chart.accent} /></linearGradient>
+        <linearGradient id="pfxmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={chart.light} /><stop offset="1" stopColor={chart.accent} /></linearGradient>
       </defs>
-      <rect width="32" height="32" rx="9" fill="url(#qmark)" />
-      <circle cx="15.5" cy="15" r="8.2" stroke="#fff" strokeWidth="2.6" fill="none" />
-      <path d="M8.6 16.2c2.3-2.6 4.6-2.6 6.9 0s4.6 2.6 6.9 0" stroke={chart.logoLine} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-      <path d="M19.8 19.6 24.6 24.4" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" />
+      <rect width="32" height="32" rx="9" fill="url(#pfxmark)" />
+      <path d="M10.5 24.5V7.8h6a5.2 5.2 0 0 1 0 10.4h-6" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M16.4 22.6l2.7 2.7 5.6-6.4" fill="none" stroke={chart.logoLine} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

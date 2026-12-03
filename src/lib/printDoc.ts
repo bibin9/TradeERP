@@ -91,7 +91,7 @@ export function docHtml(d: Data, p: PrintSpec): string {
   ${priced ? `<div class="end">${qr}<table class="tot"><tr><td>${bi('Total excluding VAT')}</td><td class="n">${sign}AED ${aed(net)}</td></tr><tr><td>${bi('VAT')} ${rate ? Math.round(rate * 100) : 0}%</td><td class="n">${sign}AED ${aed(vat)}</td></tr><tr><td>${bi('Total including VAT')}</td><td class="n">${sign}AED ${aed(net + vat)}</td></tr></table></div>` : ''}
   ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
   <div class="sig"><div>${bi('Prepared by')}</div><div>${bi(p.kind === 'delivery-note' ? 'Received by (name, signature, date)' : 'Authorised signatory')}</div></div>
-  <div class="foot">${esc(c.docFooter)} · Prepared in Qanat ERP · demo document · amounts in UAE dirhams</div>
+  <div class="foot">${esc(c.docFooter)} · Prepared in PROfix · demo document · amounts in UAE dirhams</div>
   </body></html>`
 }
 
@@ -109,7 +109,7 @@ export function statementHtml(d: Data, kind: 'customer' | 'supplier', partyId: s
   <tr><td colspan="3"><b>${bi('Closing balance')}</b></td><td class="n"><b>${aed(s.debits)}</b></td><td class="n"><b>${aed(s.credits)}</b></td><td class="n"><b>${aed(s.closing)}</b></td></tr></tbody></table>
   ${kind === 'customer' ? `<div class="aging">${ag.map(([k, v]) => `<div><span class="m">${bi(k)}</span><b>AED ${aed(v)}</b></div>`).join('')}</div>` : ''}
   <div class="note">${kind === 'customer' ? 'Please check this statement against your records and tell us of any difference within 15 days. Pay by bank transfer quoting the invoice numbers.' : 'Please confirm this balance or send us your statement for reconciliation.'}</div>
-  <div class="foot">${esc(c.docFooter)} · Prepared in Qanat ERP · demo document · amounts in UAE dirhams</div></body></html>`
+  <div class="foot">${esc(c.docFooter)} · Prepared in PROfix · demo document · amounts in UAE dirhams</div></body></html>`
 }
 
 export function printHtml(html: string, kind: string) {
@@ -123,3 +123,17 @@ export function printHtml(html: string, kind: string) {
 /** Print a document through a hidden frame. */
 export const printDocument = (d: Data, p: PrintSpec) => printHtml(docHtml(d, p), p.kind)
 export const printStatement = (d: Data, kind: 'customer' | 'supplier', partyId: string, from: string, to: string) => printHtml(statementHtml(d, kind, partyId, from, to), 'statement')
+
+/** Package slip: what is in the boxes, for the driver or courier and the customer's store keeper. */
+export function packageSlipHtml(d: Data, pk: { no: string; date: string; soId: string; customerId: string; lines: { sku: string; qty: number }[]; boxes: number; weightKg: number; dims: string; notes: string; shipment?: { no: string; carrier: string; tracking: string; driver?: string; expected: string } }) {
+  const c = d.company, cust = d.customers.find(x => x.id === pk.customerId), so = d.salesOrders.find(x => x.id === pk.soId)
+  const rows = pk.lines.map((l, i) => { const it = d.items.find(x => x.sku === l.sku); return `<tr><td>${i + 1}</td><td><b>${esc(l.sku)}</b><br>${esc(it?.name)}</td><td class="n">${l.qty} ${esc(it?.uom ?? '')}</td></tr>` }).join('')
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Package slip ${esc(pk.no)}</title><style>${STYLE(c.brandColor ?? '#0f766e')}</style></head><body>
+  ${header(d, ['Package Slip', 'قسيمة الطرد'])}
+  <div class="grid"><div class="box"><h3>${bi('Deliver to')}</h3><b>${esc(cust?.name)}</b><br>${esc(cust?.contact)} · ${esc(cust?.phone)}<br>${esc(cust?.city)}</div>
+  <div class="box"><h3>${bi('Document')}</h3>Package <b>${esc(pk.no)}</b> · ${dmy(pk.date)}<br>Sales order <b>${esc(so?.no)}</b><br>${pk.boxes} box${pk.boxes > 1 ? 'es' : ''} · ${pk.weightKg} kg${pk.dims ? ` · ${esc(pk.dims)}` : ''}${pk.shipment ? `<br>${esc(pk.shipment.carrier)} ${esc(pk.shipment.tracking || pk.shipment.driver || '')} · expected ${dmy(pk.shipment.expected)}` : ''}</div></div>
+  <table><thead><tr><th>#</th><th>${bi('Item')}</th><th class="n">${bi('Qty')}</th></tr></thead><tbody>${rows}</tbody></table>
+  ${pk.notes ? `<div class="note">${esc(pk.notes)}</div>` : ''}
+  <div class="grid" style="margin-top:28px"><div class="box"><h3>${bi('Prepared by')}</h3><br><br></div><div class="box"><h3>${bi('Received by (name, signature, date)')}</h3><br><br></div></div>
+  <div class="foot">${esc(c.docFooter)} · Prepared in PROfix · demo document · no prices are shown on a package slip</div></body></html>`
+}

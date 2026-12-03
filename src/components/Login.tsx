@@ -35,7 +35,7 @@ export function Login() {
   return (
     <div className="login" data-testid="login">
       <section className="login-brand">
-        <div className="login-logo"><LogoMark size={46} /><span><b>Qanat</b> ERP</span></div>
+        <div className="login-logo"><LogoMark size={46} /><span><b>PRO</b>fix</span></div>
         <h1>{ar ? 'كل أعمالك في مكان واحد' : 'Your whole business, in one place.'}</h1>
         <p>{ar ? 'المبيعات والمشتريات والمخزون والمالية والموارد البشرية لشركات الإمارات، من المتجر الصغير إلى المجموعة' : 'Sales, buying, stock, finance and HR for UAE businesses of every kind, from a small shop to a group.'}</p>
         <div className="login-art"><Art name="warehouse" size={300} /></div>

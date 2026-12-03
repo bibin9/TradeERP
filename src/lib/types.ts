@@ -131,6 +131,8 @@ export interface Invoice {
   termsId?: string
   /** Zero-rated supply (export), and an invoice brought in by the opening balances tool. */
   zeroRated?: boolean; opening?: boolean
+  /** Created by a recurring profile; customer advance set off against it. */
+  recurringId?: string; advanceApplied?: number
   /** Foreign-currency invoice: currency and the AED rate on the invoice date (amounts stay in AED). */
   fx?: { currency: string; rate: number }
   /** Invoice raised from a project (hours or a contract stage) or a chargeable service call, not from a delivery. */
@@ -215,6 +217,8 @@ export interface Data {
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
   checkins?: import('./checkin').Checkin[]
+  recurring?: import('./books').RecurringProfile[]; customerAdvances?: import('./books').CustomerAdvance[]; bankRules?: import('./books').BankRule[]
+  packages?: import('./shipping').Package[]; salesTargets?: import('./crmplus').SalesTarget[]; leadRouting?: import('./crmplus').LeadRouting
   supplierAdvances?: import('./terms').SupplierAdvance[]; paymentTerms?: import('./terms').PaymentTerms[]
   jobOpenings?: import('./talent').JobOpening[]; applicants?: import('./talent').Applicant[]
   appraisalCycles?: import('./talent').AppraisalCycle[]; appraisals?: import('./talent').Appraisal[]
@@ -274,6 +278,8 @@ export interface Bill {
   supplierTotal?: number; hold?: string; releasedBy?: string
   /** Reverse charge: an overseas supplier charged no VAT, so we account for it ourselves (goods imported or services received). */
   rcm?: 'goods' | 'services'; opening?: boolean
+  /** Created by a recurring profile. */
+  recurringId?: string
   fx?: { currency: string; rate: number }
 }
 /** Post-dated cheque: received from a customer or issued to a supplier, held until its date. */

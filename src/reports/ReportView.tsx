@@ -94,7 +94,7 @@ export function ReportView({ id }: { id: string }) {
         </>} />
 
       <div className="print-header">
-        <div className="print-brand">{idx.data.company.legalName} · TRN {idx.data.company.trn} · prepared in Qanat ERP</div>
+        <div className="print-brand">{idx.data.company.legalName} · TRN {idx.data.company.trn} · prepared in PROfix</div>
         <h1>{view ? `${view.name} — ${def.title}` : def.title}</h1>
         <div>Filters: {chips.map(c => c.label).join(' · ') || 'None'}</div>
         <div>Printed {new Date().toLocaleString('en-GB')} · {rows.length} rows · Values in AED</div>

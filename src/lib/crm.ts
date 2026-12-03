@@ -1,6 +1,7 @@
 /* CRM depth: contacts (the people at each customer and supplier, with marketing consent) and campaigns (an exhibition,
    an email offer or a WhatsApp broadcast) whose enquiries, quotations and orders are traced back so the return on the
    spend shows. Ideas follow ERPNext's Contact, Campaign and Email Campaign; the code is our own. */
+import { assignOwner } from './crmplus'
 import type { Data, Party, Deal, DealStage } from './types'
 import { PostingError, nextNo, addParty, createDeal, moveDeal, createEnquiry, quoteEnquiry } from './engine'
 import { audit } from './approvals'
@@ -153,6 +154,8 @@ export interface Lead {
   id: string; no: string; name: string; company: string; designation?: string; email: string; phone: string; city: string
   industry?: string; source: string; status: LeadStatus; rating: LeadRating; owner: string; estValue: number
   campaignId?: string; notes?: string; created: string; lastActivity?: string
+  /** Set when an assignment rule picked the owner. */
+  assignedBy?: string
   disqualifyReason?: string; convertedOn?: string; customerId?: string; contactId?: string; dealId?: string
 }
 export const ACTIVITY_TYPES = ['Task', 'Call', 'Meeting'] as const
@@ -191,9 +194,10 @@ export function saveLead(d: Data, p: LeadInput, by: string): Lead {
     audit(d, by, l.id, l.no, 'Lead updated')
     return l
   }
-  const l: Lead = { ...clean, id: uid('lead'), no: nextNo(d, 'LD'), status: p.status ?? 'New', created: p.created ?? today() }
+  const routed = !clean.owner?.trim() || clean.owner === 'Unassigned' ? assignOwner(d, clean.city) : null
+  const l: Lead = { ...clean, ...(routed ? { owner: routed.owner, assignedBy: routed.why } : { owner: clean.owner?.trim() || 'Unassigned' }), id: uid('lead'), no: nextNo(d, 'LD'), status: p.status ?? 'New', created: p.created ?? today() }
   ;(d.leads ??= []).push(l)
-  audit(d, by, l.id, l.no, 'Lead created', `${l.name}${l.company ? `, ${l.company}` : ''} · ${l.source}`)
+  audit(d, by, l.id, l.no, 'Lead created', `${l.name}${l.company ? `, ${l.company}` : ''} · ${l.source}${routed ? ` · assigned to ${l.owner}: ${routed.why}` : ''}`)
   return l
 }
 export function setLeadStatus(d: Data, id: string, status: LeadStatus, by: string, reason?: string) {

@@ -77,7 +77,7 @@ export function ReportBuilder() {
           <Btn icon={<Mail size={16} />} onClick={email} data-testid="rb-email">Email</Btn>
         </>} />
       <div className="print-header">
-        <div className="print-brand">{idx.data.company.legalName} · TRN {idx.data.company.trn} · prepared in Qanat ERP</div>
+        <div className="print-brand">{idx.data.company.legalName} · TRN {idx.data.company.trn} · prepared in PROfix</div>
         <h1>{title}</h1>
         <div>{src.label}{spec.from || spec.to ? ` · ${spec.from ?? '…'} to ${spec.to ?? '…'}` : ''}{spec.conds.length ? ' · ' + spec.conds.map(c => `${fmap.get(c.field)?.label} ${OPS.find(o => o.op === c.op)?.label} ${c.value}`).join(', ') : ''}</div>
         <div>Printed {new Date().toLocaleString('en-GB')} · {tableRows.length} rows · Values in AED</div>

@@ -292,6 +292,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Finance dashboard', what: 'Cash, receivables, payables and VAT.', target: { page: ['finance', 'home'] } },
     { name: 'CRM dashboard', what: 'Leads, pipeline value and follow-ups due.', target: { page: ['crm', 'home'] } },
     { name: 'CRM Reports', what: 'Leads by source and conversion, pipeline by stage and salesperson, lost reasons.', target: { page: ['crm', 'reports'] } },
+    { name: 'Sales Forecast vs Target', what: 'Each salesperson\'s monthly target against won, committed, best case and weighted pipeline.', target: { page: ['crm', 'forecast'] } },
     { name: 'HR dashboard', what: 'Headcount, expiring documents and payroll.', target: { page: ['hr', 'home'] } },
     { name: 'Manufacturing dashboard', what: 'Work orders and shortages.', target: { page: ['manufacturing', 'home'] } },
     { name: 'Projects dashboard', what: 'Projects, hours and billing.', target: { page: ['projects', 'home'] } },
