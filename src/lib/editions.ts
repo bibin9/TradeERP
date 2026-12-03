@@ -1,3 +1,4 @@
+import { logoSvg } from './brand'
 import { MODULES } from './store'
 import { screenGroups } from './masters'
 import { EDITIONS, EDITION_HIDES, INDUSTRIES, PAGE_NEEDS, MODULE_NEEDS, type EditionId, type IndustryId } from './industry'
@@ -52,7 +53,7 @@ export const differs = (r: EdRow) => !(r.ed.starter === r.ed.business && r.ed.bu
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const cell = (v: boolean | string) => v === true ? '<td class="y">✓</td>' : v === false ? '<td class="n">–</td>' : `<td class="t">${esc(v)}</td>`
 /** A one-page sheet for clients: print it or save it as PDF. */
-export function editionSheetHtml(product = 'Qanat ERP') {
+export function editionSheetHtml(product = 'PROfix') {
   const groups = editionGroups()
   const th = `<tr><th></th>${EDITIONS.map(e => `<th>${e.name}</th>`).join('')}</tr>`
   const tables = groups.map(g => `<table><thead><tr class="g"><th colspan="4">${esc(g.label)}</th></tr>${th}</thead><tbody>` + g.rows.map(r => `<tr${differs(r) ? ' class="d"' : ''}><td>${r.ai ? '<span class="ai">AI</span> ' : ''}${esc(r.label)}${indNames(r.inds) ? ` <span class="ind">${esc(indNames(r.inds))}</span>` : ''}</td>${cell(r.ed.starter)}${cell(r.ed.business)}${cell(r.ed.enterprise)}</tr>`).join('') + '</tbody></table>').join('')
@@ -65,7 +66,7 @@ thead tr:last-child th{font-weight:600;color:#5a6678;text-align:center;width:13%
 td.y,td.n,td.t{text-align:center}td.y{color:#0f766e;font-weight:700}td.n{color:#a0aab8}td.t{font-size:7.6px}tr.d td:first-child{font-weight:650}
 .ai{background:#6d28d9;color:#fff;border-radius:3px;padding:0 3px;font-size:7px;font-weight:700}.ind{color:#5a6678;font-size:7px;border:1px solid #d9e0ea;border-radius:3px;padding:0 3px}
 .foot{color:#5a6678;margin-top:4px;font-size:8.4px}
-</style></head><body><h1>${esc(product)}: Starter, Business and Enterprise</h1><p class="sub">One product in three sizes. Each company is set up for its industry: screens tagged with an industry appear only for companies in that industry. Bold rows differ between editions. UAE pack included in every edition: 5% VAT and VAT 201, corporate tax, post-dated cheques, Emirates ID and visa tracking. WPS payroll and gratuity come with Business and Enterprise.</p>
+</style></head><body><h1 style="display:flex;align-items:center;gap:8px">${logoSvg(22)} ${esc(product)}: Starter, Business and Enterprise</h1><p class="sub">One product in three sizes. Each company is set up for its industry: screens tagged with an industry appear only for companies in that industry. Bold rows differ between editions. UAE pack included in every edition: 5% VAT and VAT 201, corporate tax, post-dated cheques, Emirates ID and visa tracking. WPS payroll and gratuity come with Business and Enterprise.</p>
 <div class="cards">${blurbs}</div><div class="cols">${tables}</div>
 </body></html>`
 }

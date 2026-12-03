@@ -511,7 +511,7 @@ export const WORKFLOWS: Workflow[] = [
       ] },
     ] },
   { id: 'ai-bill', area: 'Money', title: 'Let the AI read a supplier bill', who: 'Finance',
-    intro: 'Instead of typing a bill, let Qanat Assist read it and prepare a draft for you to check.',
+    intro: 'Instead of typing a bill, let PROfix Assist read it and prepare a draft for you to check.',
     steps: [
       { title: 'Read the document', screen: 'reports:assist', clicks: [
         { do: 'In Read a document, choose a sample or paste the bill text, then click Read.', see: 'The supplier, date, invoice number, lines and total are filled in for you.' },

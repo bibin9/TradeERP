@@ -1,4 +1,4 @@
-# Qanat ERP — business ERP demo prototype
+# PROfix — business ERP demo prototype
 
 A working, offline product prototype of an ERP for UAE businesses of every kind: trading and
 distribution, retail, services, manufacturing and contracting, from a small shop (Starter edition)
@@ -26,7 +26,7 @@ npm install
 npm run dev            # opens http://localhost:5173
 ```
 
-No install? Open `Qanat-Trade-prototype.html` (the single-file build) directly in Chrome, Edge
+No install? Open `PROfix-prototype.html` (the single-file build) directly in Chrome, Edge
 or Safari. Rebuild it with `npm run build:single` (writes `dist-single/index.html`).
 
 Other commands:
@@ -180,9 +180,32 @@ Reset demo data first (the data version changed to 33).
    - When an item is given a pack, the factor fills in from the compound unit (chains work too).
 6. **Menu order:** Masters, Transactions, Reports, Settings.
 
+## More from Zoho Books, Inventory and CRM (client feedback round)
+
+Reset demo data first (the data version changed to 34). Ideas were taken from Zoho's user guides; the screens and
+code are our own. Each screen follows the company's industries and edition, so a shop or a Starter company does not
+see what it does not use.
+
+1. **Recurring transactions** (Finance › Recurring Transactions, also on Transactions). Invoices, supplier bills and
+   journals that repeat weekly, monthly, quarterly, half-yearly or yearly: rent, AMC contracts, monthly accruals.
+   - The next five dates are previewed before saving. Due profiles are created with one click, once per date.
+   - Skip a date, pause, resume, stop, or create the next one early. Each profile lists what it has created.
+2. **Customer advances** (Finance › Customer Advances). Money received before the invoice sits in
+   **2170 Advances from Customers** until it is applied to the customer's invoices, or refunded.
+3. **Bank rules** (Masters › Bank Rules, and a button on Bank & Cash). Words on a statement line, money in or out,
+   the account and VAT. Matching lines show **Book by rule** in the bank matching and post with the VAT split out.
+4. **Packages & Shipments** (Sales, for trading, manufacturing and contracting). Pack a posted delivery (boxes,
+   weight, size), print a package slip without prices, ship by own van, courier with tracking, or customer
+   collection, and mark delivered with who signed. Late shipments are flagged.
+5. **Forecast & Targets** (CRM, also in Reports). Monthly targets per salesperson, copied ahead in one click.
+   Shows won, committed (Negotiation), best case and weighted pipeline against target.
+6. **Lead scoring and assignment** (CRM › Lead Scoring & Assignment, also under Masters).
+   - Every lead gets a 0 to 100 score and grade A to D, shown on the Leads list and broken down on each lead.
+   - A new lead with no owner is assigned by city rule or in turn (round robin), and the lead says why.
+
 ## AI demo script (5 minutes)
 
-Look for the purple **AI** badge: it marks every screen, section and button that uses Qanat's AI.
+Look for the purple **AI** badge: it marks every screen, section and button that uses PROfix's AI.
 
 1. **Home (Reports › Company Insights):** the *AI highlights* strip lists the AI features for this company's
    industries. Each card jumps to the feature.
@@ -212,7 +235,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 
 ## What is in the prototype
 
-- **Sign-in, tour and brand:** a Qanat ERP logo, a branded sign-in screen with one card per
+- **Sign-in, tour and brand:** a PROfix logo, a branded sign-in screen with one card per
   demo user (no password, demo only) and a guided tour on first sign-in. Sign out from the
   avatar menu.
 - **Arabic and right to left:** the language button (ع) switches menus, page titles, KPIs,
@@ -370,7 +393,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   prepaid card through a WPS agent; the card account and the agent's routing code go into the same SIF file.
   *Mission visas* (HR › Visas & Documents): 90-day project permits tied to the project, renewable once, with
   days-left warnings.
-- **Qanat Assist, AI that does the work (Reports › Qanat Assist):** runs offline on the demo data; in production the
+- **PROfix Assist, AI that does the work (Reports › PROfix Assist):** runs offline on the demo data; in production the
   same steps send scans and questions to Claude.
   *Read a document:* a supplier tax invoice, a supplier delivery note (stock industries) or an Emirates ID becomes a
   draft: supplier by TRN then name, invoice number, date, net, VAT and total with sum and 5% checks, duplicate-bill
@@ -386,7 +409,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   date and narrative words, with a confidence; lines missing from the books get a proposed entry (record the customer
   transfer against the invoice it quotes, or book the bank charge to 6600). Accept one at a time or all sure matches
   (90% and up) in one click; each acceptance ticks the entry as cleared, so the difference falls to zero as the
-  statement is matched. Qanat Assist links to it.
+  statement is matched. PROfix Assist links to it.
   *Cash flow, 13 weeks:* opening bank and cash, customer invoices moved by how late each customer pays, cheques in hand
   and issued on their dates, supplier bills when due, salaries on the 28th and the VAT return; lowest point flagged,
   each week opens to its items.
@@ -499,7 +522,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   totals exactly 200. Masters also gained *Item Categories* (rename a group across all items) and *Departments* (with
   job titles, headcount and pay). Seeded: LED bulbs bought by the carton and sold by the box, sockets in boxes and
   cartons, and sealant in boxes of 24.
-- **Qanat Assist (Reports › Qanat Assist):** AI helpers worked out from the company's own records, shown only for the
+- **PROfix Assist (Reports › PROfix Assist):** AI helpers worked out from the company's own records, shown only for the
   industries that use them. *Ask* answers plain questions (who owes us the most, what will run out, sales last month,
   which project is over budget, visas expiring) and links to the screen with the detail. *Demand forecast* (trading,
   retail, distribution, manufacturing): 12 weeks of sales weighted for the trend against stock and reorder level, with

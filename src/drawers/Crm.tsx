@@ -7,10 +7,12 @@ import {
   relatedLabel, saveActivity, saveLead, setLeadStatus, type Activity, type ActivityType, type Lead, type LeadStatus, type RelatedKind,
 } from '../lib/crm'
 import { DEAL_STAGES, type DealStage } from '../lib/types'
+import { leadScore, routing } from '../lib/crmplus'
 import { Drawer, Field, KV, Section, Badge, Btn } from '../components/ui'
 import { Actions } from './common'
 import { addDays, fmtAED, fmtDate, today, cx } from '../lib/util'
 
+export const gradeTone = (g: string) => (g === 'A' ? 'green' : g === 'B' ? 'teal' : g === 'C' ? 'amber' : 'neutral') as 'green' | 'teal' | 'amber' | 'neutral'
 const ratingTone = (r: string) => (r === 'Hot' ? 'red' : r === 'Warm' ? 'amber' : 'blue') as 'red' | 'amber' | 'blue'
 export const leadTone = (s: string) => (s === 'Converted' ? 'green' : s === 'Unqualified' ? 'neutral' : s === 'Qualified' ? 'teal' : s === 'Contacted' ? 'blue' : 'amber') as 'green' | 'neutral' | 'teal' | 'blue' | 'amber'
 export const bucketTone = (b: string) => (b === 'Overdue' ? 'red' : b === 'Today' ? 'amber' : b === 'Done' ? 'green' : b === 'Cancelled' ? 'neutral' : 'blue') as 'red' | 'amber' | 'green' | 'neutral' | 'blue'
@@ -47,6 +49,13 @@ export function LeadView({ id }: { id: string }) {
       </Actions>}>
       <KV items={[['Email', l.email || '—'], ['Phone', l.phone || '—'], ['Source', `${l.source}${camp ? ` · ${camp.name}` : ''}`], ['Industry', l.industry ?? '—'], ['Estimated value', fmtAED(l.estValue)], ['Created', fmtDate(l.created)],
         ['Last activity', l.lastActivity ? fmtDate(l.lastActivity) : 'None yet'], ...(l.convertedOn ? [['Converted', fmtDate(l.convertedOn)] as [string, string]] : []), ...(l.disqualifyReason ? [['Not qualified because', l.disqualifyReason] as [string, string]] : [])]} />
+      {(() => { const sc = leadScore(d, l); return <Section title={<>Lead score <Badge tone={gradeTone(sc.grade)}>{sc.score} / 100 · grade {sc.grade}</Badge></>}>
+        <div data-testid="lead-score">
+          <p className="small muted">How likely this lead is to buy, worked out from what you know and how recently you talked. A is 60 or more, B 40 to 59, C 20 to 39, D under 20. Work the A and B leads first.</p>
+          <ul className="score-parts">{sc.parts.map(p => <li key={p.label}><span>{p.label}</span> <b className={p.points < 0 ? 'neg' : 'pos'}>{p.points > 0 ? '+' : ''}{p.points}</b></li>)}</ul>
+          {l.assignedBy && <p className="small muted">Assigned to {l.owner} automatically: {l.assignedBy}.</p>}
+        </div>
+      </Section> })()}
       {!closed && l.status !== 'Unqualified' && <Section title="Status">
         <div className="stepper" role="group" aria-label="Lead status">
           {(['New', 'Contacted', 'Qualified'] as const).map(s => <button key={s} disabled={busy || !can('crm', 'create')} className={cx(l.status === s && 'on')} aria-pressed={l.status === s} onClick={() => status(s)} data-testid={`lead-status-${s}`}>{s}</button>)}
@@ -84,7 +93,8 @@ export function LeadForm({ id }: { id?: string }) {
   const d = idx.data
   const existing = id ? leads(d).find(x => x.id === id) : undefined
   const owners = [...new Set([firstName(user.name), ...CRM_OWNERS(d)])]
-  const [f, setF] = useState(existing ? { ...existing } : blankLead(firstName(user.name)))
+  const auto = routing(d).mode !== 'manual'
+  const [f, setF] = useState(existing ? { ...existing } : blankLead(auto ? '' : firstName(user.name)))
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(x => ({ ...x, [k]: v }))
   const save = () => { let lid = ''; if (act(x => { lid = saveLead(x, { ...f, id: existing?.id }, user.id).id }, existing ? 'Lead saved.' : 'Lead added.')) openDrawer({ kind: 'lead', id: lid }, true) }
   return (
@@ -101,7 +111,7 @@ export function LeadForm({ id }: { id?: string }) {
         <Field label="Lead source"><select value={f.source} onChange={e => set('source', e.target.value)} data-testid="lead-source">{LEAD_SOURCES.map(x => <option key={x}>{x}</option>)}</select></Field>
         <Field label="Campaign" hint="Tag it to count towards the campaign's results"><select value={f.campaignId ?? ''} onChange={e => set('campaignId', e.target.value || undefined)}><option value="">None</option>{campaigns(d).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         <Field label="Rating"><select value={f.rating} onChange={e => set('rating', e.target.value as Lead['rating'])} data-testid="lead-rating">{LEAD_RATINGS.map(x => <option key={x}>{x}</option>)}</select></Field>
-        <Field label="Owner"><input list="lead-owners" value={f.owner} onChange={e => set('owner', e.target.value)} data-testid="lead-owner" /><datalist id="lead-owners">{owners.map(o => <option key={o} value={o} />)}</datalist></Field>
+        <Field label="Owner" hint={!existing && auto ? 'Leave empty to assign by the lead assignment rules' : undefined}><input list="lead-owners" value={f.owner} placeholder={auto ? 'Auto-assign' : ''} onChange={e => set('owner', e.target.value)} data-testid="lead-owner" /><datalist id="lead-owners">{owners.map(o => <option key={o} value={o} />)}</datalist></Field>
         <Field label="Estimated value (AED)"><input type="number" min={0} step={500} value={f.estValue} onChange={e => set('estValue', Number(e.target.value))} data-testid="lead-value" /></Field>
         <Field label="Notes" wide><textarea rows={3} value={f.notes ?? ''} onChange={e => set('notes', e.target.value)} placeholder="What they need, budget, timing, who decides" /></Field>
       </div>

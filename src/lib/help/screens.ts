@@ -34,6 +34,92 @@ const list = (what: string, newBtn: string, extra: Click[] = []): ScreenHelp['st
 ] })
 
 export const SCREEN_HELP: Record<string, ScreenHelp> = {
+  'finance:recurring': { purpose: 'Invoices, bills and journals that repeat on a schedule: warehouse rent, a maintenance contract (AMC) you bill every month, a software subscription, or the monthly share of a yearly insurance premium. Set each one up once as a profile; it is created on each date with the month in its description, and never twice for the same date.', steps: [
+    { title: 'Set up a recurring profile', clicks: [
+      { do: 'Click New recurring profile and choose what it creates: Sales invoice, Supplier bill or Journal.' },
+      { do: 'Give it a name, choose how often it repeats (weekly, monthly, quarterly, half-yearly or yearly), the first date and, if it stops, an end date.' },
+      { do: 'For an invoice, choose the customer and type the lines. For a bill, choose the supplier, the expense account, the amount before VAT and the supplier\'s reference. For a journal, type the debit and credit lines.', see: 'The next five dates are shown before you save.' },
+      { do: 'Click Save.', see: 'The profile is listed with its next date.' },
+    ] },
+    { title: 'Create what is due', clicks: [
+      { do: 'When a date arrives, the profile shows Due and the button at the top says Create N due now. Click it.', see: 'One document is created for every date that was due, each with its own number. The next date moves on.' },
+      { do: 'Click a profile to see everything it has created; click a document number to open it.' },
+    ] },
+    { title: 'Change, skip, pause or stop', clicks: [
+      { do: 'Skip moves past the next date without creating anything (for example, rent waived for a month).' },
+      { do: 'Pause stops creating until you click Resume. Stop for good ends the profile; what it already created stays.' },
+      { do: 'Create next one now creates the next document today, early.' },
+    ] },
+  ], mistakes: ['Setting up the same rent both as a recurring bill and by hand each month: you will pay it twice. Use one or the other.', 'A bill profile needs the supplier\'s reference so each month\'s bill has a unique reference (the month is added for you).'], terms: ['Recurring profile', 'Accrual'], tips: ['Use a journal profile with an end date for amounts paid in advance and spread over months, or use Amortization for a schedule that runs itself.'] },
+  'finance:customer-advances': { purpose: 'Money a customer pays before you invoice them: a deposit on a big order, a mobilisation payment on a contract, or a retainer for services. Until you invoice, it is money you owe the customer (Advances from Customers, a liability), not sales. When you invoice, apply the advance to the invoice; if the order is cancelled, refund it.', steps: [
+    { title: 'Receive an advance', clicks: [
+      { do: 'Click Receive an advance. Choose the customer and, if there is one, the sales order it is for.' },
+      { do: 'Enter the amount, the bank it went into and the reference (cheque or transfer number). Save.', see: 'The bank goes up and Advances from Customers goes up. The customer\'s balance shows money held for them.' },
+    ] },
+    { title: 'Apply it to an invoice', clicks: [
+      { do: 'Open the advance. The customer\'s unpaid invoices are listed with the amount you can apply.' },
+      { do: 'Change the amount if needed and click Apply.', see: 'The invoice is paid by that much, and the advance shows what is left.' },
+    ] },
+    { title: 'Refund what is left', clicks: [
+      { do: 'If the order is cancelled, open the advance, enter the amount to refund and the bank, and click Refund.', see: 'The bank goes down and the advance is closed.' },
+    ] },
+  ], mistakes: ['Booking an advance as a normal receipt against no invoice: it then shows as an unexplained credit. Use this screen so it stays a liability until invoiced.'], terms: ['Customer advance', 'Liability'], flows: [] },
+  'finance:bank-rules': { purpose: 'Rules that book repeating bank lines for you. A rule says: when a bank statement line contains these words (for example DEWA or ENOC), and money goes out (or comes in), book it to this account with or without VAT. In Bank & Cash, lines that match a rule show "Book by rule" and are booked with one click, or with all the sure matches at once.', steps: [
+    { title: 'Add a rule', clicks: [
+      { do: 'Click New rule. Name it, and type the words to look for in the bank narrative, separated by commas (for example DEWA, DUBAI ELECTRICITY).' },
+      { do: 'Choose whether it is for money out or money in, the account to book to and whether the amount includes 5% VAT. Save.' },
+    ] },
+    { title: 'Test it', clicks: [
+      { do: 'Paste a line from your bank statement into Test a line.', see: 'It tells you which rule matches and the journal it would post.' },
+    ] },
+    { title: 'Use it in Bank & Cash', clicks: [
+      { do: 'Open Bank & Cash, then Reconcile. Imported lines that match a rule show "Book by rule".' },
+      { do: 'Click Accept, or Accept all sure matches.', see: 'A journal is posted: bank on one side, the rule\'s account (and input VAT) on the other, and the line is reconciled.' },
+    ] },
+    { title: 'Order and switch off', clicks: [
+      { do: 'Rules are checked from the top. Use the arrows to move a more specific rule above a general one.' },
+      { do: 'Switch a rule off to stop it matching without deleting it. The Used column shows how often each rule has booked a line.' },
+    ] },
+  ], mistakes: ['Words that are too general, such as "PAYMENT", match lines you did not mean. Use the supplier\'s name as it appears on the statement.'], terms: ['Bank rule', 'Bank reconciliation'] },
+  'sales:packages': { purpose: 'What happens to goods after the delivery is posted: pack them into boxes, print a package slip, hand them to your own van or a courier with the tracking number, and record who signed for them. Late shipments are flagged. Stock and accounts do not change here, because the delivery already moved the stock.', steps: [
+    { title: 'Pack a delivery', clicks: [
+      { do: 'Open the To pack tab. Every posted delivery without a package is listed.' },
+      { do: 'Click Pack on a delivery. Enter the number of boxes or pallets, the total weight, the size and a note for the driver. Click Save package.', see: 'The package gets a PKG number and status Packed.' },
+      { do: 'Click Package slip to print it and stick it on the first box. It lists the items and quantities, without prices.' },
+    ] },
+    { title: 'Ship it', clicks: [
+      { do: 'Open the package. Choose the carrier: Own van (enter the driver or van), a courier such as Aramex or DHL (enter the tracking number), or Customer collects.' },
+      { do: 'Enter the shipping charge if a courier bills you, and the expected delivery date. Click Mark as shipped.', see: 'The package moves to Shipped with a shipment number. For Aramex, DHL and FedEx the tracking number links to the carrier\'s site.' },
+    ] },
+    { title: 'Mark it delivered', clicks: [
+      { do: 'When the customer signs, open the package, type who received it (as on the signed note) and click Delivered.' },
+      { do: 'Anything past its expected date shows Late in red at the top of the screen.' },
+    ] },
+  ], mistakes: ['Packing before the delivery is posted: post the delivery from the sales order first, then it appears in the To pack queue.'], terms: ['Package', 'Shipment', 'Delivery note (DN)'] },
+  'crm:forecast': { purpose: 'A monthly sales target for each salesperson, and how the month is going: what is already won, what is committed (deals in Negotiation that close this month), the best case (every open deal that closes this month) and the weighted pipeline (each deal\'s value times the chance of its stage). Use it in the weekly sales meeting.', steps: [
+    { title: 'Set the targets', clicks: [
+      { do: 'Choose the month and click Set targets. Type each salesperson\'s target before VAT and click Save targets.' },
+      { do: 'Click Copy to next 3 months to use the same targets ahead. Months that already have a target keep theirs.' },
+    ] },
+    { title: 'Read the forecast', clicks: [
+      { do: 'Each row shows target, won, % of target, committed, best case, weighted and what is still to win.', see: 'The bar is solid for won and light for won plus committed.' },
+      { do: 'Click a salesperson to see the deals behind their numbers; click a deal to open it.' },
+    ] },
+  ], terms: ['Sales target', 'Forecast', 'Weighted pipeline'], tips: ['If the gap to target is bigger than the weighted pipeline, the month will likely be missed: add deals or move closing dates forward with the customer.'] },
+  'crm:lead-rules': { purpose: 'Two things that keep leads moving. Lead scoring gives every lead a score from 0 to 100 and a grade A to D, from its rating, value, source, how complete it is and how recently you talked, so the team calls the best leads first. Assignment rules give a new lead with no owner to a salesperson: by city, or in turn (round robin), so no lead waits.', steps: [
+    { title: 'Choose how leads are assigned', clicks: [
+      { do: 'Pick Manual, In turn (round robin) or By city, then in turn.' },
+      { do: 'Tick the salespeople who receive leads. The number beside each name is how many open leads they already have.' },
+      { do: 'For By city, add a rule per city or emirate (for example Abu Dhabi goes to Fatima). Click Save rules.' },
+    ] },
+    { title: 'Add a lead and let it be assigned', clicks: [
+      { do: 'In Leads, click New lead and leave Owner empty.', see: 'The lead is given to the right salesperson, and its page says why (for example "Abu Dhabi leads go to Fatima").' },
+    ] },
+    { title: 'Work the best leads first', clicks: [
+      { do: 'The Open leads list on this screen, and the Score column in Leads, are sorted best first.' },
+      { do: 'Open a lead to see exactly where its points came from, such as +30 for Hot, −10 for an overdue follow-up.' },
+    ] },
+  ], terms: ['Lead score', 'Assignment rule', 'Lead'] },
   // ---------- Reports ----------
   'reports:insights': { purpose: 'The owner\'s view of the business: sales, margin, money owed both ways, stock and what needs attention, compared with the period before.', steps: [
     { title: 'Read the page', clicks: [
@@ -43,7 +129,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ] },
     { title: 'AI highlights', clicks: [{ do: 'The purple strip shows the AI features chosen for your industry. Click one to try it.' }] },
   ], tips: ['Choose a branch at the top to see the same page for one branch only.'], terms: ['Receivables', 'Payables', 'Gross margin'] },
-  'reports:assist': { purpose: 'Qanat Assist, the built-in AI. Ask questions in plain words, tell it to do something (such as prepare a quote), let it read documents, match the bank and forecast cash.', steps: [
+  'reports:assist': { purpose: 'PROfix Assist, the built-in AI. Ask questions in plain words, tell it to do something (such as prepare a quote), let it read documents, match the bank and forecast cash.', steps: [
     { title: 'Ask or tell it what to do', clicks: [
       { do: 'Type in the box, for example "Who owes us the most?" or "Create a quote for Corniche with last month\'s prices", and click Ask. Or click one of the sample questions.', see: 'You get the answer with a link to the screen with the detail. For an action, it shows what it will create and asks you to confirm.' },
     ] },
@@ -616,7 +702,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   'hr:employees': { purpose: 'Everyone who works for you: designation, department, branch, salary and documents.', steps: [
     { title: 'Find and update', clicks: [
       { do: 'Use the department tabs or the filter. Click a person to open their record.' },
-      { do: 'Add a new employee from their Emirates ID with Qanat Assist › Read a document.' },
+      { do: 'Add a new employee from their Emirates ID with PROfix Assist › Read a document.' },
     ] },
   ], flows: ['leave', 'visas'], terms: ['Emirates ID'] },
   'hr:documents': { purpose: 'Residence visas, Emirates IDs and passports that expire soon, plus mission visas for project staff.', steps: [

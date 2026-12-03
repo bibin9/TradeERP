@@ -25,6 +25,9 @@ import { CommissionsPage } from './Commissions'
 import { PickListsPage } from './Picking'
 import { SubcontractingPage } from './Subcontracting'
 import { ContactsPage, CampaignsPage, LeadsPage, ActivitiesPage, CrmReportsPage } from './Crm'
+import { RecurringPage, CustomerAdvancesPage, BankRulesPage } from './Books'
+import { PackagesPage } from './Shipping'
+import { ForecastPage, LeadRulesPage } from './CrmPlus'
 import { RecruitmentPage, AppraisalsPage } from './Talent'
 import { SupplierAdvancesPage, PaymentTermsPage } from './Terms'
 import { CheckinPage } from './Checkin'
@@ -349,6 +352,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'sales/orders': return <SalesOrders />
     case 'sales/invoices': return <Invoices />
     case 'sales/returns': return <SalesReturns />
+    case 'sales/packages': return <PackagesPage />
     case 'sales/price-lists': return <PriceLists />
     case 'sales/commissions': return <CommissionsPage />
     case 'finance/pnl': return <ProfitLoss />
@@ -362,6 +366,9 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/balances': return <Balances />
     case 'finance/receipts': return <PaymentsList kind="receipt" />
     case 'finance/bank': return <BankCash />
+    case 'finance/bank-rules': return <BankRulesPage />
+    case 'finance/recurring': return <RecurringPage />
+    case 'finance/customer-advances': return <CustomerAdvancesPage />
     case 'finance/vat': return <Vat201Page />
     case 'finance/cheques': return <ChequesPage />
     case 'finance/statements': return <StatementsPage />
@@ -409,6 +416,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'crm/contacts': return <ContactsPage />
     case 'crm/leads': return <LeadsPage />
     case 'crm/activities': return <ActivitiesPage />
+    case 'crm/forecast': return <ForecastPage />
+    case 'crm/lead-rules': return <LeadRulesPage />
     case 'crm/reports': return <CrmReportsPage />
     case 'crm/campaigns': return <CampaignsPage />
     case 'branches/locations': return <Locations />

@@ -3,6 +3,7 @@
    with no book entry gets a suggestion instead (record the customer's transfer against the open invoice it pays, or
    book bank charges). The forecast starts from today's bank and cash balances and adds what customers owe (moved by
    how late each customer usually pays), post-dated cheques, supplier bills, payroll and the VAT return. */
+import { ruleFor, bookByRule } from './books'
 import type { Data } from './types'
 import type { Index } from './engine'
 import { PostingError, invoiceBalance } from './engine'
@@ -13,8 +14,8 @@ import { addDays, daysBetween, round2, today, uid } from './util'
 import { parseCsv, rowsToLines, type StatementLine } from './bankformats'
 
 const fail = (m: string): never => { throw new PostingError(m) }
-export interface FeedLine { id: string; account?: string; date: string; narrative: string; amount: number; matched?: { kind: 'ledger' | 'receipt' | 'charge'; key: string; docNo: string } }
-export interface Suggestion { kind: 'ledger' | 'receipt' | 'charge'; score: number; why: string; key?: string; docNo: string; invoiceId?: string }
+export interface FeedLine { id: string; account?: string; date: string; narrative: string; amount: number; matched?: { kind: 'ledger' | 'receipt' | 'charge' | 'rule'; key: string; docNo: string } }
+export interface Suggestion { kind: 'ledger' | 'receipt' | 'charge' | 'rule'; score: number; why: string; key?: string; docNo: string; invoiceId?: string; ruleId?: string }
 
 const toks = (s: string) => new Set(s.toUpperCase().replace(/[^A-Z0-9-]/g, ' ').split(/\s+/).filter(w => w.length >= 3))
 
@@ -44,6 +45,10 @@ export function suggestMatches(idx: Index, account: string = ACC.bank): { line: 
       }).filter(x => x.score >= 0.4).sort((a, b) => b.score - a.score)
       for (const x of inv.slice(0, 2)) cands.push({ kind: 'receipt', score: round2(Math.min(0.97, x.score)), why: `${x.c?.name} owes ${invoiceBalance(x.i).toFixed(2)} on ${x.i.no}${ft.has(x.i.no) ? '; the narrative quotes the invoice' : ''}`, docNo: x.i.no, invoiceId: x.i.id })
     }
+    if (!cands.length) {
+      const r = ruleFor(d, f.narrative, f.amount)
+      if (r) cands.push({ kind: 'rule', score: 0.95, why: `Bank rule "${r.name}": book to ${r.account} ${d.accounts.find(a => a.code === r.account)?.name ?? ''}${r.vat ? ', VAT split out' : ''}`, docNo: r.account, ruleId: r.id })
+    }
     if (!cands.length && f.amount < 0 && /CHARGE|FEE|COMMISSION|CHG|VAT ON/i.test(f.narrative)) cands.push({ kind: 'charge', score: 0.9, why: 'Bank charge in the narrative; book to 6600 Bank Charges', docNo: '6600' })
     out.push({ line: f, best: cands[0], others: cands.slice(1, 3) })
   }
@@ -60,6 +65,10 @@ export function acceptMatch(d: Data, feedId: string, s: Suggestion, by: string) 
   if (s.kind === 'receipt') {
     const p = receiveCustomer(d, s.invoiceId ?? fail('Choose the invoice.'), f.amount, account, f.date)
     key = p.id; docNo = p.no
+  } else if (s.kind === 'rule') {
+    const r = (d.bankRules ?? []).find(x => x.id === s.ruleId) ?? fail('That bank rule no longer exists.')
+    const j = bookByRule(d, r, f, account)
+    key = j.id; docNo = j.no
   } else if (s.kind === 'charge') {
     const j = addJournal(d, { date: f.date, memo: `Bank charges: ${f.narrative}`, lines: [{ account: '6600', debit: -f.amount, credit: 0 }, { account, debit: 0, credit: -f.amount }] }, true)
     key = j.id; docNo = j.no
@@ -72,7 +81,7 @@ export function acceptMatch(d: Data, feedId: string, s: Suggestion, by: string) 
 
 /** Accept every suggested match to a book entry at or above the confidence given; proposed new entries still wait for a person. */
 export function acceptSure(d: Data, idx: Index, account: string, by: string, min = 0.9) {
-  const sure = suggestMatches(idx, account).filter(x => x.best?.kind === 'ledger' && x.best.score >= min)
+  const sure = suggestMatches(idx, account).filter(x => (x.best?.kind === 'ledger' || x.best?.kind === 'rule') && x.best.score >= min)
   for (const x of sure) acceptMatch(d, x.line.id, x.best!, by)
   return sure.length
 }

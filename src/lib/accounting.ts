@@ -5,6 +5,7 @@ import type { Account, Bill, Data, Invoice, Payment } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
 import { addDays, daysBetween, round2, today, uid } from './util'
 import { ADV_ACC, termsOnCreate } from './terms'
+import { RETAINER_ACC } from './books'
 import { isDirectExpense } from './coa'
 
 const fail = (msg: string): never => { throw new PostingError(msg) }
@@ -35,6 +36,7 @@ export const CHART: Account[] = [
   { code: '2100', name: 'Accounts Payable', type: 'Liability', system: true },
   { code: '2150', name: 'Goods Received Not Invoiced', type: 'Liability', system: true },
   { code: '2160', name: 'Post-Dated Cheques Issued', type: 'Liability', system: true },
+  { code: '2170', name: 'Advances from Customers', type: 'Liability', system: true },
   { code: '2200', name: 'VAT Output (Payable)', type: 'Liability', system: true },
   { code: '2210', name: 'VAT Due to FTA (filed returns)', type: 'Liability', system: true },
   { code: '2300', name: 'Salaries Payable', type: 'Liability', system: true },
@@ -74,7 +76,7 @@ export const CHART: Account[] = [
   { code: '6970', name: 'Inter-company Charges', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco' | 'advance'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco' | 'advance' | 'cadvance'
 export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
@@ -166,6 +168,12 @@ export function journalFor(idx: Index): JournalEntry[] {
     const party = p.kind === 'receipt' || p.kind === 'refund' ? idx.customers.get(p.partyId)?.name : p.kind === 'supplier' ? idx.suppliers.get(p.partyId)?.name : 'Staff (WPS)'
     const lines = p.kind === 'receipt' ? [L(p.bankAccount, p.amount), L(ACC.ar, 0, p.amount)] : p.kind === 'refund' ? [L(ACC.ar, p.amount), L(p.bankAccount, 0, p.amount)] : p.kind === 'supplier' ? [L(ACC.ap, p.amount), L(p.bankAccount, 0, p.amount)] : [L(ACC.salaries, p.amount), L(p.bankAccount, 0, p.amount)]
     out.push({ id: p.id, date: p.date, docNo: p.no, ref: p.ref, memo: `${p.kind === 'receipt' ? 'Receipt from' : p.kind === 'refund' ? 'Refund to' : p.kind === 'supplier' ? 'Payment to' : 'Salary transfer:'} ${party}`, source: { kind: 'payment', id: p.id }, lines })
+  }
+  for (const a of d.customerAdvances ?? []) {
+    const name = d.customers.find(c => c.id === a.customerId)?.name ?? ''
+    out.push({ id: a.id, date: a.date, docNo: a.no, ref: a.ref, memo: `Advance received from ${name}`, source: { kind: 'cadvance', id: a.id }, lines: [L(a.bankAccount, a.amount), L(RETAINER_ACC, 0, a.amount)] })
+    for (const x of a.applied) out.push({ id: x.id, date: x.date, docNo: a.no, ref: d.invoices.find(i => i.id === x.invoiceId)?.no ?? '', memo: `Advance applied to invoice: ${name}`, source: { kind: 'cadvance', id: a.id }, lines: [L(RETAINER_ACC, x.amount), L(ACC.ar, 0, x.amount)] })
+    for (const x of a.refunds) out.push({ id: x.id, date: x.date, docNo: a.no, ref: x.reason, memo: `Advance refunded to ${name}`, source: { kind: 'cadvance', id: a.id }, lines: [L(RETAINER_ACC, x.amount), L(x.bankAccount, 0, x.amount)] })
   }
   for (const a of d.supplierAdvances ?? []) {
     const name = idx.suppliers.get(a.supplierId)?.name ?? a.supplierId

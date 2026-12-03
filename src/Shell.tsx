@@ -33,9 +33,9 @@ function curIn(route: Route, defaultPage: (m: ModuleId) => string, id: ModuleId)
 export function Logo({ small }: { small?: boolean }) {
   const { data } = useApp()
   return (
-    <span className="logo" aria-label="Qanat ERP">
+    <span className="logo" aria-label="PROfix">
       <LogoMark size={30} />
-      {!small && <span className="logo-text"><span><b>Qanat</b> ERP</span><span className="logo-org">{data.company.name}</span></span>}
+      {!small && <span className="logo-text"><span><b>PRO</b>fix</span><span className="logo-org">{data.company.name}</span></span>}
     </span>
   )
 }

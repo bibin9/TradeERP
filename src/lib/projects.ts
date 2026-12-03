@@ -90,7 +90,7 @@ export function projectSummary(idx: Index, id: string) {
     budgetUsed: pr.budgetCost ? cost / pr.budgetCost : null, progress: tasks.length ? done / tasks.length : 0, tasks: tasks.length, done, estHours, invoices, unbilled }
 }
 
-function serviceInvoice(d: Data, p: { customerId: string; branchId: string; date: string; lines: { description: string; qty: number; price: number }[]; projectId?: string; serviceId?: string }): Invoice {
+export function serviceInvoice(d: Data, p: { customerId: string; branchId: string; date: string; lines: { description: string; qty: number; price: number }[]; projectId?: string; serviceId?: string }): Invoice {
   const cust = d.customers.find(c => c.id === p.customerId) ?? fail('Customer not found.')
   assertVatOpen(d, p.date, 'The invoice')
   const net = round2(p.lines.reduce((s, l) => s + l.qty * l.price, 0))

@@ -144,7 +144,7 @@ export function BankMatch({ account = '1110' }: { account?: string }) {
   const { idx, act, user, busy, markDemo, can } = useApp()
   const list = useMemo(() => suggestMatches(idx, account), [idx, account])
   const done = (idx.data.bankFeed ?? []).filter(f => f.matched && (f.account ?? '1110') === account)
-  const sure = list.filter(x => x.best?.kind === 'ledger' && x.best.score >= 0.9).length
+  const sure = list.filter(x => (x.best?.kind === 'ledger' || x.best?.kind === 'rule') && x.best.score >= 0.9).length
   const editable = can('finance', 'post')
   const { toast } = useApp()
   const [sample, setSample] = useState<{ name: string; url: string } | null>(null)
@@ -180,7 +180,7 @@ export function BankMatch({ account = '1110' }: { account?: string }) {
       <p className="small muted" data-testid="bm-formats">Reads the file the bank gives you and works out the format itself: <b>CSV</b>, <b>Excel (.xlsx)</b>, <b>PDF</b> statements, <b>SWIFT MT940 and MT950</b>, and <b>ISO 20022 camt.053, camt.052 and camt.054</b> (MX). PDFs that hold real text are read here; a scanned or photographed PDF needs the AI document reader, which runs in production, not in this demo.{sample && <> Sample used: <a href={sample.url} download={sample.name} data-testid="bm-sample-download">{sample.name}</a>.</>}</p>
       <div data-testid="bank-match"><DataTable compact cols={[
         { key: 'narrative', label: 'Bank narrative' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'amount', label: 'Amount', type: 'aed' },
-        { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; tick the book entry below by hand</span> },
+        { key: 'sug', label: 'Suggestion', render: r => r.kind ? <span><Badge tone={r.kind === 'ledger' ? 'green' : 'blue'}>{r.kind === 'ledger' ? 'Match' : r.kind === 'receipt' ? 'Record receipt' : r.kind === 'rule' ? 'Book by rule' : 'Book charge'}</Badge> <b>{String(r.doc)}</b> <span className="small muted">{String(r.why)}</span></span> : <span className="muted small">No suggestion; tick the book entry below by hand</span> },
         { key: 'score', label: 'Confidence', render: r => r.kind ? `${Math.round(Number(r.score) * 100)}%` : '' },
         { key: 'go', label: '', noSort: true, render: r => r.kind && editable ? <button className="link small" disabled={busy} onClick={() => { const x = list.find(l => l.line.id === r._id)!; if (act(dd => acceptMatch(dd, x.line.id, x.best!, user.id), x.best!.kind === 'ledger' ? 'Matched and ticked as cleared.' : x.best!.kind === 'receipt' ? 'Receipt recorded and ticked as cleared.' : 'Bank charge booked and ticked as cleared.')) markDemo('ai:bank') }} data-testid={`bm-accept-${r.i}`}>{r.kind === 'ledger' ? 'Accept' : 'Record and match'}</button> : null },
       ]} rows={list.map((x, i) => ({ _id: x.line.id, i, date: x.line.date, narrative: x.line.narrative, amount: x.line.amount, kind: x.best?.kind ?? '', doc: x.best?.docNo ?? '', why: x.best?.why ?? '', score: x.best?.score ?? 0 }))} empty={(idx.data.bankFeed ?? []).some(f => (f.account ?? '1110') === account) ? 'Every statement line is matched.' : 'No statement lines yet for this account. Import the bank statement file.'} /></div>
@@ -189,7 +189,7 @@ export function BankMatch({ account = '1110' }: { account?: string }) {
   )
 }
 
-/** Short pointer on Qanat Assist: the matching itself lives on the bank screen. */
+/** Short pointer on PROfix Assist: the matching itself lives on the bank screen. */
 export function BankMatchLink() {
   const { idx, navigate } = useApp()
   const n = useMemo(() => suggestMatches(idx).filter(x => x.best).length, [idx])
