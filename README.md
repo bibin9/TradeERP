@@ -76,6 +76,23 @@ Optional extras after the three minutes, if time allows:
   approve, pay and see the journal land in **Finance › Trial Balance**.
 - **Finance › Bank & Cash:** tick the last few uncleared items to bring the difference to zero.
 
+## Quick Actions panel (top right)
+
+The lightning button in the top bar (or **Alt+Q**) slides in a panel from the right, in the style of
+ManageEngine's Quick Actions. It lists every screen the signed-in user can open, grouped Sales, Purchase,
+Inventory, Finance, HR & Payroll, Production & Projects, CRM, Masters, Reports & Dashboards and Setup:
+
+- Click a name to open the screen, or the **+ New** button beside it to start a record straight away
+  (a quotation, invoice, receipt, purchase order, item…). Screens whose entry form sits on the screen itself
+  show their own action, such as **Run payroll** or **Open an LC**.
+- Type to find any screen (for example "VAT", "LC" or "e-invoicing"); Enter opens the first match.
+- The area chips at the top narrow the list to one area.
+- Star a screen to keep it under **Favourites** at the top. Stars are saved per company in the browser.
+- Esc or a click outside closes it. In Arabic the panel opens from the left.
+
+The list follows the same permissions, industry and edition switches and hidden screens as the menu, so it
+picks up new screens (multi-company, e-invoicing, LCs and trust receipts, paper units, web shop) on its own.
+
 ## The menu: four entries by default
 
 The menu shows only **Masters, Transactions, Reports and Settings**. Together they open every screen:
@@ -729,7 +746,7 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Workspace:** collapsible, grouped left menu (Reports, Inventory, Procurement, Sales,
   Finance, CRM, Branches, Settings); top bar with branch and warehouse selectors, global search
   (SKUs, barcodes, customers, suppliers, POs, transfers, sales orders, invoices), up to four
-  pinned shortcuts, Quick Create, Presentation Mode.
+  pinned shortcuts, Quick Actions, Quick Create, Presentation Mode.
 - **Navigation Settings:** reorder sections and modules, hide optional modules, pin shortcuts,
   choose Quick Create actions, default branch and landing page, Restore defaults.
 - **Reports:** Company Insights, role dashboards (KPIs, weekly movement trend, branch comparison, attention

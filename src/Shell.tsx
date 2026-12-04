@@ -15,6 +15,7 @@ import { t } from './lib/i18n'
 import { LogoMark } from './components/Art'
 import { DemoGuide } from './components/DemoGuide'
 import { HelpButton } from './components/Help'
+import { QuickActions } from './components/QuickActions'
 export { DemoGuide }
 
 export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
@@ -320,6 +321,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void } = {}) {
           title={prefs.lang === 'ar' ? 'English' : 'العربية'} aria-label={prefs.lang === 'ar' ? 'Switch to English' : 'Switch to Arabic'}><Languages size={17} /><span>{prefs.lang === 'ar' ? 'EN' : 'ع'}</span></button>
         <button className="btn btn-ghost layout-toggle" onClick={() => setPrefs(p => ({ ...p, dark: !p.dark }))} aria-pressed={!!prefs.dark} data-testid="dark-toggle"
           title={prefs.dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={prefs.dark ? 'Switch to light mode' : 'Switch to dark mode'}>{prefs.dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+        <QuickActions />
         <QuickCreate />
         <OrgSwitcher compact={!!onMenu} />
         <UserMenu />
