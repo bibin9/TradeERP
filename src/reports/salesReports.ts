@@ -1,0 +1,71 @@
+/* The sales reports a trader's old ERP lists on one screen (Vertics' "Sale Reports"), as specs for
+   the report builder. Each runs Detailed (every line under its group) or Summary (group totals),
+   between two dates, with the screen's filters added as conditions. */
+import type { BuilderSpec, Cond } from '../lib/types'
+
+export type SalesReportArea = 'Sales' | 'Profit and analysis' | 'Month wise'
+export interface SalesReportDef { id: string; name: string; area: SalesReportArea; what: string; spec: Omit<BuilderSpec, 'id' | 'name'>; /** No Detailed/Summary choice. */ fixed?: boolean }
+
+const LINES = ['invoice', 'date', 'transactionCode', 'transactionMode', 'customer', 'salesman', 'sku', 'item', 'unit', 'qty', 'rate', 'discount', 'amount', 'vat', 'totalWithVat']
+const S = (o: Partial<BuilderSpec> & { conds?: Cond[] }, columns = LINES): Omit<BuilderSpec, 'id' | 'name'> =>
+  ({ source: 'sales-items', columns, conds: [], groupBy: '', chart: 'none', sort: { key: 'date', dir: 'asc' }, ...o })
+const by = (groupBy: string, thenBy: string[] = [], conds: Cond[] = []) => S({ groupBy, thenBy, conds })
+const mode = (m: string, code: 'POS' | 'SI') => [{ field: 'transactionMode', op: m === 'card' ? 'contains' : '=', value: m === 'card' ? 'card' : m } as Cond, { field: 'transactionCode', op: '=', value: code } as Cond]
+const MW = (pivotBy: string, measure = 'amount', trend = false) => S({ pivot: { by: pivotBy, measure, trend } }, ['customer', 'item', 'qty', 'amount'])
+
+export const SALES_REPORTS: SalesReportDef[] = [
+  { id: 'all', name: 'Sales Report All Type', area: 'Sales', what: 'Every sale, POS and direct, by invoice.', spec: by('invoice') },
+  { id: 'cash-pos', name: 'Cash Sales (POS)', area: 'Sales', what: 'Till sales paid in cash.', spec: by('invoice', [], mode('Cash', 'POS')) },
+  { id: 'cash-direct', name: 'Cash Sales (Direct)', area: 'Sales', what: 'Invoices settled in cash on the day.', spec: by('invoice', [], mode('Cash', 'SI')) },
+  { id: 'card-pos', name: 'Credit Card Sales (POS)', area: 'Sales', what: 'Till sales paid by card.', spec: by('invoice', [], mode('card', 'POS')) },
+  { id: 'card-direct', name: 'Credit Card Sales (Direct)', area: 'Sales', what: 'Invoices paid by card on the day.', spec: by('invoice', [], mode('card', 'SI')) },
+  { id: 'credit-pos', name: 'Credit Sales (POS)', area: 'Sales', what: 'Till sales put on the customer account.', spec: by('invoice', [], mode('Credit', 'POS')) },
+  { id: 'credit-direct', name: 'Credit Sales (Direct)', area: 'Sales', what: 'Invoices on credit terms.', spec: by('invoice', [], mode('Credit', 'SI')) },
+  { id: 'customer', name: 'Customer Wise', area: 'Sales', what: 'Sales per customer.', spec: by('customer') },
+  { id: 'mode', name: 'By Transaction Mode', area: 'Sales', what: 'Cash, card and credit sales.', spec: by('transactionMode') },
+  { id: 'invoice-date', name: 'By Invoice Date', area: 'Sales', what: 'Sales per day.', spec: by('date') },
+  { id: 'salesman', name: 'Salesman Wise', area: 'Sales', what: 'Sales per salesman.', spec: by('salesman') },
+  { id: 'category', name: 'Category Wise', area: 'Sales', what: 'Sales per item category.', spec: by('category') },
+  { id: 'salesman-item', name: 'Salesman + Item Wise', area: 'Sales', what: 'Each salesman\'s sales by item.', spec: by('salesman', ['item']) },
+  { id: 'department', name: 'Department Wise', area: 'Sales', what: 'Sales per department.', spec: by('department') },
+  { id: 'item', name: 'Item Wise', area: 'Sales', what: 'Quantity and value per item.', spec: by('item') },
+  { id: 'brand', name: 'Brand Wise', area: 'Sales', what: 'Sales per brand.', spec: by('brand') },
+  { id: 'group', name: 'Group Wise', area: 'Sales', what: 'Sales per stock group.', spec: by('group') },
+  { id: 'customer-item', name: 'Customer + Item Wise', area: 'Sales', what: 'What each customer bought.', spec: by('customer', ['item']) },
+  { id: 'item-date', name: 'Item Wise Sales with Date', area: 'Sales', what: 'Each item\'s sales day by day.', spec: by('item', ['date']) },
+  { id: 'trend', name: 'Customer Sales Trend', area: 'Sales', what: 'Each customer month by month, with average and change on last month.', fixed: true, spec: MW('customer', 'amount', true) },
+
+  { id: 'profit', name: 'Profit Report', area: 'Profit and analysis', what: 'Sales, cost and margin per invoice.', spec: S({ groupBy: 'invoice' }, ['invoice', 'date', 'customer', 'sku', 'item', 'qty', 'amount', 'cost', 'margin', 'marginPct']) },
+  { id: 'summarized', name: 'Summarized Sales Report', area: 'Profit and analysis', what: 'Each month split by transaction mode.', fixed: true, spec: S({ groupBy: 'month', thenBy: ['transactionMode'], sort: null }, ['month', 'transactionMode', 'qty', 'amount', 'vat', 'totalWithVat']) },
+  { id: 'sales-cost', name: 'Sales with Cost', area: 'Profit and analysis', what: 'Every line with its cost and margin.', spec: S({}, ['invoice', 'date', 'customer', 'sku', 'item', 'qty', 'rate', 'amount', 'cost', 'margin', 'marginPct']) },
+  { id: 'profit-analysis', name: 'Sales Profit Analysis Report', area: 'Profit and analysis', what: 'Margin per customer, then per item.', spec: S({ groupBy: 'customer', thenBy: ['item'] }, ['customer', 'item', 'qty', 'amount', 'cost', 'margin']) },
+  { id: 'pending-enquiry', name: 'Pending Enquiry List', area: 'Profit and analysis', what: 'Open enquiries not yet quoted.', fixed: true,
+    spec: { source: 'enquiries', columns: ['no', 'date', 'customer', 'subject', 'owner', 'value', 'status'], conds: [{ field: 'status', op: '=', value: 'Open' }], groupBy: '', chart: 'none', sort: { key: 'date', dir: 'asc' } } },
+
+  { id: 'mw-salesman', name: 'Sales Man Month Wise', area: 'Month wise', what: 'Each salesman\'s sales by month.', fixed: true, spec: MW('salesman') },
+  { id: 'mw-customer', name: 'Customer Month Wise', area: 'Month wise', what: 'Each customer\'s sales by month.', fixed: true, spec: MW('customer') },
+  { id: 'mw-sales', name: 'Sales Month Wise', area: 'Month wise', what: 'Total sales by month.', fixed: true, spec: MW('') },
+  { id: 'mw-item-qty', name: 'Item Month Wise (Qty)', area: 'Month wise', what: 'Quantity sold of each item by month.', fixed: true, spec: MW('item', 'qty') },
+  { id: 'mw-item-price', name: 'Item Month Wise (Price)', area: 'Month wise', what: 'Value sold of each item by month.', fixed: true, spec: MW('item', 'amount') },
+  { id: 'mw-customer-category', name: 'Customer Category Month Wise', area: 'Month wise', what: 'Sales per customer category by month.', fixed: true, spec: MW('customerCategory') },
+  { id: 'mw-division', name: 'Division Month Wise', area: 'Month wise', what: 'Sales per division by month.', fixed: true, spec: MW('division') },
+]
+
+export interface SalesFilters { from?: string; to?: string; code?: '' | 'POS' | 'SI'; docNo?: string; customer?: string; salesman?: string; item?: string; department?: string; category?: string; brand?: string
+  detail?: boolean; fromYear?: number; toYear?: number; months?: number[] }
+const FILTER_FIELDS: [keyof SalesFilters, string][] = [['docNo', 'invoice'], ['customer', 'customer'], ['salesman', 'salesman'], ['item', 'item'], ['department', 'department'], ['category', 'category'], ['brand', 'brand']]
+
+/** The spec to run for a report with the screen's choices applied. */
+export function salesSpec(def: SalesReportDef, f: SalesFilters): BuilderSpec {
+  const s = def.spec
+  const conds: Cond[] = [...s.conds]
+  if (s.source === 'sales-items') {
+    if (f.code && !conds.some(c => c.field === 'transactionCode')) conds.push({ field: 'transactionCode', op: '=', value: f.code })
+    for (const [k, field] of FILTER_FIELDS) { const v = String(f[k] ?? '').trim(); if (v) conds.push({ field, op: 'contains', value: v }) }
+  } else {
+    if (f.docNo?.trim()) conds.push({ field: 'no', op: 'contains', value: f.docNo.trim() })
+    if (f.customer?.trim()) conds.push({ field: 'customer', op: 'contains', value: f.customer.trim() })
+  }
+  const pivot = s.pivot ? { ...s.pivot, fromYear: f.fromYear, toYear: f.toYear, months: f.months } : null
+  return { ...s, id: '', name: def.name, conds, from: pivot ? undefined : f.from, to: pivot ? undefined : f.to, pivot, detail: def.fixed ? s.detail : !!f.detail && !!s.groupBy }
+}

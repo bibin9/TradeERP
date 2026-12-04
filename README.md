@@ -718,7 +718,19 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Report builder:** Reports › Report Builder, or **Report view** on any list. Pick a source (23 of them: sales and
   purchase invoices, order lines, quotations, stock balance and ledger, GL entries, payments, customers, employees,
   salary register, fixed assets, expense claims, timesheets and more), tick and order columns, add filters, set dates, group by any field with a bar, line or
-  pie chart, click a group to drill in, then save it for the company, export to Excel (CSV), print to PDF or email.
+  pie chart, click a group to drill in, then save it for the company, export to Excel (.xlsx) or CSV, print to PDF or email.
+  Add more group levels (Salesman then Item, Customer then Item) for subtotals inside each group, switch between Summary and
+  Detailed (every line under its group), order by two fields, pick which columns the footer sums, or tick **Month wise** for
+  one column per month with a year range, month picks and a trend (monthly average, change on last month).
+- **Sales Reports:** Reports › Sales Reports lists every sales report a trader's old ERP (Vertics) has on one screen: Sales
+  Report All Type; Cash, Credit Card and Credit Sales (POS and Direct); Customer, Transaction Mode, Invoice Date, Salesman,
+  Category, Salesman + Item, Department, Item, Brand, Group, Customer + Item and Item with Date wise; Customer Sales Trend;
+  Profit, Summarized Sales, Sales with Cost, Sales Profit Analysis and Pending Enquiry List; and the seven month-wise reports
+  (Sales Man, Customer, Sales, Item Qty, Item Price, Customer Category, Division). Each runs Detailed or Summary between two
+  dates, filtered by transaction code (POS or SI), doc no, customer, salesman, item, department, category and brand, and
+  exports to Excel. Sales lines carry the old ERP's columns: transaction code and mode, customer code, city, category, type
+  and slab, salesman, branch code, brand, division, department, item type, colour, finish, size, width, height, substance,
+  unit, pack factor, discount, cost and total with VAT. Items and customers have the matching fields.
 - **All reports:** Reports › All Reports lists ERPNext's standard reports by area (Accounts, Selling, Buying, Stock,
   HR, Projects, Manufacturing) with a search. All 86 are ready: some open an existing screen, the rest open a builder preset (Sales Register,
   Item-wise Sales Register, Purchase Register, Accounts Payable, Stock Balance, Salary Register and so on). Saved reports appear

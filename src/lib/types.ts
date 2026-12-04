@@ -30,6 +30,8 @@ export interface Item {
   minPrice?: number
   /** Paper or board kept in sheets: GSM and sheet size, so kilos and tonnes convert by formula and reams and pallets are packs. */
   paper?: import('./paper').PaperSpec
+  /** Reporting attributes (as in Vertics: brand, division, department, item type, colour, finish, size). Width, height and substance come from the paper details when set. */
+  brand?: string; division?: string; department?: string; itemType?: string; color?: string; finish?: string; size?: string
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean
@@ -58,6 +60,8 @@ export interface Party {
   salesmanId?: string
   /** Customers only: on the Peppol e-invoicing network (yes), not yet (no: e-invoices go to the FTA only, plus a PDF copy), or not checked. */
   peppol?: 'yes' | 'no'
+  /** Customers only, for reports: category (Printer, Packaging, Signage…), type (Trade, Retail, Export…) and slab (A to D by yearly buying). */
+  category?: string; customerType?: string; slab?: string
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -242,6 +246,14 @@ export interface Cond { field: string; op: Op; value: string }
 export interface BuilderSpec {
   id: string; name: string; source: string; columns: string[]; conds: Cond[]
   from?: string; to?: string; groupBy: string; chart: 'none' | 'bar' | 'line' | 'pie'; sort?: { key: string; dir: 'asc' | 'desc' } | null
+  /** More grouping levels under groupBy, each with subtotals, and whether the records show under their group (detailed) or only the totals (summary). */
+  thenBy?: string[]; detail?: boolean
+  /** Which numeric columns get a footer and subtotal sum (blank: all). */
+  sumCols?: string[]
+  /** Second sort key. */
+  sort2?: { key: string; dir: 'asc' | 'desc' } | null
+  /** Month-wise view: one row per value of `by` (blank: one row for all), one column per month, with the change against the month before. */
+  pivot?: { by: string; measure: string; fromYear?: number; toYear?: number; months?: number[]; trend?: boolean } | null
   createdBy?: string; createdAt?: string
 }
 

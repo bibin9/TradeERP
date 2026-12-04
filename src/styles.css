@@ -1048,6 +1048,16 @@ html[dir="rtl"] .kpi-sub, html[dir="rtl"] .note-card li button > span, html[dir=
 .rb-cols { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .rb-cols li { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; border-radius: 6px; }
 .rb-cols li.on { background: var(--teal-soft); }
+.rb-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; margin: 6px 0; font-size: 13px; }
+.sr-layout { display: flex; gap: 14px; align-items: center; padding: 4px 0; }
+.sr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.sr-list label { display: flex; justify-content: flex-start; text-align: start; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 13.5px; }
+.sr-list label.on { background: var(--teal-soft); font-weight: 600; }
+.sr-list input { flex: 0 0 16px; width: 16px; margin: 0; }
+.sr-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; padding: 12px; margin-bottom: 10px; }
+.sr-filters .field { min-width: 140px; flex: 1 1 140px; margin: 0; }
+.sr-filters .sr-months { flex: 1 1 100%; grid-template-columns: repeat(12, auto); justify-content: start; }
+@media (max-width: 760px) { .sr-filters .sr-months { grid-template-columns: repeat(4, 1fr); } }
 .rb-cols .check { margin: 0; font-size: 13px; }
 .rb-move { display: inline-flex; gap: 2px; }
 .rb-move .icon-btn { width: 22px; height: 22px; font-size: 12px; }

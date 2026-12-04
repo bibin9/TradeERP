@@ -2,15 +2,16 @@ import { ss } from '../lib/tenants'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Report builder: pick a data source, columns, filters, group by and a chart, then save it.
 // The idea follows ERPNext's "Report Builder" (any list can become a report); no ERPNext code is used.
-import type { BuilderSpec, Cond, ModuleId } from '../lib/types'
+import type { BuilderSpec, Cond, Invoice, ModuleId } from '../lib/types'
 export type { BuilderSpec, Cond, Op } from '../lib/types'
 import type { DrawerSpec } from '../lib/store'
 import { avgCostAsOf, customerExposure, invoiceBalance, invoiceLines, key, stockAsOf, type Index } from '../lib/engine'
 import { billBalance, journalFor } from '../lib/accounting'
 import { daysBetween, round2, today } from '../lib/util'
+import { SALES_REPORTS } from './salesReports'
 
 export type FieldType = 'text' | 'date' | 'aed' | 'qty' | 'num' | 'pct'
-export interface Field { key: string; label: string; type?: FieldType }
+export interface Field { key: string; label: string; type?: FieldType; /** A rate or size: never added up. */ noSum?: boolean }
 export type Row = Record<string, any>
 export interface Source {
   id: string; label: string; module: ModuleId; doc: string; dateField?: string
@@ -21,33 +22,64 @@ export const isNumeric = (t?: FieldType) => t === 'aed' || t === 'qty' || t === 
 const month = (d?: string) => (d ? d.slice(0, 7) : '')
 const status = (outstanding: number, total: number, due: string) =>
   outstanding <= 0.005 ? 'Paid' : outstanding < total - 0.005 ? (due < today() ? 'Partly paid, overdue' : 'Partly paid') : due < today() ? 'Overdue' : 'Unpaid'
-const F = (key: string, label: string, type?: FieldType): Field => ({ key, label, type })
+const F = (key: string, label: string, type?: FieldType, noSum?: boolean): Field => ({ key, label, type, ...(noSum ? { noSum } : {}) })
+/** Point of sale or direct invoice, and how it was paid: cash or card at the till, cash the same day, or on credit. */
+export function salesCtx(idx: Index) {
+  const d = idx.data
+  const pos = new Map((d.posSales ?? []).map(p => [p.invoiceId, p]))
+  const cash = new Set(d.accounts.filter(a => a.bank && /cash|till/i.test(a.name)).map(a => a.code))
+  const paidCash = new Map<string, number>()
+  for (const p of d.payments) if (p.kind === 'receipt' && cash.has(p.bankAccount)) for (const a of p.allocations) { const inv = d.invoices.find(i => i.id === a.docId); if (inv && p.date === inv.date) paidCash.set(a.docId, (paidCash.get(a.docId) ?? 0) + a.amount) }
+  const sm = new Map((d.salesmen ?? []).map(s => [s.id, s.name]))
+  const head = (inv: Invoice) => {
+    const p = pos.get(inv.id); const c = idx.customers.get(inv.customerId); const br = idx.branches.get(inv.branchId)
+    const mode = p ? (p.card + p.cash < p.total - 0.005 ? 'Credit' : p.card > 0 && p.cash > p.change ? 'Cash + card' : p.card > 0 ? 'Credit card' : 'Cash') : (paidCash.get(inv.id) ?? 0) >= inv.total - 0.005 ? 'Cash' : 'Credit'
+    return { transactionCode: p || inv.posShiftId ? 'POS' : 'SI', transactionMode: mode, customer: c?.name ?? (p || inv.posShiftId ? 'Walk-in customer' : ''), customerCode: c?.code ?? '', customerCity: c?.city ?? '', customerCategory: c?.category ?? '', customerType: c?.customerType ?? '', customerSlab: c?.slab ?? '',
+      salesman: sm.get(inv.salesmanId ?? '') ?? '', branchCode: br?.code ?? '', branch: br?.name }
+  }
+  return { head }
+}
 
 export const SOURCES: Source[] = [
   {
     id: 'sales-invoices', label: 'Sales invoices', module: 'sales', doc: 'Sales Invoice', dateField: 'date',
-    fields: [F('no', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('dueDate', 'Due date', 'date'), F('customer', 'Customer'), F('customerTrn', 'Customer TRN'), F('branch', 'Branch'), F('so', 'Sales order'),
+    fields: [F('no', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('dueDate', 'Due date', 'date'), F('transactionCode', 'Transaction code'), F('transactionMode', 'Transaction mode'), F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerTrn', 'Customer TRN'),
+      F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('salesman', 'Salesman'), F('branch', 'Branch'), F('so', 'Sales order'),
       F('net', 'Net', 'aed'), F('vat', 'VAT 5%', 'aed'), F('total', 'Grand total', 'aed'), F('paid', 'Paid', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('status', 'Status'), F('overdueDays', 'Days overdue', 'num')],
     defaults: ['no', 'date', 'customer', 'branch', 'net', 'vat', 'total', 'outstanding', 'status'],
-    rows: idx => idx.data.invoices.map(i => {
+    rows: idx => { const x = salesCtx(idx); return idx.data.invoices.map(i => {
       const out = invoiceBalance(i); const c = idx.customers.get(i.customerId)
-      return { _id: i.id, _open: { kind: 'invoice', id: i.id }, no: i.no, date: i.date, month: month(i.date), dueDate: i.dueDate, customer: c?.name, customerTrn: c?.trn, branch: idx.branches.get(i.branchId)?.name,
+      return { ...x.head(i), _id: i.id, _open: { kind: 'invoice', id: i.id }, no: i.no, date: i.date, month: month(i.date), dueDate: i.dueDate, customer: c?.name, customerTrn: c?.trn, branch: idx.branches.get(i.branchId)?.name,
         so: idx.data.salesOrders.find(s => s.id === i.soId)?.no ?? '', net: i.net, vat: i.vat, total: i.total, paid: i.paid, outstanding: out, status: status(out, i.total, i.dueDate), overdueDays: out > 0 ? Math.max(0, daysBetween(i.dueDate, today())) : 0 }
-    }),
+    }) },
   },
   {
     id: 'sales-items', label: 'Sales invoice items', module: 'sales', doc: 'Sales Invoice Item', dateField: 'date',
-    fields: [F('invoice', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('customer', 'Customer'), F('branch', 'Branch'), F('warehouse', 'Warehouse'), F('sku', 'SKU'), F('item', 'Item'), F('category', 'Category'), F('group', 'Stock group'),
-      F('qty', 'Qty', 'qty'), F('rate', 'Rate', 'aed'), F('amount', 'Amount', 'aed'), F('vat', 'VAT', 'aed'), F('cost', 'Cost', 'aed'), F('margin', 'Gross profit', 'aed')],
+    fields: [F('invoice', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('year', 'Year'), F('transactionCode', 'Transaction code'), F('transactionMode', 'Transaction mode'),
+      F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'),
+      F('salesman', 'Salesman'), F('branchCode', 'Branch code'), F('branch', 'Branch'), F('warehouse', 'Warehouse'),
+      F('sku', 'Item code'), F('item', 'Item'), F('brand', 'Brand'), F('division', 'Division'), F('department', 'Department'), F('category', 'Category'), F('group', 'Stock group'), F('itemType', 'Item type'),
+      F('color', 'Colour'), F('finish', 'Finish'), F('size', 'Size'), F('width', 'Width (cm)', 'num', true), F('height', 'Height (cm)', 'num', true), F('substance', 'Substance (GSM)', 'num', true), F('unit', 'Unit'), F('factor', 'Pack factor', 'num', true),
+      F('qty', 'Qty', 'qty'), F('listRate', 'List price', 'aed', true), F('rate', 'Unit price', 'aed', true), F('discount', 'Discount', 'aed'), F('amount', 'Amount', 'aed'), F('vat', 'VAT', 'aed'), F('totalWithVat', 'Total with VAT', 'aed'),
+      F('cost', 'Cost', 'aed'), F('margin', 'Gross profit', 'aed'), F('marginPct', 'Margin %', 'pct')],
     defaults: ['invoice', 'date', 'customer', 'sku', 'item', 'qty', 'rate', 'amount', 'vat'],
-    rows: idx => idx.data.invoices.flatMap(inv => {
-      const so = idx.data.salesOrders.find(s => s.id === inv.soId)
-      return invoiceLines(idx.data, inv).map(l => {
-        const it = idx.items.get(l.sku); const amount = round2(l.qty * l.price); const cost = round2(l.qty * avgCostAsOf(idx, l.sku, inv.date))
-        return { _id: inv.id + l.sku, _open: { kind: 'invoice', id: inv.id }, invoice: inv.no, date: inv.date, month: month(inv.date), customer: idx.customers.get(inv.customerId)?.name, branch: idx.branches.get(inv.branchId)?.name, warehouse: so ? idx.whs.get(so.wh)?.name : '',
-          sku: l.sku, item: it?.name, category: it?.category, group: it?.group, qty: l.qty, rate: l.price, amount, vat: round2(amount * 0.05), cost, margin: round2(amount - cost) }
+    rows: idx => {
+      const x = salesCtx(idx)
+      return idx.data.invoices.flatMap(inv => {
+        const so = idx.data.salesOrders.find(s => s.id === inv.soId)
+        const h = x.head(inv)
+        return invoiceLines(idx.data, inv).map((l, n) => {
+          const it = idx.items.get(l.sku); const amount = round2(l.qty * l.price); const cost = round2(l.qty * avgCostAsOf(idx, l.sku, inv.date))
+          const vat = inv.zeroRated || !inv.vat ? 0 : round2(amount * 0.05)
+          const sell = it?.sellUom ? it.uoms?.find(u => u.uom === it.sellUom) : undefined
+          return { _id: inv.id + l.sku + n, _open: { kind: 'invoice', id: inv.id }, invoice: inv.no, date: inv.date, month: month(inv.date), year: inv.date.slice(0, 4), ...h,
+            warehouse: so ? idx.whs.get(so.wh)?.name : '', sku: l.sku, item: it?.name, brand: it?.brand ?? '', division: it?.division ?? '', department: it?.department ?? '', category: it?.category, group: it?.group, itemType: it?.itemType ?? '',
+            color: it?.color ?? '', finish: it?.finish ?? '', size: it?.size ?? (it?.paper ? `${it.paper.widthCm} × ${it.paper.lengthCm}` : ''), width: it?.paper?.widthCm ?? 0, height: it?.paper?.lengthCm ?? 0, substance: it?.paper?.gsm ?? 0,
+            unit: it?.uom ?? '', factor: sell?.factor ?? 1, qty: l.qty, listRate: l.list ?? l.price, rate: l.price, discount: round2(((l.list ?? l.price) - l.price) * l.qty), amount, vat, totalWithVat: round2(amount + vat),
+            cost, margin: round2(amount - cost), marginPct: amount ? (amount - cost) / amount : 0 }
+        })
       })
-    }),
+    },
   },
   {
     id: 'purchase-bills', label: 'Purchase bills', module: 'finance', doc: 'Purchase Invoice', dateField: 'date',
@@ -257,7 +289,14 @@ function match(v: any, c: Cond, t?: FieldType) {
   return c.op === '=' ? a === b : c.op === '!=' ? a !== b : c.op === 'contains' ? a.includes(b) : c.op === '>' ? a > b : c.op === '<' ? a < b : c.op === '>=' ? a >= b : a <= b
 }
 
-export interface BuilderOut { rows: Row[]; fields: Field[]; groups: { name: string; count: number; sums: Record<string, number>; rows: Row[] }[] | null; totals: Record<string, number> }
+export interface PivotOut { by: Field | null; measure: Field; months: string[]; rows: Row[]; totals: Record<string, number>; trend: boolean }
+export interface BuilderOut { rows: Row[]; fields: Field[]; groups: { name: string; count: number; sums: Record<string, number>; rows: Row[] }[] | null; totals: Record<string, number>
+  /** Several group levels, or records under their group: one table with group rows, subtotals and the records (detailed) or totals only (summary). */
+  levels: Field[]; flat: Row[] | null; sumFields: Field[]
+  /** Month-wise view. */
+  pivot: PivotOut | null }
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
 /** Run a spec: filter, group and total. */
 export function runSpec(idx: Index, spec: BuilderSpec): BuilderOut {
   const src = sourceById(spec.source)!
@@ -266,19 +305,59 @@ export function runSpec(idx: Index, spec: BuilderSpec): BuilderOut {
   const df = src.dateField
   if (df) rows = rows.filter(r => (!spec.from || r[df] >= spec.from) && (!spec.to || r[df] <= spec.to))
   for (const c of spec.conds) if (fmap.has(c.field)) rows = rows.filter(r => match(r[c.field], c, fmap.get(c.field)!.type))
-  if (spec.sort) { const k = spec.sort.key, dir = spec.sort.dir === 'asc' ? 1 : -1; rows = [...rows].sort((a, b) => (a[k] < b[k] ? -dir : a[k] > b[k] ? dir : 0)) }
+  const cmp = (k: string, dir: 'asc' | 'desc') => (a: Row, b: Row) => { const x = a[k] ?? '', y = b[k] ?? ''; return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'asc' ? 1 : -1) }
+  if (spec.sort) { const c1 = cmp(spec.sort.key, spec.sort.dir), c2 = spec.sort2 ? cmp(spec.sort2.key, spec.sort2.dir) : null; rows = [...rows].sort((a, b) => c1(a, b) || (c2 ? c2(a, b) : 0)) }
   const fields = spec.columns.map(k => fmap.get(k)).filter(Boolean) as Field[]
-  const nums = fields.filter(f => isNumeric(f.type) && f.type !== 'pct')
+  const allNums = fields.filter(f => isNumeric(f.type) && f.type !== 'pct' && !f.noSum)
+  const nums = spec.sumCols?.length ? allNums.filter(f => spec.sumCols!.includes(f.key)) : allNums
   const sum = (rs: Row[]) => Object.fromEntries(nums.map(f => [f.key, round2(rs.reduce((s, r) => s + (Number(r[f.key]) || 0), 0))]))
   let groups: BuilderOut['groups'] = null
+  const levels = [spec.groupBy, ...(spec.thenBy ?? [])].filter((k, i, a) => k && fmap.has(k) && a.indexOf(k) === i).map(k => fmap.get(k)!)
+  const ordered = (f: Field, m: Map<string, Row[]>) => [...m].sort((a, b) => f.type === 'date' || f.key === 'month' || f.key === 'year' ? a[0].localeCompare(b[0]) : nums[0] ? sum(b[1])[nums[0].key] - sum(a[1])[nums[0].key] : b[1].length - a[1].length)
+  const bucket = (rs: Row[], f: Field) => { const m = new Map<string, Row[]>(); for (const r of rs) { const g = String(r[f.key] ?? '') || '(blank)'; m.set(g, [...(m.get(g) ?? []), r]) } return m }
   if (spec.groupBy && fmap.has(spec.groupBy)) {
-    const m = new Map<string, Row[]>()
-    for (const r of rows) { const g = String(r[spec.groupBy] ?? '') || '(blank)'; m.set(g, [...(m.get(g) ?? []), r]) }
-    groups = [...m].map(([name, rs]) => ({ name, count: rs.length, sums: sum(rs), rows: rs }))
-    const first = nums[0]?.key
-    groups.sort((a, b) => fmap.get(spec.groupBy)?.type === 'date' || spec.groupBy === 'month' ? a.name.localeCompare(b.name) : first ? b.sums[first] - a.sums[first] : b.count - a.count)
+    groups = ordered(fmap.get(spec.groupBy)!, bucket(rows, fmap.get(spec.groupBy)!)).map(([name, rs]) => ({ name, count: rs.length, sums: sum(rs), rows: rs }))
   }
-  return { rows, fields, groups, totals: sum(rows) }
+  let flat: Row[] | null = null
+  if (levels.length && (levels.length > 1 || spec.detail)) {
+    flat = []
+    const walk = (rs: Row[], depth: number, path: string[]) => {
+      const f = levels[depth]
+      for (const [name, sub] of ordered(f, bucket(rs, f))) {
+        const p = [...path, name]
+        const last = depth === levels.length - 1
+        if (spec.detail) flat!.push({ _id: 'h' + p.join('|'), _kind: 'head', _level: depth, _label: `${f.label}: ${name}` })
+        if (!last) walk(sub, depth + 1, p)
+        else if (spec.detail) for (const r of sub) flat!.push({ ...r, _kind: 'row', _level: depth + 1 })
+        const leaf = last && !spec.detail
+        const lab = Object.fromEntries(levels.map((_, i) => [`_g${i}`, leaf ? (p[i] ?? '') : i === depth ? `${name} total` : '']))
+        flat!.push({ _id: 's' + p.join('|'), _kind: leaf ? 'leaf' : 'sub', _level: depth, ...lab, _label: leaf ? name : `${f.label} ${name} total`, count: sub.length, ...sum(sub) })
+      }
+    }
+    walk(rows, 0, [])
+  }
+  let pivot: PivotOut | null = null
+  if (spec.pivot && fmap.has(spec.pivot.measure) && df) {
+    const pv = spec.pivot
+    const by = pv.by && fmap.has(pv.by) ? fmap.get(pv.by)! : null
+    const measure = fmap.get(pv.measure)!
+    const inRange = rows.filter(r => { const y = Number(String(r[df]).slice(0, 4)), m = Number(String(r[df]).slice(5, 7)); return (!pv.fromYear || y >= pv.fromYear) && (!pv.toYear || y <= pv.toYear) && (!pv.months?.length || pv.months.includes(m)) })
+    const months = [...new Set(inRange.map(r => String(r[df]).slice(0, 7)))].sort()
+    const m = new Map<string, Row>()
+    for (const r of inRange) {
+      const k = by ? String(r[by.key] ?? '') || '(blank)' : 'All sales'
+      const row = m.get(k) ?? { _id: k, name: k, total: 0, ...Object.fromEntries(months.map(x => [x, 0])) }
+      const ym = String(r[df]).slice(0, 7), v = Number(r[measure.key]) || 0
+      row[ym] = round2(row[ym] + v); row.total = round2(row.total + v); m.set(k, row)
+    }
+    const list = [...m.values()].sort((a, b) => b.total - a.total)
+    const last = months.at(-1), prev = months.length > 1 ? months.at(-2) : undefined
+    for (const r of list) { r.last = last ? r[last] : 0; r.prev = prev ? r[prev] : 0; r.change = round2(r.last - r.prev); r.changePct = r.prev ? r.change / Math.abs(r.prev) : r.last ? 1 : 0
+      r.avg = months.length ? round2(r.total / months.length) : 0; r.trend = r.change > 0.005 ? 'Up' : r.change < -0.005 ? 'Down' : 'Flat' }
+    const totals = Object.fromEntries([...months, 'total', 'last', 'prev', 'change', 'avg'].map(k => [k, round2(list.reduce((t, r) => t + (r[k] ?? 0), 0))]))
+    pivot = { by, measure, months, rows: list, totals, trend: !!pv.trend }
+  }
+  return { rows, fields, groups, totals: sum(rows), levels, flat, sumFields: nums, pivot }
 }
 
 /** ERPNext's standard reports, mapped to a screen here, a builder preset, or the roadmap. */
@@ -332,6 +411,8 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Asset Depreciation Ledger', what: 'Fixed assets and depreciation.', target: P('assets', ['category', 'cost', 'accumulated', 'bookValue'], { groupBy: 'category', chart: 'bar' }) },
   ] },
   { area: 'Selling', module: 'sales', reports: [
+    { name: 'Sales Reports', erp: 'Vertics Sale Reports', what: 'Every sales report on one screen: all types, cash, card and credit (POS and direct), customer, salesman, item, brand, category, month wise and trend. Detailed or Summary.', target: { page: ['reports', 'sales-reports'] } },
+    ...SALES_REPORTS.map(r => ({ name: r.name, erp: 'Vertics', what: r.what, target: { preset: r.spec } as LibTarget })),
     { name: 'Salesman Reports', what: 'Sales, margin and collections by salesman.', target: { page: ['sales', 'salesman-reports'] } },
     { name: 'Customer Last Rates', what: 'Last price each customer paid for each item.', target: { page: ['sales', 'last-rates'] } },
     { name: 'Sales Analytics', what: 'Sales by month.', target: P('sales-invoices', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
