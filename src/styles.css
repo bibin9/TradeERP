@@ -1739,3 +1739,32 @@ html.dark .einv-pdf { background: #3a2a0a; border-color: #78350f; color: #fde68a
 .rb-side .check input, .rb-zone .check input { width: 16px; flex: 0 0 16px; }
 .rb-zone .rb-cond { grid-template-columns: minmax(0, 1.2fr) 70px minmax(0, 1fr) 26px; padding: 0; border: 0; margin-bottom: 4px; }
 .rb-zone .rb-cond > select:first-child { grid-column: auto; }
+
+/* Data Import (Settings › Data Import) */
+.imp-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.imp-kind { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; text-align: start; padding: 12px 14px; cursor: pointer; color: inherit; font: inherit; }
+.imp-kind .small { grid-column: 1 / -1; }
+.imp-kind.on { border-color: var(--navy); box-shadow: 0 0 0 2px color-mix(in srgb, var(--navy) 25%, transparent); }
+.imp-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.imp-cols { margin-top: 8px; }
+.imp-paste { margin: 6px 0 10px; }
+.imp-paste textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; margin: 6px 0; }
+.imp-opts { margin-top: 4px; }
+.imp-counts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; }
+.imp-counts .seg { margin-inline-start: auto; }
+.imp-table { max-height: 460px; overflow: auto; }
+.imp-err { color: var(--red, #b42318); }
+.imp-row-err td:first-child { box-shadow: inset 3px 0 0 var(--red, #b42318); }
+.imp-done { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.imp-done svg { color: var(--green, #14804a); }
+.imp-steps { margin: 0 0 6px; padding-inline-start: 18px; line-height: 1.6; }
+.imp-steps kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; background: var(--surface-3); }
+.imp-godowns { max-width: 560px; margin: 8px 0; }
+.imp-parts { display: grid; gap: 8px; margin-bottom: 10px; }
+.imp-part { padding: 0; overflow: hidden; }
+.imp-part-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: none; border: 0; cursor: pointer; color: inherit; font: inherit; text-align: start; flex-wrap: wrap; }
+.imp-part .imp-table { border: 0; border-top: 1px solid var(--line-2); border-radius: 0; box-shadow: none; }
+.item-os { width: 100%; table-layout: fixed; }
+.item-os th:first-child { width: 38%; }
+.item-os th:last-child { width: 36px; }
+.item-os td input, .item-os td select { width: 100%; min-width: 0; box-sizing: border-box; }
