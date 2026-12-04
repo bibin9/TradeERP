@@ -1,16 +1,17 @@
 import { ss } from '../lib/tenants'
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { BookOpen, Download, FileSpreadsheet, Mail, Plus, Printer, Save, Trash2, X, Wand2 } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronDown, ChevronUp, Download, Search, FileSpreadsheet, Mail, Plus, Printer, Save, Trash2, X, Wand2 } from 'lucide-react'
 import { useApp } from '../lib/store'
 import type { ModuleId } from '../lib/types'
 import { DataTable, toCsv, type Col, type Sort } from '../components/DataTable'
-import { Btn, EmptyState, Modal, PageHeader } from '../components/ui'
+import { Btn, EmptyState, Modal, PageHeader, Section } from '../components/ui'
 import { downloadText, fmtAED, fmtAEDShort, fmtQty, today, uid, cx } from '../lib/util'
 import { chartAnim } from '../lib/motion'
-import { BUILDER_KEY as KEY, LIBRARY, MONTHS, SOURCES, builderLink, isNumeric, runSpec, sourceById, type BuilderSpec, type Cond, type LibEntry, type Op } from './builder'
+import { BUILDER_KEY as KEY, LIBRARY, MONTHS, reportsInGroup, SOURCES, builderLink, isNumeric, runSpec, sourceById, type BuilderSpec, type Cond, type LibEntry, type Op } from './builder'
 import { outTable, tableXlsx } from './outTable'
 import { downloadBytes } from '../lib/xlsx'
+import { REPORT_GROUPS } from '../lib/transactions'
 
 const PIE = ['#0f766e', '#2a9d8f', '#5eb8ad', '#1e3a5f', '#8aa1bd', '#e9a23b', '#c2410c', '#7c3aed', '#64748b', '#99e0d6']
 const OPS: { op: Op; label: string }[] = [{ op: '=', label: 'is' }, { op: '!=', label: 'is not' }, { op: 'contains', label: 'contains' }, { op: '>', label: '>' }, { op: '>=', label: '≥' }, { op: '<', label: '<' }, { op: '<=', label: '≤' }]
@@ -274,6 +275,7 @@ function SaveModal({ initial, existing, onClose, onSave }: { initial: string; ex
 export function ReportLibrary() {
   const { idx, can, available, navigate, act, user, allPagesOf } = useApp()
   const [q, setQ] = useState('')
+  const [more, setMore] = useState<string[]>([])
   const saved = idx.data.customReports ?? []
   const ok = (m: ModuleId) => available(m) && can(m, 'view')
   const pageOk = (m: ModuleId, p: string) => ok(m) || m === 'reports' ? allPagesOf(m).some(x => x.id === p) : false
@@ -302,8 +304,10 @@ export function ReportLibrary() {
       )}
       <div className="lib-grid">
         {LIBRARY.filter(a => ok(a.module)).map(a => {
-          const list = a.reports.filter(match)
-          if (!list.length) return null
+          const all = a.reports.filter(match)
+          if (!all.length) return null
+          const folded = !q && all.length > MAIN_REPORTS + 1 && !more.includes(a.area)
+          const list = folded ? all.slice(0, MAIN_REPORTS) : all
           return (
             <section key={a.area} className="card lib-area" data-testid={`lib-area-${a.module}`}>
               <h3>{a.area} <span className="small muted">{a.reports.filter(r => !('later' in r.target)).length} ready</span></h3>
@@ -320,10 +324,50 @@ export function ReportLibrary() {
                     </li>)
                 })}
               </ul>
+              {!q && all.length > MAIN_REPORTS + 1 && <button className="link small lib-more" onClick={() => setMore(m => m.includes(a.area) ? m.filter(x => x !== a.area) : [...m, a.area])} aria-expanded={!folded} data-testid={`lib-more-${a.module}`}>
+                {folded ? <><ChevronDown size={14} /> More reports ({all.length - MAIN_REPORTS})</> : <><ChevronUp size={14} /> Fewer</>}</button>}
             </section>
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** How many reports each area or group shows before "More". */
+const MAIN_REPORTS = 6
+
+/** Reports › Sales reports (or Purchase, Inventory…): the group's main reports first, the rest under More, like the Transactions groups. */
+export function ReportGroupPage({ group }: { group: string }) {
+  const { can, available, navigate, allPagesOf } = useApp()
+  const [q, setQ] = useState('')
+  const [all, setAll] = useState(false)
+  const g = REPORT_GROUPS.find(x => x.id === group)
+  const ok = (m: ModuleId) => available(m) && can(m, 'view')
+  const pageOk = (m: ModuleId, p: string) => ok(m) || m === 'reports' ? allPagesOf(m).some(x => x.id === p) : false
+  const s = q.trim().toLowerCase()
+  const list = reportsInGroup(group).filter(e => ok(e.module) && !('later' in e.target) && !('page' in e.target && !pageOk(e.target.page[0], e.target.page[1])))
+    .filter(e => !s || `${e.name} ${e.erp ?? ''} ${e.what}`.toLowerCase().includes(s))
+  const folded = !s && !all && list.length > MAIN_REPORTS + 1
+  const shown = folded ? list.slice(0, MAIN_REPORTS) : list
+  const open = (e: LibEntry) => { const t = e.target; if ('page' in t) navigate({ module: t.page[0], page: t.page[1] }); else if ('preset' in t) builderLink({ ...t.preset, name: e.name }) }
+  const card = (e: LibEntry) => (
+    <div key={e.name} className="ms-card card" data-testid={`rg-${e.name}`}>
+      <button className="ms-open" onClick={() => open(e)} data-testid={`rg-open-${e.name}`}><b>{e.name}</b><ArrowRight size={14} aria-hidden /></button>
+      <p className="small muted">{e.what}</p>
+    </div>)
+  const title = g ? (g.id === 'dashboards' ? 'Dashboards' : `${g.label} reports`) : 'Reports'
+  return (
+    <div className="ws-page" data-testid="report-group">
+      <PageHeader title={title}
+        subtitle={<span className="muted">The main reports first. Click More for the rest, or search. Anything not here can be built in the report builder.</span>}
+        actions={<Btn icon={<Wand2 size={16} />} onClick={() => navigate({ module: 'reports', page: 'builder' })}>Report builder</Btn>} />
+      <div className="toolbar slim"><label className="list-search tx-search"><Search size={15} aria-hidden /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a report…" aria-label="Find a report" data-testid="rg-search" /></label>
+        <span className="chips-count">{list.length} reports</span></div>
+      {list.length === 0 ? <EmptyState title="No report matches">Try another word, or open All reports.</EmptyState> : <>
+        <Section title={folded ? 'Main reports' : title}><div className="ms-grid tx-grid">{shown.map(card)}</div></Section>
+        {list.length > MAIN_REPORTS + 1 && !s && <div className="rg-more"><Btn icon={all ? <ChevronUp size={16} /> : <ChevronDown size={16} />} onClick={() => setAll(x => !x)} data-testid="rg-more">{all ? 'Show only the main reports' : `More reports (${list.length - MAIN_REPORTS})`}</Btn></div>}
+      </>}
     </div>
   )
 }

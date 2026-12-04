@@ -1701,3 +1701,6 @@ html.dark .einv-pdf { background: #3a2a0a; border-color: #78350f; color: #fde68a
 .qa-star.on { color: #e0a100; }
 .qa-empty { padding: 10px 8px; color: var(--muted); }
 .qa-foot { border-top: 1px solid var(--line); padding: 8px 16px; }
+.lib-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+.rg-more { display: flex; justify-content: center; margin: 4px 0 20px; }
+.qa-part { list-style: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3, #8a94a6); padding: 10px 10px 2px; }

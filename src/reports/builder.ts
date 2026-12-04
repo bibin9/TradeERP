@@ -366,6 +366,7 @@ export interface LibEntry { name: string; erp?: string; what: string; target: Li
 const P = (source: string, columns: string[], o: Partial<BuilderSpec> = {}): LibTarget => ({ preset: { source, columns, conds: [], groupBy: '', chart: 'none', ...o } })
 export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] = [
   { area: 'Dashboards', module: 'reports', reports: [
+    { name: 'My dashboard', what: 'Stock, open orders and receivables for your role, branch and warehouse.', target: { page: ['reports', 'overview'] } },
     { name: 'Inventory dashboard', what: 'Stock value, low stock and movements.', target: { page: ['inventory', 'home'] } },
     { name: 'Procurement dashboard', what: 'Open orders, receipts due and supplier spend.', target: { page: ['procurement', 'home'] } },
     { name: 'Sales dashboard', what: 'Orders, invoices and margin this month.', target: { page: ['sales', 'home'] } },
@@ -412,7 +413,6 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
   ] },
   { area: 'Selling', module: 'sales', reports: [
     { name: 'Sales Reports', erp: 'Vertics Sale Reports', what: 'Every sales report on one screen: all types, cash, card and credit (POS and direct), customer, salesman, item, brand, category, month wise and trend. Detailed or Summary.', target: { page: ['reports', 'sales-reports'] } },
-    ...SALES_REPORTS.map(r => ({ name: r.name, erp: 'Vertics', what: r.what, target: { preset: r.spec } as LibTarget })),
     { name: 'Salesman Reports', what: 'Sales, margin and collections by salesman.', target: { page: ['sales', 'salesman-reports'] } },
     { name: 'Customer Last Rates', what: 'Last price each customer paid for each item.', target: { page: ['sales', 'last-rates'] } },
     { name: 'Sales Analytics', what: 'Sales by month.', target: P('sales-invoices', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
@@ -430,6 +430,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Customer Credit Balance', what: 'Credit limit against what each customer owes and has on order.', target: P('customers', ['name', 'creditLimit', 'outstanding', 'available', 'priceList'], { conds: [{ field: 'creditLimit', op: '>', value: '0' }] }) },
     { name: 'Delivery Note Trends', what: 'Invoiced deliveries by month.', target: P('sales-items', ['month', 'qty', 'amount'], { groupBy: 'month', chart: 'line' }) },
     { name: 'Sales Returns', erp: 'Sales Return (credit notes)', what: 'Credit notes by customer and reason.', target: { page: ['sales', 'returns'] } },
+    ...SALES_REPORTS.map(r => ({ name: r.name, erp: 'Vertics', what: r.what, target: { preset: r.spec } as LibTarget })),
   ] },
   { area: 'Buying', module: 'procurement', reports: [
     { name: 'Supplier Last Rates', what: 'Last price each supplier charged for each item.', target: { page: ['procurement', 'last-rates'] } },
@@ -488,6 +489,15 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Service Call Analysis', erp: 'Issue Summary', what: 'Calls by priority and status, with response times.', target: { page: ['projects', 'service'] } },
   ] },
 ]
+
+/** Reports are grouped like Transactions. Each library area belongs to one group; a few pipeline reports go under CRM. */
+const AREA_GROUP: Record<string, string> = { Dashboards: 'dashboards', Accounts: 'finance', Selling: 'sales', Buying: 'purchase', Stock: 'inventory', 'HR and payroll': 'hr', Manufacturing: 'production', Projects: 'production' }
+const CRM_REPORTS = new Set(['CRM Reports', 'Sales Forecast vs Target', 'Lost Opportunity', 'Opportunity Summary by Source', 'Sales Pipeline Analytics'])
+export const reportGroupOf = (area: string, e: LibEntry) => (CRM_REPORTS.has(e.name) ? 'crm' : AREA_GROUP[area] ?? 'dashboards')
+/** Every report in a group, in library order, with the area it comes from. */
+export const reportsInGroup = (g: string) => LIBRARY.flatMap(a => a.reports.filter(e => reportGroupOf(a.area, e) === g).map(e => ({ ...e, area: a.area, module: a.module })))
+/** The group each Reports screen is listed under, for the menu. */
+export const REPORT_PAGE_GROUP: Record<string, string> = Object.fromEntries(LIBRARY.flatMap(a => a.reports.flatMap(e => 'page' in e.target && e.target.page[0] === 'reports' ? [[e.target.page[1], reportGroupOf(a.area, e)]] : [])))
 
 export const BUILDER_KEY = 'qanat.builder'
 /** Open the builder with a spec (from the library, a saved report, or a list page). */

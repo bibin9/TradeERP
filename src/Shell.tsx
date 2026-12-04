@@ -1,14 +1,15 @@
 import { OrgSwitcher } from './components/Tenancy'
 import { AiBadge, AI_PAGES } from './components/AiBadge'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Database, LayoutGrid, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen, ReceiptText } from 'lucide-react'
 import { Notifications } from './components/Notifications'
 import { companyHidesPage, isAdvanced } from './lib/industry'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, moduleById, menuSections, SIMPLE_SECTIONS, type DrawerSpec } from './lib/store'
 import type { ModuleId } from './lib/types'
 import { cx } from './lib/util'
-import { masterById, masterOf, isMasterPage } from './lib/masters'
-import { TRANSACTIONS } from './lib/transactions'
+import { masterById, masterOf, isMasterPage, isMasterGroup } from './lib/masters'
+import { REPORT_PAGE_GROUP } from './reports/builder'
+import { TRANSACTIONS, REPORT_GROUPS } from './lib/transactions'
 import type { Route } from './lib/store'
 import { findItem } from './drawers/common'
 import { t } from './lib/i18n'
@@ -22,14 +23,24 @@ export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
   reports: <BarChart3 size={19} />, inventory: <Boxes size={19} />, procurement: <ShoppingCart size={19} />, sales: <BadgeDollarSign size={19} />,
   finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, manufacturing: <Factory size={19} />, transactions: <ReceiptText size={19} />, masters: <Database size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
 }
-/** Menus list master screens once, under Masters; each one still opens at its own module's address. */
-const menuPages = <P extends { id: string }>(id: ModuleId, list: P[]) => (id === 'masters' ? list : list.filter(p => !isMasterPage(id, p.id)))
+/** The Reports menu: the main reports first, then More with each area's reports (as in Transactions) and the report tools. */
+const REPORT_MAIN = ['insights', 'sales-reports', 'sales-margin', 'stock-valuation', 'receivables-aging', 'library', 'low-stock']
+const REPORT_TOOLS = ['builder', 'approvals', 'assist']
+/** A small heading above the first area and the first tool in the Reports menu's More list. */
+const reportHead = (mod: ModuleId, id: string, prev?: string) => mod !== 'reports' ? null : REPORT_GROUPS.some(g => g.id === id) && !REPORT_GROUPS.some(g => g.id === prev) ? 'By area' : REPORT_TOOLS.includes(id) && !REPORT_TOOLS.includes(prev ?? '') ? 'Tools' : null
+const reportMenu = <P extends { id: string }>(list: P[]) => {
+  const by = (ids: string[]) => ids.map(x => list.find(p => p.id === x)).filter(Boolean) as P[]
+  return [...by(REPORT_MAIN).slice(0, 6), ...by(REPORT_GROUPS.map(g => g.id)), ...by(REPORT_TOOLS)]
+}
+/** Menus list master screens once, under Masters, by group like Transactions; each one still opens at its own module's address. */
+const menuPages = <P extends { id: string }>(id: ModuleId, list: P[]) => (id === 'masters' ? list.filter(p => !masterById(p.id)) : id === 'reports' ? reportMenu(list) : list.filter(p => !isMasterPage(id, p.id)))
 const pageRoute = (id: ModuleId, pid: string): Route => { const x = id === 'masters' && pid !== 'home' ? masterById(pid) : undefined; return x ? { module: x.module, page: x.page } : { module: id, page: pid } }
 /** The menu entry under module `id` that the current screen belongs to, or null. */
 function curIn(route: Route, defaultPage: (m: ModuleId) => string, id: ModuleId): string | null {
   const rp = route.page ?? defaultPage(route.module)
   const x = masterOf(route.module, rp)
-  if (id === 'masters') return route.module === 'masters' ? 'home' : x?.id ?? null
+  if (id === 'masters') return route.module === 'masters' ? (isMasterGroup(rp) ? rp : 'home') : x?.group ?? null
+  if (id === 'reports' && route.module === 'reports') return REPORT_PAGE_GROUP[rp] && !REPORT_MAIN.slice(0, 6).includes(rp) ? REPORT_PAGE_GROUP[rp] : rp
   return route.module === id && !x ? rp : null
 }
 export function Logo({ small }: { small?: boolean }) {
@@ -93,13 +104,14 @@ export function Sidebar({ mobile, onNavigate }: { mobile?: boolean; onNavigate?:
                     </button>
                     {open && !collapsed && (
                       <div className="sb-sub">
-                        {(() => { const f = editing ? null : fold(id, kids, here, false); const list = f ? [...f.main, ...(f.shown ? f.more : [])] : kids; return <>{list.map(p => {
+                        {(() => { const f = editing ? null : fold(id, kids, here, false); const list = f ? [...f.main, ...(f.shown ? f.more : [])] : kids; return <>{list.map((p, pi) => {
                           const cur = here === p.id
+                          const hd = reportHead(id, p.id, list[pi - 1]?.id)
                           const off = editing && me.pageHidden(id, p.id)
-                          return <div key={p.id} className={cx('sb-subrow', off && 'menu-off')}>
+                          return <Fragment key={p.id}>{hd && <div className="sb-subhead">{t(hd)}</div>}<div className={cx('sb-subrow', off && 'menu-off')}>
                             <button className={cx('sb-subitem', cur && 'active')} aria-current={cur ? 'page' : undefined} onClick={() => { navigate(pageRoute(id, p.id)); onNavigate?.() }}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
                             {editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}
-                          </div>
+                          </div></Fragment>
                         })}{f && f.more.length > 0 && <button className="sb-subitem menu-more" onClick={f.toggle} aria-expanded={f.shown} data-testid={`more-${id}`}>{f.shown ? t('Fewer') : `${t('More')} (${f.more.length})`}</button>}</> })()}
                         {id === 'reports' && views.length > 0 && <>
                           <div className="sb-subhead"><Bookmark size={12} /> Saved views</div>
@@ -153,7 +165,9 @@ function useFold() {
   const [open, setOpen] = useState<string[]>([])
   const split = (id: ModuleId, pages: { id: string; label: string }[], cur: string | null, dropHome: boolean) => {
     const vis = dropHome && pages.length > 1 ? pages.filter(p => p.id !== 'home') : pages
-    const main = vis.filter(p => !isAdvanced(id, p.id)), more = vis.filter(p => isAdvanced(id, p.id))
+    const six = id === 'reports' ? vis.filter(p => REPORT_MAIN.includes(p.id)).slice(0, 6).map(p => p.id) : []
+    const adv = (p: { id: string }) => (id === 'reports' ? !six.includes(p.id) : isAdvanced(id, p.id))
+    const main = vis.filter(p => !adv(p)), more = vis.filter(p => adv(p))
     if (main.length === 0 || more.length < 2) return { main: vis, more: [] as typeof vis, shown: false, toggle: () => {} }
     const shown = open.includes(id) || more.some(p => p.id === cur)
     return { main, more, shown, toggle: () => setOpen(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id]) }
@@ -399,9 +413,9 @@ export function TopNav() {
                       <div key={id} className={cx('tn-col', modOff && 'menu-off')}>
                         <div className="tn-row"><button role="menuitem" className={cx('tn-mod', curIn(route, app.defaultPage, id) !== null && 'active')} onClick={() => go({ module: id })}>{MODULE_ICON[id]}{t(m.label)}</button>
                           {me.editing && m.optional && <Eye_ hidden={modOff} label={m.label} onClick={() => me.toggleMod(id)} testid={`eye-${id}`} />}</div>
-                        {!modOff && (() => { const all = menuPages(id, me.pages(id)); const here = curIn(route, app.defaultPage, id); const f = me.editing ? null : fold(id, all, here, true); return <>{(f ? [...f.main, ...(f.shown ? f.more : [])] : all).map(p => { const off = me.editing && me.pageHidden(id, p.id); return <div key={p.id} className={cx('tn-row', off && 'menu-off')}>
+                        {!modOff && (() => { const all = menuPages(id, me.pages(id)); const here = curIn(route, app.defaultPage, id); const f = me.editing ? null : fold(id, all, here, true); return <>{(f ? [...f.main, ...(f.shown ? f.more : [])] : all).map((p, pi, arr) => { const off = me.editing && me.pageHidden(id, p.id); const hd = reportHead(id, p.id, arr[pi - 1]?.id); return <Fragment key={p.id}>{hd && <div className="tn-sub">{t(hd)}</div>}<div className={cx('tn-row', off && 'menu-off')}>
                           <button role="menuitem" className={cx('tn-page', here === p.id && 'active')} onClick={() => go(pageRoute(id, p.id))}>{t(p.label)}{AI_PAGES.has(`${id}:${p.id}`) && <AiBadge />}</button>
-                          {me.editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}</div> })}
+                          {me.editing && <Eye_ hidden={off} label={p.label} onClick={() => me.togglePage(id, p.id)} testid={`eye-${id}-${p.id}`} />}</div></Fragment> })}
                           {f && f.more.length > 0 && <div className="tn-row"><button className="tn-page menu-more" onClick={f.toggle} aria-expanded={f.shown} data-testid={`more-${id}`}>{f.shown ? t('Fewer') : `${t('More')} (${f.more.length})`}</button></div>}</> })()}
                         {id === 'reports' && views.length > 0 && <>
                           <div className="tn-sub"><Bookmark size={12} /> Saved views</div>

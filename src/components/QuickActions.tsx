@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Zap, X, Search, Star, Plus, ChevronRight } from 'lucide-react'
 import { useApp, MODULES, moduleById, type DrawerSpec, type Route } from '../lib/store'
-import { TRANSACTIONS, TX_GROUPS } from '../lib/transactions'
-import { MASTERS } from '../lib/masters'
+import { TRANSACTIONS, TX_GROUPS, REPORT_GROUPS, REPORT_GROUP_MODULES, isReportGroup } from '../lib/transactions'
+import { REPORT_PAGE_GROUP } from '../reports/builder'
+import { MASTERS, MASTER_GROUPS } from '../lib/masters'
 import type { ModuleId } from '../lib/types'
 import { cx } from '../lib/util'
 import { t } from '../lib/i18n'
 
 /** One screen in the Quick Actions panel: click the name to open it, or New to start a record straight away. */
-interface QaEntry { key: string; label: string; group: string; sub?: string; route: Route; newLabel?: string; onNew?: () => void }
+interface QaEntry { key: string; label: string; group: string; sub?: string; route: Route; newLabel?: string; onNew?: () => void; /** Sub-heading inside the group (Masters and Reports are split by area, like Transactions). */ part?: string }
 
 /** Master lists that can be added to straight from the panel. */
 const MASTER_NEW: Record<string, DrawerSpec> = {
@@ -35,7 +36,7 @@ function useQuickEntries(close: () => void): { entries: QaEntry[]; groups: strin
     }
     for (const x of MASTERS) {
       if (!opens(x.module, x.page)) continue
-      const e: QaEntry = { key: `master:${x.id}`, label: x.label, group: 'Masters', sub: x.blurb, route: { module: x.module, page: x.page } }
+      const e: QaEntry = { key: `master:${x.id}`, label: x.label, group: 'Masters', part: MASTER_GROUPS.find(g => g.id === x.group)?.label, sub: x.blurb, route: { module: x.module, page: x.page } }
       const spec = MASTER_NEW[x.id]
       if (spec && can(x.module, 'create')) { e.newLabel = 'New'; e.onNew = () => { close(); openDrawer(spec) } }
       out.push(e)
@@ -46,11 +47,17 @@ function useQuickEntries(close: () => void): { entries: QaEntry[]; groups: strin
       if (m.id === 'transactions' || m.id === 'masters' || !shown(m.id)) continue
       for (const p of pagesOf(m.id)) {
         const k = `${m.id}:${p.id}`; if (seen.has(k)) continue; seen.add(k)
-        out.push({ key: `page:${k}`, label: p.label, group: SETUP.includes(m.id) ? 'Setup' : 'Reports & Dashboards', sub: m.id === 'reports' || SETUP.includes(m.id) ? undefined : moduleById(m.id).label, route: { module: m.id, page: p.id } })
+        if (m.id === 'reports' && isReportGroup(p.id)) continue
+        const rg = m.id === 'reports' ? REPORT_GROUPS.find(g => g.id === REPORT_PAGE_GROUP[p.id])?.label ?? 'General' : SETUP.includes(m.id) ? undefined : REPORT_GROUPS.find(g => g.id !== 'dashboards' && REPORT_GROUP_MODULES[g.id]?.includes(m.id))?.label ?? moduleById(m.id).label
+        out.push({ key: `page:${k}`, label: p.label, group: SETUP.includes(m.id) ? 'Setup' : 'Reports & Dashboards', part: rg, sub: m.id === 'reports' || SETUP.includes(m.id) ? undefined : moduleById(m.id).label, route: { module: m.id, page: p.id } })
       }
     }
     const order = [...TX_GROUPS.map(g => g.label as string), 'Masters', 'Reports & Dashboards', 'Setup']
-    return { entries: out, groups: order.filter(g => out.some(e => e.group === g)) }
+    // within Masters and Reports, keep each area together in the Transactions order
+    const parts = ['General', ...REPORT_GROUPS.map(g => g.label as string), ...MODULES.map(m => m.label)]
+    const rank = (e: QaEntry) => (e.part ? parts.indexOf(e.part) : -1)
+    const sorted = out.map((e, i) => ({ e, i })).sort((a, b) => a.e.group === b.e.group ? rank(a.e) - rank(b.e) || a.i - b.i : 0).map(x => x.e)
+    return { entries: sorted, groups: order.filter(g => out.some(e => e.group === g)) }
   }, [pagesOf, shown, can, navigate, openDrawer, close])
 }
 
@@ -118,9 +125,10 @@ function QuickPanel({ close }: { close: () => void }) {
               <h3>{g === 'Favourites' && <Star size={12} aria-hidden />}{t(g)}<span className="qa-count">{list.length}</span></h3>
               {list.length === 0 && g === 'Favourites' && <p className="qa-empty small">{t('Tap the star next to any screen to keep it here.')}</p>}
               <ul>
-                {list.map(e => {
+                {list.map((e, i) => {
                   const starred = fav.includes(e.key)
-                  return <li key={e.key} className={cx('qa-row', here(e) && 'here')}>
+                  const head = g !== 'Favourites' && e.part && e.part !== list[i - 1]?.part ? <li key={`h-${e.part}`} className="qa-part" aria-hidden>{t(e.part)}</li> : null
+                  return <Fragment key={e.key}>{head}<li className={cx('qa-row', here(e) && 'here')}>
                     <button className="qa-open" onClick={() => go(e)} data-testid={`quick-open-${e.key}`} title={e.sub}>
                       <span className="qa-label">{t(e.label)}</span>{e.sub && g !== 'Favourites' && e.group === 'Reports & Dashboards' && <span className="qa-sub">{t(e.sub)}</span>}
                       <ChevronRight size={14} className="qa-chev" aria-hidden />
@@ -128,7 +136,7 @@ function QuickPanel({ close }: { close: () => void }) {
                     {e.onNew && <button className="qa-new" onClick={e.onNew} title={t(e.newLabel ?? 'New')} data-testid={`quick-new-${e.key}`}><Plus size={13} aria-hidden /><span>{t(e.newLabel === 'New' || !e.newLabel ? 'New' : e.newLabel)}</span></button>}
                     <button className={cx('qa-star', starred && 'on')} onClick={() => toggleFav(e.key)} aria-pressed={starred} aria-label={`${starred ? t('Remove from favourites') : t('Add to favourites')}: ${t(e.label)}`} data-testid={`quick-star-${e.key}`}>
                       <Star size={14} fill={starred ? 'currentColor' : 'none'} /></button>
-                  </li>
+                  </li></Fragment>
                 })}
               </ul>
             </section>
