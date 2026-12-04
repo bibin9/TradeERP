@@ -1,6 +1,7 @@
 import { ls } from '../lib/tenants'
 import { useMemo, useState } from 'react'
-import { ArrowRight, Plus, Search, Printer, Trash2, PackagePlus, PackageX, CalendarCheck, Users, Wallet, AlertTriangle, TrendingUp, ShieldCheck, CircleDollarSign } from 'lucide-react'
+import { ArrowRight, Plus, Search, Printer, Trash2, PackagePlus, PackageX, CalendarCheck, Users, Wallet, AlertTriangle, TrendingUp, ShieldCheck, CircleDollarSign, FileUp } from 'lucide-react'
+import { openImport } from './DataImport'
 import { useApp } from '../lib/store'
 import { TRANSACTIONS, TX_GROUPS, type TxGroup } from '../lib/transactions'
 import { DataTable, type Row } from '../components/DataTable'
@@ -190,7 +191,7 @@ export function LastRatesPage({ kind }: { kind: 'customer' | 'supplier' }) {
 /* =================== Opening stock =================== */
 interface OLine extends Omit<OpeningLine, 'qty' | 'cost'> { qty: string; cost: string; value?: string }
 export function OpeningStockPage() {
-  const { idx, act, user, busy, openDrawer } = useApp()
+  const { idx, act, user, busy, openDrawer, navigate, can } = useApp()
   const d = idx.data
   const [date, setDate] = useState(today())
   const [wh, setWh] = useState(d.warehouses[0]?.id ?? '')
@@ -207,7 +208,8 @@ export function OpeningStockPage() {
   return (
     <div>
       <PageHeader title="Opening Stock" subtitle={<span className="muted">Bring in stock on hand when you start: the quantity and value of each item by location (enter the rate or the total value; the other is worked out), with the batch (lot) and expiry for batch-tracked items. Posting debits Inventory and credits Opening Balance Equity.</span>}
-        actions={<Btn perm={['inventory', 'post']} variant="primary" icon={<PackagePlus size={16} />} disabled={busy || !lines.some(l => Number(l.qty) > 0)} onClick={save} data-testid="os-post">Post opening stock{value ? ` · ${fmtAED(value)}` : ''}</Btn>} />
+        actions={<>{can('settings', 'view') && <Btn perm={['inventory', 'post']} icon={<FileUp size={16} />} onClick={() => openImport(navigate, 'opening-stock')} data-testid="os-import">Import from Excel</Btn>}
+          <Btn perm={['inventory', 'post']} variant="primary" icon={<PackagePlus size={16} />} disabled={busy || !lines.some(l => Number(l.qty) > 0)} onClick={save} data-testid="os-post">Post opening stock{value ? ` · ${fmtAED(value)}` : ''}</Btn></>} />
       <div className="toolbar slim">
         <label className="tf"><span>Opening date</span><input type="date" value={date} onChange={e => setDate(e.target.value)} data-testid="os-date" /></label>
         <label className="tf"><span>Default location</span><select value={wh} onChange={e => setWh(e.target.value)} data-testid="os-wh">{d.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>

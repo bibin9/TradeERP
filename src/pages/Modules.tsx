@@ -4,7 +4,8 @@ import { compound, compoundHint } from '../lib/units'
 import { cfRow, cfCols } from '../lib/customize'
 import { userName } from '../lib/approvals'
 import { useMemo, useState } from 'react'
-import { Plus, Search, Eye, ArrowLeftRight, ShoppingCart } from 'lucide-react'
+import { Plus, Search, Eye, ArrowLeftRight, ShoppingCart, FileUp } from 'lucide-react'
+import { openImport } from './DataImport'
 import { InlineNumber, DensityToggle } from '../components/TableBits'
 import { t } from '../lib/i18n'
 import { updateItem } from '../lib/engine'
@@ -73,7 +74,7 @@ const useWhScope = () => { const { idx, prefs } = useApp(); return new Set(whInS
 
 /* ---------------- Inventory ---------------- */
 function Items() {
-  const { idx, openDrawer, toast, act, can } = useApp()
+  const { idx, openDrawer, toast, act, can, navigate } = useApp()
   const scope = useWhScope()
   const [code, setCode] = useState('')
   const editable = can('inventory', 'create')
@@ -93,6 +94,7 @@ function Items() {
       actions={<>
         <label className="scan big"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Scan barcode…" aria-label="Scan barcode to open item"
           onKeyDown={e => { if (e.key === 'Enter') { const it = findItem(idx.data.items, code); if (it) { openDrawer({ kind: 'item', sku: it.sku }); setCode('') } else toast('err', `No item with barcode or SKU “${code}”.`) } }} /></label>
+        {can('settings', 'view') && <Btn perm={['inventory', 'create']} icon={<FileUp size={16} />} onClick={() => openImport(navigate, 'items')} data-testid="items-import">Import</Btn>}
         <Btn perm={['inventory', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'item-new' })}>New item</Btn></>}
       cols={[...cfCols(idx.data, 'item'), { key: 'sku', label: 'SKU' }, { key: 'name', label: 'Item name' }, { key: 'barcode', label: 'Barcode' }, { key: 'uom', label: 'Unit' }, { key: 'category', label: 'Category' }, { key: 'group', label: 'Stock group' }, { key: 'hsCode', label: 'HS code' }, { key: 'origin', label: 'Origin' },
         { key: 'avg', label: 'Avg cost', type: 'aed' }, { key: 'minPrice', label: 'Bottom price', type: 'aed' }, { key: 'price', label: 'List price', type: 'aed', render: r => <InlineNumber value={r.price} money disabled={!editable} label={`List price for ${r.sku}`} onSave={saveNum(r.sku, 'price', 'list price')} testid={`edit-price-${r.sku}`} /> },
@@ -274,7 +276,7 @@ function Balances() {
 
 /* ---------------- CRM ---------------- */
 function Parties({ type }: { type: 'customers' | 'suppliers' }) {
-  const { idx, openDrawer } = useApp()
+  const { idx, openDrawer, navigate, can } = useApp()
   const rows: Row[] = idx.data[type].map(p => ({ _id: p.id, ...p, ...cfRow(idx.data, type === 'customers' ? 'customer' : 'supplier', p.id), balance: type === 'customers' ? idx.data.invoices.filter(i => i.customerId === p.id).reduce((s, i) => s + invoiceBalance(i), 0) : 0 }))
   const stages = ['Lead', 'Qualified', 'Customer', 'Inactive']
   return (
@@ -282,7 +284,8 @@ function Parties({ type }: { type: 'customers' | 'suppliers' }) {
       {type === 'customers' && <div className="pipeline">{stages.map(s => <div key={s} className="pipe"><span>{s}</span><b>{idx.data.customers.filter(c => c.stage === s).length}</b></div>)}</div>}
       <ListPage scope={false} title={type === 'customers' ? 'Customers' : 'Suppliers'} sub={type === 'customers' ? 'Customer master with contacts and a simple lead stage.' : 'Supplier master with contacts and terms.'} rows={rows}
         onRow={r => openDrawer({ kind: 'party', type, id: r._id })}
-        actions={<Btn perm={['crm', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'party-new', type })}>New {type === 'customers' ? 'customer' : 'supplier'}</Btn>}
+        actions={<>{can('settings', 'view') && <Btn perm={['crm', 'create']} icon={<FileUp size={16} />} onClick={() => openImport(navigate, type)} data-testid="party-import">Import</Btn>}
+          <Btn perm={['crm', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'party-new', type })}>New {type === 'customers' ? 'customer' : 'supplier'}</Btn></>}
         cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, ...cfCols(idx.data, type === 'customers' ? 'customer' : 'supplier'), { key: 'contact', label: 'Contact' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'city', label: 'City' },
           ...(type === 'customers' ? [{ key: 'stage', label: 'Stage', render: (r: Row) => <StatusBadge status={r.stage} /> }, { key: 'balance', label: 'Balance', type: 'aed' as const, total: true }] : [{ key: 'creditDays', label: 'Terms (days)', type: 'num' as const }])]} />
     </>

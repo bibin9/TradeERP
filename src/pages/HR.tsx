@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Plus, Users, Wallet, IdCard, CalendarDays, Check, X, Play, AlertTriangle } from 'lucide-react'
+import { Plus, Users, Wallet, IdCard, CalendarDays, Check, X, Play, AlertTriangle, FileUp } from 'lucide-react'
+import { openImport } from './DataImport'
 import { useApp } from '../lib/store'
 import { DataTable, type Row, type Sort } from '../components/DataTable'
 import { Btn, PageHeader, Section, StatusBadge, Badge } from '../components/ui'
@@ -15,7 +16,7 @@ import { FinalSettlement, SalaryAccounts, MissionVisas } from './Workforce'
 const HRNote = () => <DemoScope>Demo scope: UAE-style payroll, leave and gratuity rules are simplified for illustration. Check current MOHRE rules and your WPS agent's file format before real use.</DemoScope>
 
 export function Employees() {
-  const { idx, openDrawer } = useApp()
+  const { idx, openDrawer, navigate, can } = useApp()
   const t = today()
   const [dept, setDept] = useState('All')
   const [sort, setSort] = useState<Sort>(null)
@@ -33,7 +34,8 @@ export function Employees() {
   return (
     <div>
       <PageHeader title="Employees" subtitle={<span className="muted">{emps.length} people across {new Set(emps.map(e => e.branchId)).size} branches.</span>}
-        actions={<Btn perm={['hr', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'leave-new' })}>New leave request</Btn>} />
+        actions={<>{can('settings', 'view') && <Btn perm={['hr', 'create']} icon={<FileUp size={16} />} onClick={() => openImport(navigate, 'employees')} data-testid="emp-import">Import employees</Btn>}
+          <Btn perm={['hr', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'leave-new' })}>New leave request</Btn></>} />
       <div className="kpis kpis-4">
         <Kpi testid="hr-headcount" label="Headcount" value={String(emps.length)} sub={`${emps.filter(e => e.joinDate > monthStart(monthOf(t))).length} joined this month`} icon={<Users size={18} />} onClick={() => setDept('All')} />
         <Kpi testid="hr-payroll" label="Monthly payroll" value={fmtAEDShort(payroll)} sub="Basic plus allowances" tone="blue" icon={<Wallet size={18} />} onClick={() => openDrawer({ kind: 'payroll', id: idx.data.payrolls.at(-1)?.id ?? '' })} />

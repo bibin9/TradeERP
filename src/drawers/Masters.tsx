@@ -14,22 +14,34 @@ import type { AccountType, Data, Item, ItemUnit, LeadStage, Party } from '../lib
 import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { addDays, fmtAED, fmtDate, today } from '../lib/util'
-import { ORIGINS, salesmenOf } from '../lib/trade'
+import { ORIGINS, postOpeningStock, salesmenOf } from '../lib/trade'
 import { SHEET_SIZES, paperFacts, setPaper, type PaperSpec } from '../lib/paper'
 import { addAccountUnder, childGroups, createGroup, deleteGroup, groupById, groupOf, groupOptions, groupPath, updateAccount, updateGroup, type AccountGroup } from '../lib/coa'
 
+interface OsLine { wh: string; qty: string; rate: string; batch: string; expiry: string }
 export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
-  const { idx, act, openDrawer, closeDrawer, setPicked, user } = useApp()
+  const { idx, act, openDrawer, closeDrawer, setPicked, user, can, prefs } = useApp()
   const existing = sku ? idx.items.get(sku) : undefined
+  // opening stock can be entered here while the item has no stock movement yet (a new item, or one set up but never stocked)
+  const stocked = !!existing && idx.data.movements.some(m => m.sku === existing.sku)
+  const [osDate, setOsDate] = useState(today())
+  const blankOs = (): OsLine => ({ wh: prefs.warehouse && prefs.warehouse !== 'all' ? prefs.warehouse : idx.data.warehouses[0]?.id ?? '', qty: '', rate: '', batch: '', expiry: '' })
+  const [os, setOs] = useState<OsLine[]>(() => [blankOs()])
+  const setOsLine = (i: number, p: Partial<OsLine>) => setOs(ls => ls.map((l, j) => (j === i ? { ...l, ...p } : l)))
   const [f, setF] = useState<Item>(existing ?? { sku: '', name: '', barcode: '', uom: 'PCS', category: 'Lighting', group: 'Indoor Lighting', cost: 0, price: 0, reorderLevel: 10 })
   const s = (k: keyof Item) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: ['cost', 'price', 'reorderLevel'].includes(k) ? Number(e.target.value) : e.target.value }))
   const cats = [...new Set(idx.data.items.map(i => i.category))], groups = [...new Set(idx.data.items.map(i => i.group))]
   const setUnit = (i: number, p: Partial<ItemUnit>) => setF(x => ({ ...x, uoms: (x.uoms ?? []).map((u, j) => (j === i ? { ...u, ...p } : u)) }))
+  const showOs = !stocked && !f.hasVariants && can('inventory', 'post')
+  const osLines = showOs ? os.filter(l => Number(l.qty) > 0) : []
+  const osValue = osLines.reduce((t, l) => t + Number(l.qty) * (Number(l.rate) || f.cost || 0), 0)
   const save = () => {
     const { uoms, buyUom, sellUom, ...base } = f
+    const opening = (d: Data, sku: string) => { if (osLines.length) postOpeningStock(d, { date: osDate, note: 'Entered on the item', lines: osLines.map(l => ({ sku, wh: l.wh, qty: Number(l.qty), cost: Number(l.rate) || base.cost, batch: base.batchTracked ? l.batch : undefined, expiry: base.batchTracked ? l.expiry || undefined : undefined })) }, user.id) }
+    const withOs = osLines.length ? ` Opening stock of ${osLines.reduce((t, l) => t + Number(l.qty), 0)} ${f.uom} posted (${fmtAED(osValue)}).` : ''
     const units = () => (d: Data, sku: string) => saveItemUnits(d, sku, (uoms ?? []).filter(u => u.uom || u.factor), buyUom, sellUom)
     const paper = (d: Data, sku: string) => { if (base.paper || existing?.paper) setPaper(d, sku, base.paper, user.id) }
-    const ok = existing ? act(d => { updateItem(d, existing.sku, base); units()(d, existing.sku); paper(d, existing.sku) }, 'Item updated.') : act(d => { addItem(d, base); units()(d, f.sku.trim().toUpperCase()); paper(d, f.sku.trim().toUpperCase()) }, `Item ${f.sku.toUpperCase()} created.`)
+    const ok = existing ? act(d => { updateItem(d, existing.sku, base); units()(d, existing.sku); paper(d, existing.sku); opening(d, existing.sku) }, `Item updated.${withOs}`) : act(d => { addItem(d, base); units()(d, f.sku.trim().toUpperCase()); paper(d, f.sku.trim().toUpperCase()); opening(d, f.sku.trim().toUpperCase()) }, `Item ${f.sku.toUpperCase()} created.${withOs}`)
     if (ok && pick) { setPicked(pick, f.sku.trim().toUpperCase()); closeDrawer() }
     else if (ok) openDrawer({ kind: 'item', sku: existing?.sku ?? f.sku.trim().toUpperCase() }, true)
   }
@@ -83,6 +95,23 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
         <label className="check-row"><input type="checkbox" checked={!!f.serialTracked} onChange={e => setF(x => ({ ...x, serialTracked: e.target.checked }))} data-testid="item-serial" /> Track each unit by serial number</label>
         <Field label="Serial prefix"><input value={f.serialPrefix ?? ''} disabled={!f.serialTracked} placeholder={f.sku.replace(/[^A-Z0-9]/gi, '')} onChange={e => setF(x => ({ ...x, serialPrefix: e.target.value.toUpperCase() }))} /></Field>
       </div>
+      {showOs && <>
+        <h3 className="form-sub">Opening stock</h3>
+        <p className="small muted">Stock of this item you already hold on your go-live date, by location. It is valued at the rate you enter (blank: the standard cost) and posted against Opening Balance Equity when you save. Leave it blank if you hold none. For many items at once use Inventory › Opening Stock or Settings › Data Import.</p>
+        <div className="form-grid"><Field label="Opening date" hint="Your go-live date"><input type="date" value={osDate} onChange={e => setOsDate(e.target.value)} data-testid="item-os-date" /></Field></div>
+        <table className="dt compact-table item-os" data-testid="item-os"><thead><tr><th>Location</th><th className="num">Quantity ({f.uom || 'units'})</th><th className="num">Rate (AED)</th>{f.batchTracked && <><th>Batch no.</th><th>Expiry</th></>}<th className="num">Value</th><th aria-label="Remove" /></tr></thead>
+          <tbody>{os.map((l, i) => <tr key={i}>
+            <td><select value={l.wh} onChange={e => setOsLine(i, { wh: e.target.value })} aria-label={`Opening location ${i + 1}`} data-testid={`item-os-wh-${i}`}>{idx.data.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></td>
+            <td className="num"><input type="number" min={0} step={1} value={l.qty} onChange={e => setOsLine(i, { qty: e.target.value })} aria-label={`Opening quantity ${i + 1}`} data-testid={`item-os-qty-${i}`} /></td>
+            <td className="num"><input type="number" min={0} step={0.01} value={l.rate} placeholder={f.cost ? String(f.cost) : ''} onChange={e => setOsLine(i, { rate: e.target.value })} aria-label={`Opening rate ${i + 1}`} data-testid={`item-os-rate-${i}`} /></td>
+            {f.batchTracked && <><td><input value={l.batch} onChange={e => setOsLine(i, { batch: e.target.value })} placeholder="e.g. LOT-2411" aria-label={`Opening batch ${i + 1}`} data-testid={`item-os-batch-${i}`} /></td>
+              <td><input type="date" value={l.expiry} onChange={e => setOsLine(i, { expiry: e.target.value })} aria-label={`Opening expiry ${i + 1}`} /></td></>}
+            <td className="num">{Number(l.qty) > 0 ? fmtAED(Number(l.qty) * (Number(l.rate) || f.cost || 0)) : ''}</td>
+            <td>{os.length > 1 && <button className="icon-btn" aria-label={`Remove opening line ${i + 1}`} onClick={() => setOs(ls => ls.filter((_, j) => j !== i))}><Trash2 size={15} /></button>}</td>
+          </tr>)}</tbody></table>
+        <div className="inline-form"><button className="link small" onClick={() => setOs(ls => [...ls, blankOs()])} data-testid="item-os-add">{f.batchTracked ? 'Add another location or batch' : 'Add another location'}</button>{osLines.length > 0 && <span className="small muted"> · Total {fmtAED(osValue)}</span>}</div>
+      </>}
+      {stocked && !f.hasVariants && <p className="small muted" data-testid="item-os-done">This item already has stock movements. Bring in more opening stock from Inventory › Opening Stock, or correct quantities with a stock count.</p>}
     </Drawer>
   )
 }
