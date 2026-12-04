@@ -203,6 +203,15 @@ see what it does not use.
    - Every lead gets a 0 to 100 score and grade A to D, shown on the Leads list and broken down on each lead.
    - A new lead with no owner is assigned by city rule or in turn (round robin), and the lead says why.
 
+## Paper trading, Qatar, LCs and a web shop (Silver Star round)
+
+Built for a printing and packaging paper trader with a Qatar branch, an import book paid through bank LCs, and a WooCommerce web shop.
+
+- **Paper & Board** (Masters › Paper & Board, `#/inventory/paper`). Tick *Paper or board* on an item and give its GSM, sheet size, sheets a ream and reams a pallet. Stock stays in sheets; REAM and PLT become packs; kilos and tonnes convert by formula (one sheet weighs GSM × width × length ÷ 1000 kg). Type `250 KG` or `1.5 MT` on any order or receipt line and it becomes whole sheets. The screen has a converter (sheets, reams, pallets, kg, tonnes) and a price converter (per sheet, ream, kg, tonne). *Add sample paper items* loads four papers and boards with opening stock.
+- **Qatar country pack** (Settings › Country & Compliance): QAR, no VAT, 10-digit GTA TIN, 10% corporate income tax on foreign-owned profit, WPS and three weeks a year gratuity. In Finance › Group Companies a company can now be in another country: it keeps its own tax number, gets a new branch (Doha), its card shows its figures in QAR, and charges to or from it carry no UAE VAT (reverse charge on the UAE side).
+- **LCs & Trust Receipts** (Procurement, `#/procurement/lcs`). Open an LC (margin held, bank charges booked), record the shipping documents, then settle the mill's bill: margin first, the rest from the bank account or as a trust receipt loan, repaid later with interest. Accounts 1285 LC Margin Deposits, 2180 Trust Receipt Loans and 6620 Interest on Trust Receipts. The sample has one open LC and one trust receipt.
+- **Web Shop (WooCommerce)** (Settings, Enterprise, `#/settings/web-shop`). Connect with a consumer key and secret, publish items with price and free stock, push changes, and bring web orders in as sales orders (the shopper becomes a customer). Demo mode: nothing is sent; orders are simulated. Live, it would use the WooCommerce REST API (wc/v3) and the order webhook into `/api/v1/sales-orders`.
+
 ## Multi-company (multi-tenant SaaS)
 
 PROfix runs many companies (tenants) on one platform, like organizations in Zoho Books. **Each company has

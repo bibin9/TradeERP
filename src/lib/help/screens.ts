@@ -324,6 +324,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Type each charge and how to spread it (by value or by quantity). Save.', see: 'The items\' average cost goes up by their share.' },
     ] },
   ], terms: ['Landed cost'] },
+  'procurement:lcs': { purpose: 'Imports paid through the bank. A letter of credit (LC) is the bank\'s promise to pay the overseas supplier once the shipping documents arrive. The bank blocks a cash margin from your account when it opens the LC. When the documents come, the bank pays the supplier: the margin covers part, and the rest is paid from your account, or lent to you as a trust receipt (TR) that you repay with interest after 60 to 180 days.', steps: [
+    { title: 'Open an LC', clicks: [
+      { do: 'Click Open an LC. Choose the supplier, the bank account, and type the bank\'s LC number, the amount and currency.' },
+      { do: 'Enter the cash margin %, the bank charges, the latest shipment date and the expiry. Click Open LC.', see: 'The margin moves to LC Margin Deposits and the charges to Bank Charges.' },
+    ] },
+    { title: 'Documents in, then settle', clicks: [
+      { do: 'When the bank calls with the bill of lading and invoice, click Documents in on the LC.' },
+      { do: 'Record the mill\'s invoice as a bill, then click Settle, pick the bill and choose Trust receipt loan or Paid from our account.', see: 'The bill is paid. A trust receipt shows under Trust receipts with its due date and interest.' },
+    ] },
+    { title: 'Repay a trust receipt', clicks: [{ do: 'Click Repay on the trust receipt when the bank debits you.', see: 'The loan is cleared and the interest for the days it ran goes to Interest on Trust Receipts.' }] },
+  ], mistakes: ['Settling before the documents are in: record them first, so the dates match the bank\'s.', 'Forgetting a TR due date: the Due in 14 days card lists the ones coming up.'] },
   'procurement:advances': { purpose: 'Money you pay a supplier or subcontractor before their bill: a mobilisation advance on a contract, or a deposit before an import ships. The advance is kept as money they owe you back, and is recovered from their bills so you never pay twice.', steps: [
     { title: 'Pay the advance', clicks: [
       { do: 'Click Pay an advance. Choose the supplier and, for an import, the purchase order.' },
@@ -725,6 +736,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Check-ins made on a project site are listed under Site hours. Click Add to timesheet.', see: 'The hours go on the project as billable time.' },
     ] },
   ], mistakes: ['Updating attendance after the month\'s payroll is approved: it is locked by then. Update it before Finance approves the run.', 'Checking someone in on a day of approved leave: it is refused, because they are on leave.'], flows: ['checkin'], terms: ['Check-in', 'Late arrival', 'Overtime'] },
+  'inventory:paper': { purpose: 'Paper and board are kept in sheets, bought by the tonne and sold by the ream. Give a paper item its weight (GSM) and sheet size and every quantity converts by formula: one sheet weighs GSM × width × length ÷ 1000 kg.', steps: [
+    { title: 'Make an item a paper item', clicks: [
+      { do: 'Open the item, click Edit, and tick Paper or board. Enter the GSM, the sheet size, the sheets in a ream and the reams on a pallet. Save.', see: 'REAM and PLT are added as its packs, and the item card shows the weight of a ream and the stock in kg.' },
+    ] },
+    { title: 'Convert and price', clicks: [
+      { do: 'On this screen pick the paper, type a quantity and choose its unit: sheets, reams, pallets, kg or tonnes.', see: 'The same quantity in every unit.' },
+      { do: 'Type a price per tonne, kg, ream or sheet to see it in the others.' },
+    ] },
+    { title: 'Order by weight', clicks: [{ do: 'On any order or receipt line for a paper item, type “250 KG” or “1.5 MT”.', see: 'It becomes the nearest whole number of sheets.' }] },
+  ] },
   'inventory:units': { purpose: 'The units items are counted in: simple units such as PCS, BOX, CTN, MTR and KG, and compound units made of two of them, such as DZN of 12 PCS. Stock is always kept in each item\'s smallest unit; bigger packs are set on the item, so you can buy by the carton, sell by the box and still see exact stock.', steps: [
     { title: 'Add a simple unit', clicks: [
       { do: 'Click New unit and keep Simple unit selected.' },
@@ -1032,6 +1053,14 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   'settings:workflows': { purpose: 'Design approval stages: who approves, in what order, from what amount. Enterprise only.', steps: [
     { title: 'Create a workflow', clicks: [{ do: 'Click New workflow, choose the document, the amount it applies from and add stages with approver roles. Switch it on.' }] },
   ], terms: ['Approval'] },
+  'settings:web-shop': { purpose: 'Sell online from the same stock. Connect a WooCommerce shop, publish items with their price and free stock, push changes, and bring web orders in as sales orders (the shopper is added as a customer). Enterprise only. The demo checks the keys but sends nothing.', steps: [
+    { title: 'Connect and publish', clicks: [
+      { do: 'Paste the shop address and the consumer key and secret from WooCommerce › Settings › Advanced › REST API, pick the warehouse, and click Connect.' },
+      { do: 'Tick items under Publish items and click Publish.', see: 'They appear under Products on the shop with their shop ID.' },
+    ] },
+    { title: 'Keep it in step', clicks: [{ do: 'Click Push stock & prices whenever rows show Push needed, for example after a delivery or a price change.' }] },
+    { title: 'Bring orders in', clicks: [{ do: 'Click Fetch new orders, then Create sales order on each, or tick Bring new orders in automatically.', see: 'The order gets an SO number and goes through the normal delivery and invoice steps.' }] },
+  ] },
   'settings:api': { purpose: 'Connect a web shop, BI tool or partner system with API keys and webhooks. Enterprise only.', steps: [
     { title: 'Connect a system', clicks: [{ do: 'Click New API key and tick only the permissions it needs. Click Add webhook to push events to another system.' }] },
   ] },

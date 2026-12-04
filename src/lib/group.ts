@@ -9,11 +9,15 @@ import { createExpenseBill } from './accounting'
 import { audit } from './approvals'
 import { pnlByCostCentre, HO } from './control'
 import { addDays, round2, today, uid } from './util'
+import { COUNTRY_PACKS, type CountryId, type CountryPack } from './country'
+import { rateOn } from './currency'
 
 const fail = (m: string): never => { throw new PostingError(m) }
 export const IC_ACC = { income: '4060', expense: '6970' }
 
-export interface Entity { id: string; name: string; legalName: string; trn: string; branches: string[]; head?: boolean; customerId: string; supplierId: string }
+export interface Entity { id: string; name: string; legalName: string; trn: string; branches: string[]; head?: boolean; customerId: string; supplierId: string
+  /** The country the company is registered in (blank: UAE). Its pack sets the tax number, sales tax and the currency its own books are read in. */
+  country?: CountryId }
 export interface InterCo { id: string; no: string; date: string; fromId: string; toId: string; memo: string; net: number; invoiceId: string; billId: string }
 
 export const entities = (d: Data) => d.entities ?? []
@@ -23,24 +27,35 @@ export function entityOf(d: Data, cc?: string): Entity | undefined {
   if (!cc || cc === HO) return list.find(e => e.head) ?? list[0]
   return list.find(e => e.branches.includes(cc)) ?? list.find(e => e.head) ?? list[0]
 }
+export const entityPack = (e: Entity): CountryPack => COUNTRY_PACKS.find(p => p.id === (e.country ?? 'ae')) ?? COUNTRY_PACKS[0]
+/** An amount kept in AED, read in the company's own currency at the rate on a date (QAR for a Qatar company). */
+export function inLocal(d: Data, e: Entity, aed: number, date = today()) {
+  const cur = entityPack(e).currency
+  if (cur === 'AED') return { currency: 'AED', amount: aed, rate: 1 }
+  const rate = rateOn(d, cur, date)
+  return { currency: cur, amount: rate ? round2(aed / rate) : 0, rate }
+}
 const ent = (d: Data, id: string) => entities(d).find(e => e.id === id) ?? fail('Company not found.')
 
 /** A new company in the group, with its own customer and supplier record for trading with the others. */
-export function addEntity(d: Data, p: { name: string; legalName: string; trn: string; branches: string[]; id?: string }, by: string): Entity {
+export function addEntity(d: Data, p: { name: string; legalName: string; trn: string; branches: string[]; id?: string; country?: CountryId }, by: string): Entity {
   const name = p.name.trim(); if (!name) fail('Name the company.')
-  if (!/^\d{15}$/.test(p.trn.trim())) fail('The TRN has 15 digits.')
-  if (entities(d).some(e => e.trn === p.trn.trim())) fail('Another company already uses that TRN.')
+  const pack = COUNTRY_PACKS.find(x => x.id === (p.country ?? 'ae')) ?? fail('Choose the country.')
+  if (!pack.tax.idPattern.test(p.trn.trim())) fail(`The ${pack.tax.idLabel} has ${pack.tax.idHint}.`)
+  if (entities(d).some(e => e.trn === p.trn.trim())) fail(`Another company already uses that ${pack.tax.idLabel}.`)
   if (entities(d).some(e => e.name.toLowerCase() === name.toLowerCase())) fail(`${name} already exists.`)
-  const e: Entity = { id: p.id ?? uid('ent'), name, legalName: p.legalName.trim() || name, trn: p.trn.trim(), branches: [], customerId: '', supplierId: '' }
+  const e: Entity = { id: p.id ?? uid('ent'), name, legalName: p.legalName.trim() || name, trn: p.trn.trim(), branches: [], customerId: '', supplierId: '', ...(pack.id !== 'ae' ? { country: pack.id } : {}) }
   const code = (prefix: string, n: number) => `${prefix}-${String(n + 1).padStart(3, '0')}`
-  const party = { name: `${e.legalName} (group)`, contact: 'Group finance', phone: d.company.phone, email: d.company.email, city: 'Dubai', trn: e.trn, creditDays: 30, internal: e.id }
+  const abroad = pack.id !== 'ae'
+  const party = { name: `${e.legalName} (group)`, contact: 'Group finance', phone: d.company.phone, email: d.company.email, city: abroad ? pack.name : 'Dubai', trn: abroad ? '' : e.trn, creditDays: 30, internal: e.id,
+    ...(abroad ? { vatTreatment: 'zero' as const, country: pack.id.toUpperCase() } : {}) }
   const c = { id: uid('c'), code: code('C', d.customers.length), ...party, stage: 'Customer' as const }
-  const s = { id: uid('s'), code: code('S', d.suppliers.length), ...party }
+  const s = { id: uid('s'), code: code('S', d.suppliers.length), ...party, ...(abroad ? { vatTreatment: 'overseas' as const } : {}) }
   d.customers.push(c); d.suppliers.push(s)
   e.customerId = c.id; e.supplierId = s.id
   d.entities = [...entities(d), e]
   for (const b of p.branches) moveBranch(d, b, e.id, by, true)
-  audit(d, by, e.id, e.name, 'Group company added', `TRN ${e.trn}`)
+  audit(d, by, e.id, e.name, 'Group company added', `${pack.flag} ${pack.name} · ${pack.tax.idLabel} ${e.trn}`)
   return e
 }
 /** Each branch belongs to exactly one company. */
@@ -64,15 +79,19 @@ export function interCompanyCharge(d: Data, p: { fromId: string; toId: string; n
   const date = p.date ?? today()
   assertVatOpen(d, date, 'The charge')
   const no = nextNo(d, 'IC')
-  const net = round2(p.net), vat = round2(net * d.company.vatRate)
+  // VAT only when both companies are in the UAE: a charge to a Qatar company is an export of services (zero-rated), and Qatar has no VAT
+  const local = entityPack(from).id === 'ae' && entityPack(to).id === 'ae'
+  const net = round2(p.net), vat = local ? round2(net * d.company.vatRate) : 0
   const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, 30), customerId: to.customerId, branchId: from.branches[0] ?? 'BR-DXB', net, vat, total: round2(net + vat), paid: 0,
     serviceLines: [{ description: `${p.memo.trim()} (${no})`, qty: 1, price: net }], interco: no }
   d.invoices.push(inv)
   const bill: Bill = createExpenseBill(d, { supplierId: from.supplierId, supplierRef: inv.no, account: IC_ACC.expense, net, date, memo: `${p.memo.trim()} (${no})`, branchId: to.branches[0] })
   bill.interco = no
+  // a company outside the UAE pays no UAE VAT on what it buys
+  if (entityPack(to).id !== 'ae') { bill.vat = 0; bill.total = bill.net; delete bill.rcm }
   const ic: InterCo = { id: uid('ic'), no, date, fromId: from.id, toId: to.id, memo: p.memo.trim(), net, invoiceId: inv.id, billId: bill.id }
   d.interCos = [...(d.interCos ?? []), ic]
-  audit(d, by, ic.id, no, 'Inter-company charge', `${from.name} → ${to.name} · ${inv.no} / ${bill.no} · AED ${net.toFixed(2)}`)
+  audit(d, by, ic.id, no, 'Inter-company charge', `${from.name} → ${to.name} · ${inv.no} / ${bill.no} · AED ${net.toFixed(2)}${local ? '' : ' · no VAT (cross-border)'}`)
   return ic
 }
 

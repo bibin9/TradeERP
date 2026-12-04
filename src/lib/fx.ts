@@ -86,8 +86,8 @@ export function postRevaluation(d: Data, asOf: string, by: string) {
 
 /* ---------------- demo data ---------------- */
 export function seedFx(d: Data, T: string) {
-  // monthly rates for the last eight months; the dirham is pegged to the dollar, so USD, SAR and OMR stay put
-  const drift: Record<string, [number, number]> = { USD: [3.6725, 0], SAR: [0.9793, 0], OMR: [9.5515, 0], EUR: [3.96, 0.012], GBP: [4.64, 0.009], CNY: [0.5065, 0.008], INR: [0.0436, -0.004] }
+  // monthly rates for the last eight months; the dirham is pegged to the dollar, so USD, SAR, OMR and QAR stay put
+  const drift: Record<string, [number, number]> = { USD: [3.6725, 0], SAR: [0.9793, 0], OMR: [9.5515, 0], QAR: [1.0089, 0], EUR: [3.96, 0.012], GBP: [4.64, 0.009], CNY: [0.5065, 0.008], INR: [0.0436, -0.004] }
   d.fxRates = []
   for (let k = 8; k >= 0; k--) {
     const date = addDays(`${T.slice(0, 7)}-01`, -k * 30.4 | 0).slice(0, 7) + '-01'

@@ -1,5 +1,6 @@
 import type { Data, Item, ItemUnit } from './types'
 import { PostingError } from './engine'
+import { weightToSheets } from './paper'
 
 /** Units master: the codes items can be counted in. `whole` units cannot be split (no 2.5 PCS). */
 export interface UnitDef {
@@ -97,8 +98,11 @@ export function parseQty(it: Item, text: string, defUom = it.uom): number {
   while ((m = re.exec(t))) {
     seen += m[0].length
     const n = Number(m[1]), code = m[2] || defUom
+    // paper: a weight becomes whole sheets by GSM and sheet size
+    const w = it.paper && !it.uoms?.some(u => u.uom === code) ? weightToSheets(it, n, code) : undefined
+    if (w !== undefined) { total += w; continue }
     const f = code === it.uom ? 1 : it.uoms?.find(u => u.uom === code)?.factor
-    if (!f) fail(`${it.sku} is not kept in ${code}. Use ${unitsOf(it).map(u => u.uom).join(', ')}.`)
+    if (!f) fail(`${it.sku} is not kept in ${code}. Use ${unitsOf(it).map(u => u.uom).join(', ')}${it.paper ? ', KG or MT' : ''}.`)
     total += n * f!
   }
   if (!seen || t.replace(/(\d+(?:\.\d+)?)\s*([A-Z]*)/g, '').trim()) fail(`Could not read “${text}”. Write it like 2 ${it.uoms?.[0]?.uom ?? it.uom} 5 ${it.uom}.`)
