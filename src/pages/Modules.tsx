@@ -33,6 +33,8 @@ import { ForecastPage, LeadRulesPage } from './CrmPlus'
 import { RecruitmentPage, AppraisalsPage } from './Talent'
 import { SupplierAdvancesPage, PaymentTermsPage } from './Terms'
 import { CheckinPage } from './Checkin'
+import { MusterPage } from './Muster'
+import { PunchMachinesPage } from './PunchMachines'
 import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
@@ -395,6 +397,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'procurement/advances': return <SupplierAdvancesPage />
     case 'finance/payment-terms': return <PaymentTermsPage />
     case 'hr/checkins': return <CheckinPage />
+    case 'hr/muster': return <MusterPage />
+    case 'hr/devices': return <PunchMachinesPage />
     case 'hr/recruitment': return <RecruitmentPage />
     case 'hr/appraisals': return <AppraisalsPage />
     case 'manufacturing/boms': return <BOMsPage />

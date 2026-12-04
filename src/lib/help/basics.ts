@@ -161,6 +161,8 @@ export const GLOSSARY: Term[] = [
   { term: 'Master data', meaning: 'The lists documents pick from and that change rarely: items, customers, suppliers, employees, accounts, warehouses. Documents such as orders and invoices refer to them instead of retyping the details.' },
   { term: 'Check-in', meaning: 'Clocking in when arriving at work and out when leaving. The times give late arrivals, hours and overtime.' },
   { term: 'Overtime', meaning: 'Hours worked beyond the shift. Paid at 1.25 times the normal hourly rate in payroll.' },
+  { term: 'Site muster', meaning: 'The daily roll call of the crew on a project site: each worker marked present, half day or absent, with overtime. Approved, it costs the hours to the project and counts for attendance.' },
+  { term: 'Punching machine', meaning: 'A fingerprint or face attendance device. Staff punch in and out; its log is imported as check-ins.' },
   { term: 'Late arrival', meaning: 'Checking in more than 10 minutes after the shift starts.' },
   { term: 'Job opening', meaning: 'A job you are hiring for, with how many people, the pay range and the skills needed.' },
   { term: 'Applicant', meaning: 'A person who applied for a job opening. They move from applied to screening, interview, offer and hired.' },

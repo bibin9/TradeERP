@@ -35,6 +35,8 @@ import { seedShipping } from './shipping'
 import { seedCrmPlus } from './crmplus'
 import { seedUnits } from './units'
 import { seedCheckins } from './checkin'
+import { seedDevices } from './punch'
+import { seedMusters } from './muster'
 import { createExpenseBill, receiveCustomer } from './accounting'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
@@ -312,6 +314,8 @@ export function seedData(): Data {
   seedUnits(d)
   seedTerms(d, T, { createExpenseBill })
   seedCheckins(d, T)
+  seedDevices(d)
+  seedMusters(d, T)
   seedReminders(d, T)
   seedBooks2(d, T)
   seedShipping(d, T)

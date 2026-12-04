@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AlarmClock, Clock, LogIn, Timer } from 'lucide-react'
 import { useApp } from '../lib/store'
-import { CHECKIN_SOURCES, checkIn, checkOut, checkins, dayFacts, monthFromCheckins, shiftFor, syncAttendance, toTimesheet, type Checkin } from '../lib/checkin'
+import { CHECKIN_SOURCES, checkIn, checkOut, checkins, dayFacts, monthFromCheckins, musterTimesheeted, shiftFor, syncAttendance, toTimesheet, type Checkin } from '../lib/checkin'
 import { attendanceFor, onLeave, prevMonth } from '../lib/hr'
 import { DataTable } from '../components/DataTable'
 import { Btn, PageHeader, Section, Badge } from '../components/ui'
@@ -24,7 +24,7 @@ export function CheckinPage() {
   const inNow = staff.filter(e => { const c = todays(e.id); return c && !c.out })
   const users = [...new Set(checkins(d).filter(c => c.date.startsWith(month)).map(c => c.empId))]
   const sums = users.map(id => ({ e: d.employees.find(x => x.id === id)!, m: monthFromCheckins(d, id, month, t), att: attendanceFor(d, id, month) })).filter(x => x.e)
-  const site = checkins(d).filter(c => c.projectId && c.out && !c.timesheetId).sort((a, b) => b.date.localeCompare(a.date))
+  const site = checkins(d).filter(c => c.projectId && c.out && !c.timesheetId && !musterTimesheeted(d, c.empId, c.date, c.projectId)).sort((a, b) => b.date.localeCompare(a.date))
   const name = (id: string) => d.employees.find(e => e.id === id)?.name ?? id
   const months = [t.slice(0, 7), prevMonth(t.slice(0, 7))]
   const locked = d.payrolls.some(r => r.month === month && r.status !== 'Draft')

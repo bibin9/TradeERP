@@ -395,6 +395,23 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'Run that month\'s payroll as usual.', see: 'The Commission column shows each salesperson\'s amount; the journal books it to Sales Commissions.' },
       ] },
     ] },
+  { id: 'muster', area: 'People', title: 'Site muster to project cost and payroll', who: 'Foreman, site engineer, then HR', industries: ['services', 'contracting'], minEdition: 'business',
+    intro: 'Every day the foreman takes the muster of the crew on each site. Approved sheets put the hours on the project and the attendance into payroll.',
+    steps: [
+      { title: 'Each morning', screen: 'hr:devices', clicks: [
+        { do: 'Import the site punching machine\'s log, if the site has one.' },
+      ] },
+      { title: 'Each day', screen: 'hr:muster', clicks: [
+        { do: 'Start the muster for the site, mark P, H or A and overtime (or fill it from the punching machine), then Submit.' },
+        { do: 'The site engineer approves.', see: 'The hours go on the project timesheet as labour cost.' },
+      ] },
+      { title: 'Month end', screen: 'hr:muster', clicks: [
+        { do: 'Click Update attendance for payroll.' },
+      ] },
+      { title: 'Payroll', screen: 'hr:payroll', clicks: [
+        { do: 'Prepare the payroll run.', see: 'Absences are deducted and overtime paid from the musters.' },
+      ] },
+    ] },
   { id: 'checkin', area: 'People', title: 'Daily check-in to payroll and timesheets', who: 'Staff, then HR', minEdition: 'business',
     intro: 'Clock in and out every day; at month end the late arrivals, absences and overtime go to payroll, and site hours go to project timesheets.',
     steps: [
