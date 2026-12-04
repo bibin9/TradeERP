@@ -1740,6 +1740,13 @@ html.dark .einv-pdf { background: #3a2a0a; border-color: #78350f; color: #fde68a
 .rb-zone .rb-cond { grid-template-columns: minmax(0, 1.2fr) 70px minmax(0, 1fr) 26px; padding: 0; border: 0; margin-bottom: 4px; }
 .rb-zone .rb-cond > select:first-child { grid-column: auto; }
 
+/* site muster: P / H / A marks */
+.seg.seg-sm button { padding: 3px 10px; font-weight: 600; }
+.seg.seg-sm button:disabled { cursor: default; }
+.seg.seg-sm button.on.mark-P { background: var(--green); color: #fff; }
+.seg.seg-sm button.on.mark-H { background: var(--amber); color: #fff; }
+.seg.seg-sm button.on.mark-A { background: var(--red); color: #fff; }
+.punch-file { width: 100%; min-height: 120px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 /* Data Import (Settings › Data Import) */
 .imp-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .imp-kind { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; text-align: start; padding: 12px 14px; cursor: pointer; color: inherit; font: inherit; }

@@ -225,6 +225,7 @@ export interface Data {
   subcontractOrders?: import('./subcontract').SubcontractOrder[]
   pickLists?: import('./picking').PickList[]
   checkins?: import('./checkin').Checkin[]
+  musters?: import('./muster').MusterSheet[]; punchDevices?: import('./punch').PunchDevice[]; punchImports?: import('./punch').PunchImport[]
   recurring?: import('./books').RecurringProfile[]; customerAdvances?: import('./books').CustomerAdvance[]; bankRules?: import('./books').BankRule[]
   packages?: import('./shipping').Package[]; salesTargets?: import('./crmplus').SalesTarget[]; leadRouting?: import('./crmplus').LeadRouting
   supplierAdvances?: import('./terms').SupplierAdvance[]; paymentTerms?: import('./terms').PaymentTerms[]
@@ -275,6 +276,8 @@ export interface Employee {
   visaType?: 'Employment' | 'Mission' | 'Own visa' | 'National'; missionProjectId?: string; missionStart?: string; missionRenewed?: boolean
   /** Salary paid to a bank account or a prepaid payroll card through a WPS agent. */
   payMethod?: 'bank' | 'card'; cardProvider?: import('./eos').CardProvider; cardNo?: string
+  /** User ID the person is enrolled under on the punching machines; defaults to the number part of their employee number. */
+  punchId?: string
 }
 export type LeaveType = 'Annual' | 'Sick' | 'Unpaid'
 export type LeaveStatus = 'Requested' | 'Approved' | 'Rejected'

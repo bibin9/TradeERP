@@ -31,7 +31,7 @@ export const PAGE_NEEDS: Record<string, IndustryId[]> = {
   'crm:pipeline': B2B, 'procurement:advances': B2B, 'finance:customer-advances': B2B, 'crm:forecast': B2B, 'crm:lead-rules': B2B,
   'sales:packages': ['trading', 'manufacturing', 'contracting'],
   'projects:estimates': ['contracting'], 'projects:tasks': JOBS, 'projects:timesheets': JOBS, 'projects:service': ['services', 'contracting'],
-  'hr:shifts': ['retail', 'manufacturing', 'services'],
+  'hr:shifts': ['retail', 'manufacturing', 'services'], 'hr:muster': JOBS,
   'finance:currencies': ['trading', 'manufacturing'], 'inventory:paper': ['trading', 'retail', 'manufacturing'], 'procurement:lcs': ['trading', 'manufacturing'], 'settings:web-shop': ['trading', 'retail', 'manufacturing'], 'finance:fx-revaluation': ['trading', 'manufacturing'],
 }
 export const pageKey = (m: ModuleId, p: string) => `${m}:${p}`
@@ -48,7 +48,7 @@ export const EDITIONS: EditionProfile[] = [
 ]
 /** Screens each edition leaves out. */
 export const EDITION_HIDES: Record<EditionId, string[]> = {
-  starter: ['hr:checkins', 'procurement:advances', 'finance:payment-terms', 'hr:recruitment', 'hr:appraisals', 'crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'crm:forecast', 'crm:lead-rules', 'sales:packages', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets', 'procurement:lcs', 'settings:web-shop'],
+  starter: ['hr:checkins', 'hr:muster', 'hr:devices', 'procurement:advances', 'finance:payment-terms', 'hr:recruitment', 'hr:appraisals', 'crm:campaigns', 'manufacturing:subcontracting', 'inventory:pick-lists', 'sales:commissions', 'sales:portal', 'reports:builder', 'inventory:variants', 'procurement:landed-costs', 'procurement:rfqs', 'inventory:quality', 'procurement:scorecards', 'reports:approvals', 'crm:pipeline', 'crm:forecast', 'crm:lead-rules', 'sales:packages', 'hr:payroll', 'hr:gratuity', 'hr:attendance', 'hr:shifts', 'settings:audit', 'settings:workflows', 'finance:group', 'settings:api', 'finance:budgets', 'finance:cost-centres', 'finance:fx-revaluation', 'projects:timesheets', 'procurement:lcs', 'settings:web-shop'],
   business: ['finance:group', 'settings:api', 'settings:workflows', 'settings:web-shop'], enterprise: [],
 }
 export const editionOf = (c: CompanyProfile): EditionId => c.edition ?? 'business'

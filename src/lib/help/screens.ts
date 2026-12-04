@@ -755,6 +755,34 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'For mission visas, click Renew 90 days or Start mission visa.' },
     ] },
   ], flows: ['visas'], terms: ['Emirates ID', 'Mission visa'] },
+  'hr:muster': { purpose: 'The daily roll call of the crew on each project site. The foreman marks every worker present, half day or absent, with overtime, or fills the sheet from the site\'s punching machine. Once the site engineer approves, the hours go on the project\'s timesheet as labour cost, and the marks go to attendance and payroll.', steps: [
+    { title: 'Take the muster', clicks: [
+      { do: 'Choose the date and the site, then click Start muster.', see: 'The crew from the site\'s last muster is listed, all marked P (present). Anyone on approved leave is left off.' },
+      { do: 'Click H for a half day or A for absent. Double-click Overtime to enter extra hours on a full day (up to 8).', see: 'Hours and labour cost update on each line.' },
+      { do: 'To add someone, choose them under Add a worker and click Add. A worker moved between two sites that day can be on both as a half day.' },
+      { do: 'If the site has a punching machine and its log is imported, click Fill from punching machine.', see: 'Everyone who punched is marked present, with overtime from their hours beyond the shift.' },
+    ] },
+    { title: 'Approve', clicks: [
+      { do: 'Click Submit. The site engineer (HR post permission) clicks Approve.', see: 'Each worker\'s hours go on the project\'s timesheet: billable on time-and-materials projects, cost only on fixed-price ones.' },
+      { do: 'To correct an approved sheet, click Reopen.', see: 'Its timesheet entries are taken back. Hours already invoiced to the customer cannot be reopened.' },
+    ] },
+    { title: 'Send the month to payroll', clicks: [
+      { do: 'Under Manpower by site, check the man-days, overtime and labour cost for each site, then click Update attendance for payroll.', see: 'Absences (half a day for H) and overtime go to the Attendance screen and the next payroll run. Work on a rest day counts as overtime.' },
+    ] },
+  ], mistakes: ['Leaving sheets waiting approval at month end: only approved sheets count for attendance and project cost.', 'Marking a worker present on two sites the same day: a full day on one site leaves only a half day free on another, and two full days are refused.', 'Mustering after the month\'s payroll is approved: the month is locked by then.'], flows: ['muster'], terms: ['Site muster', 'Overtime', 'Punching machine'] },
+  'hr:devices': { purpose: 'Fingerprint and face attendance devices at the warehouses and on project sites. Import a device\'s punch log and each person\'s day becomes a check-in, first punch in and last punch out, feeding late arrivals, overtime, the site muster and payroll.', steps: [
+    { title: 'Set up a device', clicks: [
+      { do: 'Click Add device. Give its name, model, serial number and where it stands: a branch, or a project site.', see: 'Punches from a device on a project site are tagged to that project.' },
+      { do: 'Under Device user IDs, check each person\'s ID matches the number they are enrolled under on the device. It defaults to the number in their employee number.' },
+    ] },
+    { title: 'Import the punch log', clicks: [
+      { do: 'Download the log from the device (USB stick or the vendor\'s software). Choose the device, then Choose file, or paste the log.', see: 'A preview shows each person-day: New, Out time added, Already imported, Skipped (with the reason) or Unknown ID.' },
+      { do: 'Click Import.', see: 'New days become check-ins on the Check-in screen; the import is listed under Import history.' },
+    ] },
+    { title: 'Sort out unknown IDs', clicks: [
+      { do: 'An ID that matches nobody is listed under Device user IDs. Set it on the right person and import the log again.', see: 'Days already imported are left alone, so importing again is safe.' },
+    ] },
+  ], mistakes: ['Importing before setting device user IDs: those days are skipped as Unknown ID until the ID is set.', 'A device clock set wrong: punches dated in the future are skipped. Correct the device clock.', 'Expecting a punch to replace a check-in made by hand or on the mobile app: the earlier record is kept.'], flows: ['muster', 'checkin'], terms: ['Punching machine', 'Check-in'] },
   'hr:checkins': { purpose: 'Staff clock in and out each day: on the warehouse device, the mobile app on site, or here by hand. Each day is checked against their shift, so late arrivals and overtime are counted for you and flow into payroll.', steps: [
     { title: 'Clock in and out', clicks: [
       { do: 'Under Today, type the time (it starts at the current time) and click Check in for the person.', see: 'The status shows In, or Late if they arrived more than 10 minutes after their shift started.' },

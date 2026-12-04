@@ -71,6 +71,7 @@ export const TRANSACTIONS: TxDef[] = [
   { id: 'settlement', label: 'End of Service', group: 'hr', module: 'hr', page: 'gratuity', blurb: 'Gratuity and final settlement.', start: { label: 'Settle a leaver', perm: ['hr', 'post'] }, count: d => n(d.settlements) },
   { id: 'attendance', label: 'Attendance', group: 'hr', module: 'hr', page: 'attendance', blurb: 'Monthly absence and overtime for payroll.', start: { label: 'Enter attendance', perm: ['hr', 'create'] } },
   { id: 'checkin', label: 'Check-in', group: 'hr', module: 'hr', page: 'checkins', blurb: 'Daily in and out times from the device or phone.', start: { label: 'Check in', perm: ['hr', 'create'] }, count: d => n(d.checkins) },
+  { id: 'muster', label: 'Site Muster', group: 'hr', module: 'hr', page: 'muster', blurb: 'Daily roll call of the crew on each project site.', start: { label: 'Take a muster', perm: ['hr', 'create'] }, count: d => n(d.musters) },
   { id: 'documents', label: 'Visas & Documents', group: 'hr', module: 'hr', page: 'documents', blurb: 'Renew visas, Emirates IDs and passports.', start: { label: 'Renew a document', perm: ['hr', 'create'] } },
   { id: 'recruitment', label: 'Recruitment', group: 'hr', module: 'hr', page: 'recruitment', blurb: 'Openings, applicants and offers.', start: { label: 'New job opening', perm: ['hr', 'create'] } },
   { id: 'appraisal', label: 'Appraisals', group: 'hr', module: 'hr', page: 'appraisals', blurb: 'Yearly reviews and ratings.', start: { label: 'New review cycle', perm: ['hr', 'create'] } },

@@ -17,6 +17,7 @@ export const MASTERS: MasterDef[] = [
   { id: 'contacts', group: 'crm', label: 'Contacts', module: 'crm', page: 'contacts', blurb: 'The people at your customers and suppliers.', count: d => (d.contacts ?? []).length },
   { id: 'lead-rules', group: 'crm', label: 'Lead Scoring & Assignment', module: 'crm', page: 'lead-rules', blurb: 'Who gets each new lead (by city or in turn), and how leads are scored A to D.', count: d => (d.leadRouting?.owners ?? []).length },
   { id: 'employees', group: 'hr', label: 'Employees', module: 'hr', page: 'employees', blurb: 'Your staff: pay, visa, bank and joining details.', count: d => d.employees.filter(e => e.status !== 'Left').length },
+  { id: 'devices', group: 'hr', label: 'Punching Machines', module: 'hr', page: 'devices', blurb: 'Attendance devices, staff device IDs and punch log imports.', count: d => (d.punchDevices ?? []).length },
   { id: 'departments', group: 'hr', label: 'Departments', module: 'hr', page: 'departments', blurb: 'Departments and job titles, with headcount.', count: d => new Set(d.employees.filter(e => e.status !== 'Left').map(e => e.department)).size },
   { id: 'accounts', group: 'finance', label: 'Chart of Accounts', module: 'finance', page: 'accounts', blurb: 'The ledger accounts every posting goes to.', count: d => d.accounts.length },
   { id: 'payment-terms', group: 'finance', label: 'Payment Terms', module: 'finance', page: 'payment-terms', blurb: 'Instalment templates for invoices and bills.', count: d => (d.paymentTerms ?? []).length },

@@ -3,6 +3,7 @@
    check-ins update the attendance summary that payroll reads, and site hours on a project become timesheet entries.
    Ideas follow Frappe HR's Employee Checkin and Attendance; the code is our own. */
 import type { Data } from './types'
+import type { MusterSheet } from './muster'
 import { PostingError } from './engine'
 import { audit } from './approvals'
 import { SHIFT_TYPES, logTime } from './projects'
@@ -15,6 +16,8 @@ export const CHECKIN_SOURCES = ['Device', 'Mobile', 'Manual'] as const
 export interface Checkin {
   id: string; empId: string; date: string; in: string; out?: string; projectId?: string
   source: typeof CHECKIN_SOURCES[number]; note?: string; timesheetId?: string
+  /** The punching machine the day was imported from. */
+  deviceId?: string
 }
 /** Minutes after the shift starts before an arrival counts as late. */
 export const GRACE_MIN = 10
@@ -67,30 +70,54 @@ export function checkOut(d: Data, id: string, time: string, by: string) {
   return dayFacts(d, c)
 }
 
-/** The month so far from check-ins: days worked, absent (working days with no check-in and no leave), late arrivals and overtime. */
+/** Approved site muster marks of a person on a day: share of the day worked and overtime. Undefined when not mustered. */
+export function musterDay(d: Data, empId: string, date: string) {
+  const lines = ((d.musters ?? []) as MusterSheet[]).filter(s => s.status === 'Approved' && s.date === date).flatMap(s => s.lines.filter(l => l.empId === empId))
+  if (!lines.length) return undefined
+  const share = Math.min(1, lines.reduce((t, l) => t + (l.mark === 'P' ? 1 : l.mark === 'H' ? 0.5 : 0), 0))
+  return { share, ot: lines.reduce((t, l) => t + (l.mark === 'A' ? 0 : l.ot), 0) }
+}
+/** The muster sheet that already put a person's day at a site on the timesheet. */
+export const musterTimesheeted = (d: Data, empId: string, date: string, projectId?: string) =>
+  ((d.musters ?? []) as MusterSheet[]).find(s => s.date === date && (!projectId || s.projectId === projectId) && s.lines.some(l => l.empId === empId && l.timesheetId))
+
+/** The month so far from check-ins and approved site musters: days worked, absent (working days with neither, and no leave),
+ *  late arrivals and overtime. A muster mark rules its day: half a day counts half absent. Work on a rest day is overtime. */
 export function monthFromCheckins(d: Data, empId: string, month: string, on = today()) {
   const e = d.employees.find(x => x.id === empId)
   const last = monthEnd(month) < on ? monthEnd(month) : on
   const mine = checkins(d).filter(c => c.empId === empId && c.date.startsWith(month))
-  let workDays = 0, absent = 0, leave = 0
+  let workDays = 0, absent = 0, leave = 0, present = 0, mustered = 0, ot = 0
   for (let day = monthStart(month); day <= last; day = addDays(day, 1)) {
-    if (!weekday(day) || (e && day < e.joinDate)) continue
+    if (e && day < e.joinDate) continue
+    const m = musterDay(d, empId, day)
+    const chk = mine.find(c => c.date === day)
+    if (m) mustered++
+    if (!weekday(day)) {
+      // a rest day: a mustered day's hours are all overtime; a check-in counts as it does on any day
+      if (m) ot += m.share * 8 + m.ot
+      else if (chk) { present++; ot += dayFacts(d, chk).ot }
+      continue
+    }
     workDays++
-    if (onLeave(d, empId, day)) leave++
-    else if (!mine.some(c => c.date === day) && day < on) absent++
+    if (onLeave(d, empId, day)) { leave++; if (chk) { present++; ot += dayFacts(d, chk).ot }; continue }
+    if (m) { present += m.share; absent += 1 - m.share; ot += m.ot }
+    else if (chk) { present++; ot += dayFacts(d, chk).ot }
+    else if (day < on) absent++
   }
   const facts = mine.map(c => dayFacts(d, c))
-  return { workDays, present: mine.length, absent, leave, late: facts.filter(f => f.late).length, otHours: round2(facts.reduce((s, f) => s + f.ot, 0)), open: mine.filter(c => !c.out).length }
+  return { workDays, present, absent, leave, mustered, late: facts.filter(f => f.late).length, otHours: round2(ot), open: mine.filter(c => !c.out).length }
 }
-/** Everyone who uses check-in: write the month's absence, late arrivals and overtime into the attendance that payroll reads. */
+/** Everyone on check-in or an approved site muster: write the month's absence, late arrivals and overtime into the attendance that payroll reads. */
 export function syncAttendance(d: Data, month: string, by: string, on = today()) {
-  const who = [...new Set(checkins(d).filter(c => c.date.startsWith(month)).map(c => c.empId))]
-  if (!who.length) fail(`No check-ins in ${month}.`)
+  const fromMuster = ((d.musters ?? []) as MusterSheet[]).filter(s => s.status === 'Approved' && s.date.startsWith(month)).flatMap(s => s.lines.map(l => l.empId))
+  const who = [...new Set([...checkins(d).filter(c => c.date.startsWith(month)).map(c => c.empId), ...fromMuster])]
+  if (!who.length) fail(`No check-ins or approved site musters in ${month}.`)
   for (const id of who) {
     const m = monthFromCheckins(d, id, month, on)
     setAttendance(d, id, month, { absent: m.absent, late: m.late, otHours: m.otHours })
   }
-  audit(d, by, 'attendance', month, 'Attendance updated from check-ins', `${who.length} people`)
+  audit(d, by, 'attendance', month, 'Attendance updated from check-ins and site musters', `${who.length} people`)
   return who.length
 }
 /** Site hours on a project become a billable timesheet entry. */
@@ -99,6 +126,8 @@ export function toTimesheet(d: Data, id: string, by: string) {
   const projectId = c.projectId ?? fail('This check-in is not on a project.')
   if (!c.out) fail('Check out first, so the hours are known.')
   if (c.timesheetId) fail('Already on the timesheet.')
+  const ms = musterTimesheeted(d, c.empId, c.date, projectId)
+  if (ms) fail(`Already on the timesheet from site muster ${ms.no}.`)
   const f = dayFacts(d, c)
   const t = logTime(d, { empId: c.empId, projectId, date: c.date, hours: f.hours, billable: true, note: `From check-in ${c.in} to ${c.out}` }, by)
   c.timesheetId = t.id
