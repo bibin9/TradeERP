@@ -722,6 +722,13 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
   Add more group levels (Salesman then Item, Customer then Item) for subtotals inside each group, switch between Summary and
   Detailed (every line under its group), order by two fields, pick which columns the footer sums, or tick **Month wise** for
   one column per month with a year range, month picks and a trend (monthly average, change on last month).
+- **Menus grouped by area:** Masters and Reports are split the same way as Transactions (Sales, Purchase, Inventory,
+  Finance, HR & Payroll, Production & Projects, CRM). The Reports menu shows six main reports, then More with each area's
+  reports and the report tools; each area page shows its six main reports first and the rest under More reports. Quick
+  Actions lists masters and reports under the same area headings.
+- **Drag-and-drop report builder:** drag fields into Columns, Rows (group by, several levels), Values (Sum, Average,
+  Lowest, Highest or Count), Filters and Sort, or pick them from the + lists. Save for everyone in the company or only
+  for your own login.
 - **Sales Reports:** Reports › Sales Reports lists every sales report a trader's old ERP (Vertics) has on one screen: Sales
   Report All Type; Cash, Credit Card and Credit Sales (POS and Direct); Customer, Transaction Mode, Invoice Date, Salesman,
   Category, Salesman + Item, Department, Item, Brand, Group, Customer + Item and Item with Date wise; Customer Sales Trend;

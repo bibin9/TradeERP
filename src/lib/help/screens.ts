@@ -169,18 +169,18 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click Report builder if what you need is not in the list.' },
     ] },
   ] },
-  'reports:builder': { purpose: 'Build your own report from any list without technical help: choose what to report on, the columns, filters, grouping and a chart.', steps: [
+  'reports:builder': { purpose: 'Build your own report from any list without technical help: drag fields into Columns, Rows (group by), Values (sum, average, lowest, highest or count), Filters and Sort, add a chart, and save it for yourself or for everyone.', steps: [
     { title: 'Build it', clicks: [
-      { do: 'Click New and choose what to report on, for example Sales invoices.' },
-      { do: 'Tick the columns you want. Use ↑ and ↓ to change their order.' },
-      { do: 'Click Add to add a filter, for example Branch is Dubai.' },
-      { do: 'Choose a column to group by to get subtotals. Click Add level under Then group by for subtotals inside each group, such as Salesman then Item.' },
-      { do: 'Choose Summary for group totals only, or Detailed to see every line under its group.' },
-      { do: 'Set Order by and a second Then by, and untick columns under Footer sum that should not be added up.' },
-      { do: 'Tick Month wise for one column per month. Pick the rows (such as Customer), the value, the years and months, and Show trend for the average and change on last month.' },
+      { do: 'Choose what to report on under Report on, for example Sales invoice items, and set the dates.' },
+      { do: 'Drag a field from the Fields list into Columns, or tick it. Drag the chips to change their order, and click × to take one out.' },
+      { do: 'Drag a field such as Customer into Rows to group by it with subtotals. Drop another under it, such as Item, for subtotals inside each customer. Choose Summary for totals only, or Detailed to see every line.' },
+      { do: 'Drag an amount or quantity into Values. Pick Sum, Average, Lowest, Highest or Count on its chip.' },
+      { do: 'Drop a field on Filters to keep only matching records, and on Sort to order by it. Click the arrow on a sort chip to flip the order.' },
+      { do: 'No mouse? Every box also has a + list to pick a field from.' },
+      { do: 'Tick Month wise for one column per month, with years, months and a trend.' },
     ] },
     { title: 'Save and share', clicks: [
-      { do: 'Click Save and give it a name. Everyone in the company can then open it.' },
+      { do: 'Click Save, give it a name, and choose Everyone in the company or Only me.', see: 'It is listed under All reports: for everyone, or only in your login.' },
       { do: 'Click Export to Excel, CSV, Print / PDF or Email to share it.' },
     ] },
   ] },

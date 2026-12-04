@@ -310,7 +310,9 @@ export function runSpec(idx: Index, spec: BuilderSpec): BuilderOut {
   const fields = spec.columns.map(k => fmap.get(k)).filter(Boolean) as Field[]
   const allNums = fields.filter(f => isNumeric(f.type) && f.type !== 'pct' && !f.noSum)
   const nums = spec.sumCols?.length ? allNums.filter(f => spec.sumCols!.includes(f.key)) : allNums
-  const sum = (rs: Row[]) => Object.fromEntries(nums.map(f => [f.key, round2(rs.reduce((s, r) => s + (Number(r[f.key]) || 0), 0))]))
+  const aggOf = (k: string) => spec.aggs?.[k] ?? 'sum'
+  const sum = (rs: Row[]) => Object.fromEntries(nums.map(f => { const a = aggOf(f.key), vs = rs.map(r => Number(r[f.key]) || 0)
+    return [f.key, a === 'count' ? rs.length : !vs.length ? 0 : a === 'avg' ? round2(vs.reduce((s, v) => s + v, 0) / vs.length) : a === 'min' ? vs.reduce((m, v) => Math.min(m, v)) : a === 'max' ? vs.reduce((m, v) => Math.max(m, v)) : round2(vs.reduce((s, v) => s + v, 0))] }))
   let groups: BuilderOut['groups'] = null
   const levels = [spec.groupBy, ...(spec.thenBy ?? [])].filter((k, i, a) => k && fmap.has(k) && a.indexOf(k) === i).map(k => fmap.get(k)!)
   const ordered = (f: Field, m: Map<string, Row[]>) => [...m].sort((a, b) => f.type === 'date' || f.key === 'month' || f.key === 'year' ? a[0].localeCompare(b[0]) : nums[0] ? sum(b[1])[nums[0].key] - sum(a[1])[nums[0].key] : b[1].length - a[1].length)
