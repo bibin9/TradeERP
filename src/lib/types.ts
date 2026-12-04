@@ -54,6 +54,8 @@ export interface Party {
   salesRep?: string
   /** Customers only: the salesman (Salesmen master) tagged on their orders and invoices by default. */
   salesmanId?: string
+  /** Customers only: on the Peppol e-invoicing network (yes), not yet (no: e-invoices go to the FTA only, plus a PDF copy), or not checked. */
+  peppol?: 'yes' | 'no'
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -228,6 +230,8 @@ export interface Data {
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   salesmen?: import('./trade').Salesman[]; amortizations?: import('./trade').Amortization[]
+  /** UAE e-invoicing: ASP connection, documents sent, supplier e-invoices received and the API log. */
+  einvoice?: import('./einvoice').EInvoiceSettings; eDocs?: import('./einvoice').EDoc[]; eInbox?: import('./einvoice').EInbound[]; eLog?: import('./einvoice').ELog[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='

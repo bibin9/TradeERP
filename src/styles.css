@@ -1632,3 +1632,20 @@ tr.row-sel td { background: var(--teal-soft); }
 .org-card-text b, .org-card-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .popover.menu.org-pop button.org-row { display: flex; align-items: center; gap: 10px; }
 .popover.menu.org-pop button:not(.org-row) { display: flex; align-items: center; gap: 8px; }
+
+/* UAE e-invoicing */
+.einv-asps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.einv-asps .country-card { align-items: flex-start; text-align: start; gap: 4px; }
+.einv-conn { display: flex; align-items: center; gap: 6px; color: var(--muted); margin: 4px 0 10px; flex-wrap: wrap; }
+.einv-detail { display: flex; flex-direction: column; gap: 10px; }
+.einv-issues { border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d; border-radius: 8px; padding: 10px 12px; }
+.einv-issues b { display: inline-flex; align-items: center; gap: 6px; }
+.einv-issues ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.einv-issues li { margin: 3px 0; }
+.einv-pdf { display: flex; align-items: center; gap: 6px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; border-radius: 8px; padding: 8px 10px; margin: 0; }
+.einv-events { list-style: none; margin: 0; padding: 0; border-inline-start: 2px solid var(--line); }
+.einv-events li { padding: 3px 0 3px 12px; position: relative; }
+.einv-events li::before { content: ''; position: absolute; inset-inline-start: -5px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
+.einv-how { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+html.dark .einv-issues { background: #3b1111; border-color: #7f1d1d; color: #fecaca; }
+html.dark .einv-pdf { background: #3a2a0a; border-color: #78350f; color: #fde68a; }

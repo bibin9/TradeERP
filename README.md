@@ -245,6 +245,42 @@ saved before this change is kept), and each company's app state is mounted fresh
 over on a switch. Books are stored compressed so several companies fit in one browser. Screens are in
 `src/components/Tenancy.tsx`. Tests: `tests/tenants.test.ts` and `e2e/tenants.spec.ts`.
 
+## UAE e-invoicing (Peppol PINT AE) with a demo ASP
+
+**Finance › E-Invoicing** (also under **Reports › All Reports › Accounts**). In the UAE every tax invoice and credit
+note goes to an Accredited Service Provider (ASP). The ASP checks it against PINT AE, delivers it to the buyer over
+Peppol and reports the tax data to the FTA (the five-corner model). Each company connects its own ASP, so the
+multi-company setup works without changes. The screen appears only for companies on the UAE country pack.
+
+Demo (sample data, Marwa Coast Trading is connected to the **PROfix Demo ASP sandbox**, live for 3 weeks):
+
+1. **Sent:** about two dozen invoices already reported to the FTA, each with its acknowledgement. Some went to a customer who
+   is not on Peppol yet (Palm Grove), so the screen says to send a PDF copy as well.
+2. Click **Send all waiting (2)**. The status moves from **With the ASP** to **Delivered** to **Reported to FTA** in
+   a few seconds, as the ASP's status updates arrive.
+3. **Rejected (1):** open the Al Majaz invoice. The ASP refused it because the customer's TRN had a typo (BT-48). The
+   TRN has since been corrected, so click **Send again**.
+4. Open any document and click **View PINT AE XML** (or **Download XML**).
+5. **Received:** supplier e-invoices that came in over Peppol. Click **Check for new e-invoices**, choose the expense
+   account and click **Book as purchase bill**. The supplier is matched by TRN. One sample supplier is not in the
+   supplier list yet, so it shows how that is handled.
+6. **Customer readiness:** each customer's TRN, emirate and Peppol id (0235 followed by the first 10 digits of the
+   TRN), and whether they are on Peppol yet.
+7. **Connection:** choose the ASP, API key, trade licence, emirate, go-live date and automatic sending. Only the
+   demo sandbox connects from the browser. Wafeq, Flick, Complyance and ClearTax are listed for production, where
+   the API key stays on the server.
+8. **API log:** every request and response between PROfix and the ASP.
+
+Every invoice and credit note also shows its e-invoice status, steps and XML in its own panel.
+
+How it is built: `src/lib/einvoice.ts` builds the invoice data (seller and buyer Peppol ids, emirate, transaction
+type flags, export and not-on-Peppol endpoints 0235:9900000099 and 0235:9900000098, UN/ECE unit codes, VAT
+category S or Z) and the PINT AE UBL XML. It checks the mandatory fields (TRNs, trade licence, emirates, lines,
+totals), and runs the ASP adapter: send, status updates (delivered, then reported with an FTA acknowledgement),
+inbox, booking and rejection. The demo adapter answers in the browser with a Wafeq-style JSON API. A production
+adapter makes the same calls from the server and takes status changes from the ASP's signed webhooks. Screen:
+`src/pages/EInvoicing.tsx`. Tests: `tests/einvoice.test.ts` and `e2e/einvoice.spec.ts`.
+
 ## AI demo script (5 minutes)
 
 Look for the purple **AI** badge: it marks every screen, section and button that uses PROfix's AI.
@@ -782,8 +818,8 @@ The code is already split so it can move to a backend: `src/lib/types.ts` (data 
   invoicing for plans, backups and restore per company, and platform-staff-only access to the admin console.
 - **Audit and controls:** full audit trail, approvals with limits, cancellation and reversal of
   posted documents, period close and locking.
-- **UAE compliance:** FTA-compliant VAT (tax invoices, credit notes, VAT return, reverse charge,
-  e-invoicing readiness), proper double-entry accounting with purchase invoices, payments and
+- **UAE compliance:** FTA-compliant VAT (tax invoices, credit notes, VAT return, reverse charge),
+  a contract with a live ASP and its server-side adapter and webhooks for e-invoicing, proper double-entry accounting with purchase invoices, payments and
   bank statement import and matching, and a full Arabic translation.
 - **Operations:** fractional units (metres, kilos), batches and serials, bins, landed cost, barcode printing,
   mobile scanning, notifications, scheduled reports, integrations (banks, e-commerce, shipping)

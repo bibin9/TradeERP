@@ -8,6 +8,7 @@ import { createSalesReturn, returnableOnInvoice } from '../lib/selling'
 import { printDocument } from '../lib/printDoc'
 import { fmtAED, fmtDate, fmtQty } from '../lib/util'
 import { VAT_RATE } from '../lib/engine'
+import { EInvoicePanel } from '../pages/EInvoicing'
 
 export function SRNNew({ invoiceId }: { invoiceId: string }) {
   const { idx, act, openDrawer, user } = useApp()
@@ -47,6 +48,7 @@ export function SRNView({ id }: { id: string }) {
           <tbody>{r.lines.map(l => <tr key={l.sku}><td><button className="link" onClick={() => openDrawer({ kind: 'item', sku: l.sku })}>{l.sku}</button> <span className="muted">{idx.items.get(l.sku)?.name}</span></td><td className="num">{fmtQty(l.qty)}</td><td className="num">{fmtAED(l.price)}</td><td className="num">{fmtAED(l.cost)}</td></tr>)}</tbody></table>
       </Section>
       <Section title="Finance posting (illustrative)"><Postings sourceId={r.id} /></Section>
+      <EInvoicePanel kind="credit-note" docId={r.id} date={r.date} />
       <History docId={r.id} />
     </Drawer>
   )
