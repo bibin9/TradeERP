@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { useEffect, useMemo, useState } from 'react'
 import { MasterSelect } from '../components/MasterSelect'
 import { Plus, Calculator, Send, CheckCircle2, Copy, Trophy, XCircle, Printer, Trash2, Package } from 'lucide-react'
@@ -28,11 +29,11 @@ export function EstimatesPage() {
   const rows: Row[] = list.map(e => { const t = estimateTotals(e); return { _id: e.id, no: `${e.no}${e.rev ? ` rev ${e.rev}` : ''}`, date: e.date, cust: cust(e.customerId), title: e.title, trade: TRADES.find(x => x.id === e.trade)?.label ?? e.trade, sell: t.sell, margin: t.marginPct / 100, status: e.status } })
   // arriving from the AI highlights: open a draft for the drawing take-off, or start one
   useEffect(() => {
-    let f: string | null = null; try { f = sessionStorage.getItem('qanat-focus') } catch { /* private mode */ }
+    let f: string | null = null; try { f = ss.get('qanat-focus') } catch { /* private mode */ }
     if (f === 'ai-takeoff') {
       const dr = list.find(e => e.status === 'Draft')
       if (dr) setSel(dr.id)
-      else if (can('projects', 'create')) { try { sessionStorage.setItem('qanat-focus', 'est-form') } catch { /* ignore */ } setNw({ customerId: '', title: 'Villa electrical works from drawing E-101', trade: 'mep', site: '' }) }
+      else if (can('projects', 'create')) { try { ss.set('qanat-focus', 'est-form') } catch { /* ignore */ } setNw({ customerId: '', title: 'Villa electrical works from drawing E-101', trade: 'mep', site: '' }) }
     }
     takeFocus()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

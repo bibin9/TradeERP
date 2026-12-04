@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Check, ListChecks, X } from 'lucide-react'
 import { useApp, type Route } from '../lib/store'
@@ -28,12 +29,12 @@ interface Script { id: string; title: string; minutes: number; steps: Step[] }
 export function DemoGuide({ collapsed, nav }: { collapsed: boolean; nav?: boolean }) {
   const app = useApp()
   const { data, views, prefs, setPrefs, demoProgress, navigate, available, can, route } = app
-  const [open, setOpen] = useState(() => { try { if (sessionStorage.getItem(OPEN_KEY)) { sessionStorage.removeItem(OPEN_KEY); return true } } catch { /* ignore */ } return false })
+  const [open, setOpen] = useState(() => { try { if (ss.get(OPEN_KEY)) { ss.remove(OPEN_KEY); return true } } catch { /* ignore */ } return false })
   const [tab, setTab] = useState('ai')
   const [full, setFull] = useState(false)
   const base = useMemo<Base>(() => {
-    try { const s = sessionStorage.getItem(KEY); if (s) { const b = JSON.parse(s) as Base & { seededOn?: string }; if ((b as { seededOn?: string }).seededOn === data.seededOn + data.version) return b } } catch { /* ignore */ }
-    const b = snap(data); try { sessionStorage.setItem(KEY, JSON.stringify({ ...b, seededOn: data.seededOn + data.version })) } catch { /* ignore */ }
+    try { const s = ss.get(KEY); if (s) { const b = JSON.parse(s) as Base & { seededOn?: string }; if ((b as { seededOn?: string }).seededOn === data.seededOn + data.version) return b } } catch { /* ignore */ }
+    const b = snap(data); try { ss.set(KEY, JSON.stringify({ ...b, seededOn: data.seededOn + data.version })) } catch { /* ignore */ }
     return b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.seededOn, data.version])
@@ -193,7 +194,7 @@ export function DemoGuide({ collapsed, nav }: { collapsed: boolean; nav?: boolea
             </div>
             {stepList(cur.id, cur.steps)}
             <div className="demo-foot"><span className="muted small">{cur.id === 'stock' ? 'Sample barcode 100002 (LED-12)' : `${cur.minutes} minutes`}</span>
-              <button className="link small" onClick={() => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } navigate({ module: 'settings', page: 'demo' }) }}>Reset demo…</button>
+              <button className="link small" onClick={() => { try { ss.remove(KEY) } catch { /* ignore */ } navigate({ module: 'settings', page: 'demo' }) }}>Reset demo…</button>
               <button className="link small" onClick={() => app.signOut()}>Back to start</button></div>
           </>}
         </div>

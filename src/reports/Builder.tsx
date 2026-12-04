@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BookOpen, Download, FileSpreadsheet, Mail, Plus, Printer, Save, Trash2, X, Wand2 } from 'lucide-react'
@@ -14,7 +15,7 @@ const OPS: { op: Op; label: string }[] = [{ op: '=', label: 'is' }, { op: '!=', 
 const blank = (source = 'sales-invoices'): BuilderSpec => ({ id: '', name: '', source, columns: sourceById(source)!.defaults, conds: [], groupBy: '', chart: 'none', sort: null })
 
 function initial(): BuilderSpec {
-  try { const s = sessionStorage.getItem(KEY); if (s) { const p = JSON.parse(s) as BuilderSpec; if (sourceById(p.source)) return p } } catch { /* ignore */ }
+  try { const s = ss.get(KEY); if (s) { const p = JSON.parse(s) as BuilderSpec; if (sourceById(p.source)) return p } } catch { /* ignore */ }
   return blank()
 }
 
@@ -23,7 +24,7 @@ export function ReportBuilder() {
   const { idx, can, available, openDrawer, toast, act, user, navigate } = app
   const sources = SOURCES.filter(s => available(s.module) && can(s.module, 'view'))
   const [spec, setSpecRaw] = useState<BuilderSpec>(() => { const s = initial(); return sources.some(x => x.id === s.source) ? s : blank(sources[0]?.id) })
-  const setSpec = (fn: (s: BuilderSpec) => BuilderSpec) => setSpecRaw(s => { const n = fn(s); try { sessionStorage.setItem(KEY, JSON.stringify(n)) } catch { /* ignore */ } return n })
+  const setSpec = (fn: (s: BuilderSpec) => BuilderSpec) => setSpecRaw(s => { const n = fn(s); try { ss.set(KEY, JSON.stringify(n)) } catch { /* ignore */ } return n })
   const [saving, setSaving] = useState(false)
   useEffect(() => { const h = () => setSpecRaw(initial()); window.addEventListener('qanat-builder', h); return () => window.removeEventListener('qanat-builder', h) }, [])
   const src = sourceById(spec.source)

@@ -8,7 +8,7 @@ The shipped sample company is fictional (Marwa Coast Trading LLC, a lighting and
 browser, so no external services are needed.
 
 Stack: React 19, TypeScript, Vite, Recharts. Transactions, saved views and preferences
-persist in `localStorage`.
+persist in `localStorage`, separately for each company (see Multi-company below).
 
 ## Live demo
 
@@ -202,6 +202,48 @@ see what it does not use.
 6. **Lead scoring and assignment** (CRM › Lead Scoring & Assignment, also under Masters).
    - Every lead gets a 0 to 100 score and grade A to D, shown on the Leads list and broken down on each lead.
    - A new lead with no owner is assigned by city rule or in turn (round robin), and the lead says why.
+
+## Multi-company (multi-tenant SaaS)
+
+PROfix runs many companies (tenants) on one platform, like organizations in Zoho Books. **Each company has
+completely separate books**: its own chart of accounts, ledgers and journals, stock and warehouses, customers and
+suppliers, document numbering, currency, fiscal year and lock date, users and roles, saved views, menu and
+branding. Nothing is shared, and no report ever mixes two companies.
+
+- **Start screen:** a *Multi-company* panel promotes it. The **Company** box at the top right picks which company
+  to sign in to; **New company** signs one up; **Admin** opens the platform console.
+- **Sign-up** (four steps): company name and workspace address (`?org=blue-dune`), industries and country, plan
+  (Starter AED 149, Business AED 449, Enterprise AED 1,290 a month, illustrative) with an optional 14-day free
+  trial, owner name and email, brand colour, and **sample data** or **empty books** (standard chart of accounts,
+  one branch and warehouse, the owner as the only user). The new company opens signed in as its Owner.
+- **Company switcher:** the company button next to your name in the top bar lists your companies with plan and
+  status, and links to *Create a new company*, *Organization & plan* and the *Admin console*.
+- **Each company has its own address:** `https://bibin9.github.io/TradeERP/?org=gulf-build` opens Gulf Build
+  Contracting's sign-in. The address bar always shows the open company.
+- **Settings › Organization & Plan:** the workspace address, plan and price, trial days left, users used of the
+  plan's limit, owner, and a *Separate books* panel listing what belongs to this company only (accounts,
+  currency and fiscal year, items and warehouses, parties, documents and numbering, users and roles).
+- **Plan limits:** Starter allows 5 active users and Business 50; *Add user* stops with a clear message at the limit.
+- **Admin console** (`#/admin`): every company with plan, status, owner, users, items, documents and storage used;
+  KPIs for companies, paying, on trial, suspended, total users and monthly revenue. Click a company to change its
+  plan, extend a trial or convert it to paid, **suspend** or reactivate it, **export its books** as JSON, reset its
+  books, or delete it (type its address to confirm). A suspended company, or one whose trial has ended, shows a
+  notice instead of the sign-in screen; its books are kept.
+- **Sample companies:** Marwa Coast Trading (Business, active, the demo company), Al Noor Home Retail (Starter,
+  on trial), Gulf Build Contracting (Enterprise) and Desert Bloom Services (Starter, Saudi Arabia, suspended).
+  A sample company's books are made the first time it is opened.
+
+**Two-minute multi-company demo:** on the start screen click **New company**, type *Blue Dune Trading*, pick
+Starter, type an owner, choose **Empty books** and **Create company**. Show Settings › Organization & Plan: 0 items,
+0 customers, 55 accounts. Use the company button to switch to Marwa Coast Trading: its LED-12 story and all its
+numbers are untouched. Open **Admin console**, suspend Al Noor Home Retail, open `?org=al-noor-retail` to show the
+suspended notice, then reactivate it.
+
+How it is built: `src/lib/tenants.ts` holds the tenant registry, plan prices and limits, sign-up and the storage
+scoping. Every key a company writes is prefixed `t.<tenantId>.` (Marwa Coast keeps its original keys, so data
+saved before this change is kept), and each company's app state is mounted fresh, so nothing in memory carries
+over on a switch. Books are stored compressed so several companies fit in one browser. Screens are in
+`src/components/Tenancy.tsx`. Tests: `tests/tenants.test.ts` and `e2e/tenants.spec.ts`.
 
 ## AI demo script (5 minutes)
 
@@ -699,7 +741,10 @@ and documents, so they update immediately after a receipt, dispatch or delivery.
 ## Prototype limitations
 
 - Single browser. Data lives in `localStorage`; clearing site data or using another browser
-  starts from the seed.
+  starts from the seed. All companies share one browser's storage (about 5 MB), so roughly a dozen companies
+  with sample data fit; export a company's books from the Admin console to keep a copy.
+- Multi-company is a demo of the product, not a security boundary: anyone using the browser can open the
+  Admin console and any company. Plan prices and billing are illustrative; nothing is charged.
 - **Users, roles and permissions are illustrative only.** They run in the browser to show how
   access would work; the sign-in screen has no password and anyone can switch user. They are
   not a security control.
@@ -731,8 +776,10 @@ The code is already split so it can move to a backend: `src/lib/types.ts` (data 
   locking so two users cannot post the same stock twice.
 - **Real authentication and authorization:** sign-in (SSO, MFA), sessions, and role and branch
   permissions enforced on the server for every read, write and export, not only in the UI.
-- **Multi-tenant SaaS:** one database per company or tenant-scoped rows, tenant onboarding,
-  subscription and module licensing, backups and data export.
+- **Multi-tenant SaaS on a server:** the demo already has sign-up, separate books per company, plans, trials,
+  suspension and an admin console in the browser. Production needs a database schema (or database) per company,
+  the company checked on the server for every request, real sign-in with invitations to a company, billing and
+  invoicing for plans, backups and restore per company, and platform-staff-only access to the admin console.
 - **Audit and controls:** full audit trail, approvals with limits, cancellation and reversal of
   posted documents, period close and locking.
 - **UAE compliance:** FTA-compliant VAT (tax invoices, credit notes, VAT return, reverse charge,

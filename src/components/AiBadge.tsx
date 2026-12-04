@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { Sparkles } from 'lucide-react'
 
 /** Marks a screen, section or button that uses PROfix's AI, so the features are easy to point out in a demo. */
@@ -7,10 +8,10 @@ export function AiBadge({ label = 'AI' }: { label?: string }) {
 /** Pages with AI in them get the badge in the menu. */
 export const AI_PAGES = new Set(['reports:assist', 'projects:estimates'])
 /** Ask the next page to scroll to one of its AI sections. */
-export const focusNext = (id: string) => { try { sessionStorage.setItem('qanat-focus', id) } catch { /* private mode */ } }
+export const focusNext = (id: string) => { try { ss.set('qanat-focus', id) } catch { /* private mode */ } }
 export function takeFocus() {
   let id: string | null = null
-  try { id = sessionStorage.getItem('qanat-focus'); sessionStorage.removeItem('qanat-focus') } catch { /* private mode */ }
+  try { id = ss.get('qanat-focus'); ss.remove('qanat-focus') } catch { /* private mode */ }
   if (!id) return
   setTimeout(() => { const hit = document.getElementById(id!); const el = (hit?.closest('section, .takeoff') as HTMLElement | null) ?? hit; if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ai-flash'); setTimeout(() => el.classList.remove('ai-flash'), 2200) } }, 120)
 }

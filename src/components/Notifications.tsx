@@ -1,3 +1,4 @@
+import { ls } from '../lib/tenants'
 import { Art } from './Art'
 import { t } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -17,7 +18,7 @@ const SEEN = 'qanat.seenAlerts'
 export function Notifications() {
   const { idx, prefs, can, navigate, openDrawer, setReportState, user } = useApp()
   const [open, setOpen] = useState(false)
-  const [seen, setSeen] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(SEEN) || '[]') } catch { return [] } })
+  const [seen, setSeen] = useState<string[]>(() => { try { return JSON.parse(ls.get(SEEN) || '[]') } catch { return [] } })
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -57,7 +58,7 @@ export function Notifications() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, prefs.branch, can, user])
   const unread = notes.filter(n => !seen.includes(n.id)).length
-  const markAll = () => { const ids = notes.map(n => n.id); setSeen(ids); try { localStorage.setItem(SEEN, JSON.stringify(ids)) } catch { /* ignore */ } }
+  const markAll = () => { const ids = notes.map(n => n.id); setSeen(ids); try { ls.set(SEEN, JSON.stringify(ids)) } catch { /* ignore */ } }
   return (
     <div className="notif" ref={ref}>
       <button className="btn btn-ghost layout-toggle notif-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={`Notifications, ${unread} unread`} title="Notifications" data-testid="notif-btn">

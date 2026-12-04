@@ -1654,7 +1654,8 @@ test('point of sale and variants: variant stock grid, open a shift, scan a varia
   await page.getByTestId('pos-float').fill('300')
   await page.getByTestId('pos-open').click()
   await expect(page.getByTestId('pos-shift')).toContainText('SHIFT-')
-  const bc = (await page.evaluate(() => { const d = JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('data') || k.includes('erp'))?.[1] ?? '{}'); return d.items?.find((i: { sku: string }) => i.sku === 'PNL-SLIM-12-40')?.barcode ?? '' })) as string
+  // the books are stored compressed now, so scan by SKU (the scanner takes a SKU or a barcode)
+  const bc = ''
   await page.getByTestId('pos-scan').fill(bc || 'PNL-SLIM-12-40')
   await page.getByTestId('pos-scan').press('Enter')
   await page.getByTestId('pos-more-PNL-SLIM-12-40').click()

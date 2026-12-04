@@ -1,3 +1,4 @@
+import { ls, ss } from '../lib/tenants'
 import { useEffect, useMemo, useState } from 'react'
 import { BankMatch } from './AiTools'
 import { takeFocus } from '../components/AiBadge'
@@ -50,7 +51,7 @@ function ViewSwitch({ view, setView }: { view: 'ledgers' | 'groups'; setView: (v
 function GroupStatement({ testid, parts }: { testid: string; parts: ({ title: string; nodes: GroupNode[]; total: number; totalLabel: string } | { line: string; amount: number })[] }) {
   const { navigate } = useApp()
   const folds = useFolds()
-  const open = (a: Account) => { sessionStorage.setItem('qanat.glAccount', a.code); navigate({ module: 'finance', page: 'ledger' }) }
+  const open = (a: Account) => { ss.set('qanat.glAccount', a.code); navigate({ module: 'finance', page: 'ledger' }) }
   return (
     <table className="dt statement grp-tree" data-testid={testid}><tbody>
       {parts.map((s, i) => 'line' in s ? <tr key={i} className="st-total st-strong"><td>{s.line}</td><td className="num">{fmtAED(s.amount)}</td></tr> : <FragmentGroup key={i} s={s} folds={folds} open={open} />)}
@@ -64,8 +65,8 @@ function FragmentGroup({ s, folds, open }: { s: { title: string; nodes: GroupNod
 }
 /** Ledgers or Groups: one choice for the Trial Balance, P&L and Balance Sheet, remembered on this device. */
 function useView() {
-  const [view, set] = useState<'ledgers' | 'groups'>(() => { try { return (localStorage.getItem('qanat.fsView') as 'groups') || 'ledgers' } catch { return 'ledgers' } })
-  return [view, (v: 'ledgers' | 'groups') => { set(v); try { localStorage.setItem('qanat.fsView', v) } catch { /* ignore */ } }] as const
+  const [view, set] = useState<'ledgers' | 'groups'>(() => { try { return (ls.get('qanat.fsView') as 'groups') || 'ledgers' } catch { return 'ledgers' } })
+  return [view, (v: 'ledgers' | 'groups') => { set(v); try { ls.set('qanat.fsView', v) } catch { /* ignore */ } }] as const
 }
 
 
@@ -116,7 +117,7 @@ function StatementTable({ sections, testid }: { sections: { title: string; rows:
     <table className="dt statement" data-testid={testid}>
       <tbody>
         {sections.map(s => (
-          <FragmentRows key={s.title} s={s} onAccount={code => { sessionStorage.setItem('qanat.glAccount', code); navigate({ module: 'finance', page: 'ledger' }) }} />
+          <FragmentRows key={s.title} s={s} onAccount={code => { ss.set('qanat.glAccount', code); navigate({ module: 'finance', page: 'ledger' }) }} />
         ))}
       </tbody>
     </table>
@@ -230,11 +231,11 @@ export function TrialBalancePage() {
         <span className={cx('balance-chip', tb.balanced ? 'ok' : 'bad')} data-testid="tb-check">{tb.balanced ? <><CheckCircle2 size={15} /> Debits equal credits · {fmtAED(tb.dr)}</> : <><AlertTriangle size={15} /> Difference {fmtAED(tb.dr - tb.cr)}</>}</span><ViewSwitch view={view} setView={setView} /><DensityToggle /></div>
       {view === 'groups' ? <div className="card table-card"><table className="dt statement grp-tree" data-testid="tb-groups">
         <thead><tr><th>Group / account</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead>
-        <tbody><GroupRows nodes={roots} mode="drcr" closed={folds.closed} toggle={folds.toggle} onAccount={a => { sessionStorage.setItem('qanat.glAccount', a.code); navigate({ module: 'finance', page: 'ledger' }) }} />
+        <tbody><GroupRows nodes={roots} mode="drcr" closed={folds.closed} toggle={folds.toggle} onAccount={a => { ss.set('qanat.glAccount', a.code); navigate({ module: 'finance', page: 'ledger' }) }} />
           {/* as in Tally, each group shows its net balance, so the totals are of the groups' balances */}
           <tr className="st-total st-strong"><td>Total</td><td className="num" data-testid="tb-groups-dr">{fmtAED(round2(roots.reduce((s, n) => s + Math.max(0, n.total), 0)))}</td><td className="num" data-testid="tb-groups-cr">{fmtAED(round2(roots.reduce((s, n) => s + Math.max(0, -n.total), 0)))}</td></tr></tbody>
       </table></div> :
-      <div className="card table-card"><DataTable cols={cols} rows={rows} onRowClick={r => { sessionStorage.setItem('qanat.glAccount', r.code); navigate({ module: 'finance', page: 'ledger' }) }} /></div>}
+      <div className="card table-card"><DataTable cols={cols} rows={rows} onRowClick={r => { ss.set('qanat.glAccount', r.code); navigate({ module: 'finance', page: 'ledger' }) }} /></div>}
       <DemoScope />
     </div>
   )
@@ -243,7 +244,7 @@ export function TrialBalancePage() {
 export function GeneralLedger() {
   const { idx, openDrawer } = useApp()
   const entries = useEntries()
-  const [account, setAccount] = useState(() => sessionStorage.getItem('qanat.glAccount') || '1110')
+  const [account, setAccount] = useState(() => ss.get('qanat.glAccount') || '1110')
   const { from, to, bar } = usePeriod('ytd')
   const g = ledgerFor(entries, account, from, to)
   const a = idx.data.accounts.find(x => x.code === account)
@@ -252,7 +253,7 @@ export function GeneralLedger() {
     <div>
       <PageHeader title="General Ledger" subtitle={<span className="muted">Every posting to one account with a running balance (debit positive).</span>} actions={printBtn} />
       <div className="toolbar slim">
-        <label className="tf"><span>Account</span><select value={account} onChange={e => { setAccount(e.target.value); sessionStorage.setItem('qanat.glAccount', e.target.value) }} data-testid="gl-account">
+        <label className="tf"><span>Account</span><select value={account} onChange={e => { setAccount(e.target.value); ss.set('qanat.glAccount', e.target.value) }} data-testid="gl-account">
           {idx.data.accounts.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
       </div>
       {bar}

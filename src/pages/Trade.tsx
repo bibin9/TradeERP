@@ -1,3 +1,4 @@
+import { ls } from '../lib/tenants'
 import { useMemo, useState } from 'react'
 import { ArrowRight, Plus, Search, Printer, Trash2, PackagePlus, PackageX, CalendarCheck, Users, Wallet, AlertTriangle, TrendingUp, ShieldCheck, CircleDollarSign } from 'lucide-react'
 import { useApp } from '../lib/store'
@@ -353,12 +354,12 @@ export function AmortizationPage() {
 export function ChequePrintingPage() {
   const { idx, openDrawer } = useApp()
   const d = idx.data
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('qanat.cheque') ?? '{}') as { layout?: string; nx?: number; ny?: number } } catch { return {} } })()
+  const saved = (() => { try { return JSON.parse(ls.get('qanat.cheque') ?? '{}') as { layout?: string; nx?: number; ny?: number } } catch { return {} } })()
   const [layout, setLayout] = useState(saved.layout ?? CHEQUE_LAYOUTS[0].id)
   const [nx, setNx] = useState(saved.nx ?? 0), [ny, setNy] = useState(saved.ny ?? 0)
   const [guide, setGuide] = useState(false)
   const [f, setF] = useState({ payee: '', amount: '', date: today(), acPayee: true })
-  const remember = (p: { layout?: string; nx?: number; ny?: number }) => { try { localStorage.setItem('qanat.cheque', JSON.stringify({ layout, nx, ny, ...p })) } catch { /* ignore */ } }
+  const remember = (p: { layout?: string; nx?: number; ny?: number }) => { try { ls.set('qanat.cheque', JSON.stringify({ layout, nx, ny, ...p })) } catch { /* ignore */ } }
   const print = (payee: string, amount: number, date: string, ref?: string, acPayee = true) => printHtml(chequeHtml({ payee, amount, date, layout, acPayee, nudgeX: nx, nudgeY: ny, guide, ref }), 'cheque')
   const out = (d.pdcs ?? []).filter(c => c.direction === 'out' && c.status !== 'Cancelled').sort((a, b) => b.chequeDate.localeCompare(a.chequeDate))
   const rows: Row[] = out.map(c => ({ _id: c.id, no: c.no, cheque: c.chequeNo, payee: idx.suppliers.get(c.partyId)?.name, date: c.chequeDate, amount: c.amount, bank: d.accounts.find(a => a.code === c.bankAccount)?.name, status: c.status }))
