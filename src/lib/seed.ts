@@ -17,6 +17,7 @@ import { seedCustomize } from './customize'
 import { seedGroup } from './group'
 import { seedPortal } from './portal'
 import { seedApi } from './api'
+import { seedEInvoice } from './einvoice'
 import { seedLc } from './lc'
 import { seedWoo } from './woo'
 import { seedEstimates } from './estimate'
@@ -43,7 +44,7 @@ import { seedBankFeed } from './cashai'
 import { addDays, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
-export const DATA_VERSION = 34
+export const DATA_VERSION = 35
 export const DEMO = { sku: 'LED-12', barcode: '100002', fromWh: 'WH-DXB-MAIN', toWh: 'WH-SHJ', branch: 'BR-SHJ' }
 
 const ITEMS: Item[] = [
@@ -317,6 +318,7 @@ export function seedData(): Data {
   seedTrade(d)
   seedWoo(d)
   seedAccountGroups(d)
+  seedEInvoice(d, T)
   return d
 }
 

@@ -23,6 +23,7 @@ import { tracking } from '../lib/stock'
 import { belowBottom, controlsOf, discountSummary, lastPurchaseRate, lastSaleRate, overdueInvoices, retagInvoice, salesmanForCustomer, salesmanName, salesmenOf } from '../lib/trade'
 import { customerExposure } from '../lib/engine'
 import { countryName } from '../lib/trade'
+import { EInvoicePanel } from '../pages/EInvoicing'
 
 function useStock() {
   const { idx } = useApp()
@@ -595,6 +596,7 @@ export function InvoiceView({ id }: { id: string }) {
         <div className="inline-form"><input type="number" min={0} step={0.01} value={amt} placeholder={(-bal).toFixed(2)} onChange={e => setAmt(e.target.value)} aria-label="Refund amount" data-testid="refund-amount" />
           <Btn perm={['finance', 'post']} variant="primary" data-testid="refund-save" onClick={() => { if (act(d => refundCustomer(d, inv.id, Number(amt || -bal), undefined, user.id), 'Refund recorded from the bank account.')) setAmt('') }}>Record refund</Btn></div>
       </Section>}
+      {!inv.opening && !inv.posShiftId && <EInvoicePanel kind="invoice" docId={inv.id} date={inv.date} />}
       <CustomFieldsSection doctype="invoice" id={inv.id} perm={['sales', 'create']} />
       <History docId={inv.id} />
     </Drawer>

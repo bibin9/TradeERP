@@ -10,6 +10,7 @@ import { industryDefaults } from './industry'
 import { buildBooks, currentTenantId, ls, pack, ss, syncTenantFromData, tenantById, tk, unpack, type BookMakers } from './tenants'
 import { addDays, today, uid } from './util'
 import { MASTERS } from './masters'
+import { autoSend as autoSendEInvoices } from './einvoice'
 import { TRANSACTIONS, TX_GROUPS } from './transactions'
 import { can as canFn, allowedBranches, currentUser as curUser, roleOf } from './access'
 import type { AppUser, PermAction, Role } from './types'
@@ -29,7 +30,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'ledger', label: 'General Ledger' }, { id: 'journal', label: 'Journal Entries' }, { id: 'recurring', label: 'Recurring Transactions' }, { id: 'accounts', label: 'Chart of Accounts' },
     { id: 'bills', label: 'Purchase Bills' }, { id: 'supplier-payments', label: 'Supplier Payments' }, { id: 'balances', label: 'Customer Balances' },
     { id: 'receipts', label: 'Customer Receipts' }, { id: 'customer-advances', label: 'Customer Advances' }, { id: 'cheques', label: 'Post-Dated Cheques' }, { id: 'cheque-printing', label: 'Cheque Printing' }, { id: 'monthly-ageing', label: 'Monthly Ageing' }, { id: 'statements', label: 'Statements of Account' }, { id: 'reminders', label: 'Payment Reminders' }, { id: 'payment-terms', label: 'Payment Terms' }, { id: 'bank', label: 'Bank & Cash' }, { id: 'bank-rules', label: 'Bank Rules' },
-    { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
+    { id: 'vat', label: 'VAT Return (VAT 201)' }, { id: 'einvoicing', label: 'E-Invoicing' }, { id: 'corporate-tax', label: 'Corporate Tax' }, { id: 'opening', label: 'Opening Balances' },
     { id: 'cash-flow', label: 'Cash Flow' }, { id: 'cost-centres', label: 'P&L by Cost Centre' }, { id: 'group', label: 'Group Companies' }, { id: 'budgets', label: 'Budget vs Actual' }, { id: 'assets', label: 'Fixed Assets' }, { id: 'amortization', label: 'Amortization' }, { id: 'period-close', label: 'Period Close' },
     { id: 'currencies', label: 'Currencies & Rates' }, { id: 'fx-revaluation', label: 'Exchange Revaluation' }] },
   { id: 'crm', label: 'CRM', optional: true, pages: [{ id: 'home', label: 'CRM Home' }, { id: 'leads', label: 'Leads' }, { id: 'pipeline', label: 'Sales Pipeline' }, { id: 'activities', label: 'Activities' }, { id: 'forecast', label: 'Forecast & Targets' }, { id: 'lead-rules', label: 'Lead Scoring & Assignment' }, { id: 'reports', label: 'CRM Reports' }, { id: 'customers', label: 'Customers' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'contacts', label: 'Contacts' }, { id: 'campaigns', label: 'Campaigns' }] },
@@ -128,7 +129,7 @@ interface Ctx {
   /** A record made from "+ New …" in a document's list, by the token that list asked with: the list then selects it. */
   picked: Record<string, string>; setPicked: (token: string, id: string) => void
   drawers: DrawerSpec[]; openDrawer: (d: DrawerSpec, replace?: boolean) => void; closeDrawer: () => void; closeAllDrawers: () => void
-  act: (fn: (d: Data) => unknown, ok?: string | (() => string)) => boolean
+  act: (fn: (d: Data) => unknown, ok?: string | (() => string), opts?: { quiet?: boolean }) => boolean
   setPrefs: (fn: (p: Prefs) => Prefs) => void
   setViews: (fn: (v: SavedView[]) => SavedView[]) => void
   reportState: Record<string, ReportState>; setReportState: (id: string, fn: (s: ReportState) => ReportState) => void
@@ -220,10 +221,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts(t => [...t.slice(-1), { id, kind, text }])
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), kind === 'err' ? 6000 : 3800)
   }, [])
-  const act = useCallback((fn: (d: Data) => unknown, ok?: string | (() => string)) => {
+  const userRef = useRef(prefs.currentUser); userRef.current = prefs.currentUser
+  const act = useCallback((fn: (d: Data) => unknown, ok?: string | (() => string), opts?: { quiet?: boolean }) => {
     const draft = structuredClone(dataRef.current)
     try {
       fn(draft)
+      // UAE e-invoicing with automatic sending: a newly issued invoice or credit note goes straight to the ASP
+      if (draft.einvoice?.autoSend) { try { autoSendEInvoices(draft, userRef.current) } catch { /* left in the E-Invoicing queue */ } }
     } catch (e) {
       toast('err', e instanceof PostingError ? e.message : `Something went wrong: ${(e as Error).message}`)
       return false
@@ -231,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dataRef.current = draft
     setData(draft)
     // brief cool-down so a double click cannot hit the next posting button that replaces this one
-    setBusy(true); setTimeout(() => setBusy(false), 700)
+    if (!opts?.quiet) { setBusy(true); setTimeout(() => setBusy(false), 700) }
     if (ok) toast('ok', typeof ok === 'function' ? ok() : ok)
     return true
   }, [toast])

@@ -557,6 +557,23 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click FTA audit file if the FTA asks for your records.' },
     ] },
   ], flows: ['month-end'], terms: ['VAT', 'VAT 201', 'FTA', 'Reverse charge'] },
+  'finance:einvoicing': { purpose: 'UAE e-invoicing: every tax invoice and credit note goes to your Accredited Service Provider (ASP) in PINT AE format, which delivers it to the buyer over Peppol and reports it to the FTA. Supplier e-invoices arrive here too.', steps: [
+    { title: 'Connect once', clicks: [
+      { do: 'Open the Connection tab, choose the ASP and paste its API key.' },
+      { do: 'Enter the trade licence number, the emirate and the go-live date, then click Connect.', see: 'The Sent tab lists every invoice issued since the go-live date.' },
+      { do: 'Tick automatic sending if every new invoice should go straight to the ASP.' },
+    ] },
+    { title: 'Send and track', clicks: [
+      { do: 'Click Send all waiting, or open an invoice and click Send e-invoice.', see: 'The status moves from With the ASP to Delivered and then Reported to FTA, with the FTA acknowledgement.' },
+      { do: 'For a Rejected document, read the reasons, fix the customer or company record, and click Send again.' },
+      { do: 'Where it says PDF copy too, the buyer is not on Peppol yet: give them the printed tax invoice as well.' },
+    ] },
+    { title: 'Receive supplier e-invoices', clicks: [
+      { do: 'Open Received and click Check for new e-invoices.' },
+      { do: 'Choose the expense account and click Book as purchase bill, or Reject with a reason.' },
+    ] },
+  ], tips: ['Check the Customer readiness tab before go-live: each customer needs a 15-digit TRN and an emirate.', 'The demo ASP sandbox answers inside the browser. In production PROfix connects to your chosen ASP from its server.'],
+  flows: ['month-end'], terms: ['E-invoicing', 'ASP', 'Peppol', 'PINT AE', 'FTA', 'TRN'] },
   'finance:corporate-tax': { purpose: 'An estimate of UAE corporate tax for the year: 0% on the first AED 375,000 of taxable income and 9% above.', steps: [
     { title: 'Check and book', clicks: [
       { do: 'Review the adjustments (for example entertainment not fully allowed).' },

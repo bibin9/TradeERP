@@ -37,6 +37,7 @@ import { PosPage, VariantsPage } from './Pos'
 import { PortalPage } from './Portal'
 import { CostCentresPage, BudgetsPage, AssetsPage, PeriodClosePage, ClaimsPage, CashFlowPage } from './Control'
 import { ChequesPage, StatementsPage, Vat201Page, CorporateTaxPage, OpeningBalancesPage } from './Tax'
+import { EInvoicingPage } from './EInvoicing'
 import { Employees, Documents, AttendancePage, LeavePage, PayrollPage, Gratuity } from './HR'
 import { DataTable, type Col, type Row, type Sort, type RowAction } from '../components/DataTable'
 import { Btn, PageHeader, ScopeBadge, StatusBadge, EmptyState, Section } from '../components/ui'
@@ -374,6 +375,7 @@ export function ModulePage({ route }: { route: Route }) {
     case 'finance/recurring': return <RecurringPage />
     case 'finance/customer-advances': return <CustomerAdvancesPage />
     case 'finance/vat': return <Vat201Page />
+    case 'finance/einvoicing': return <EInvoicingPage />
     case 'finance/cheques': return <ChequesPage />
     case 'finance/statements': return <StatementsPage />
     case 'finance/reminders': return <RemindersPage />
