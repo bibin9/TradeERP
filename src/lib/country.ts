@@ -6,7 +6,7 @@ import type { CompanyProfile, Data } from './types'
 import { setVatRate } from './engine'
 import { setCurrencyCode } from './util'
 
-export type CountryId = 'ae' | 'sa' | 'om' | 'in' | 'gb' | 'other'
+export type CountryId = 'ae' | 'sa' | 'om' | 'qa' | 'in' | 'gb' | 'other'
 export interface EndOfService { name: string; rule: string; minYears: number; daysFirst5: number; daysAfter5: number; divisor: number; capYears?: number }
 export interface CountryPack {
   id: CountryId; name: string; flag: string; currency: string; depth: 'full' | 'core'
@@ -38,6 +38,12 @@ export const COUNTRY_PACKS: CountryPack[] = [
     payroll: { wageFile: 'WPS salary file', social: 'Social Protection Fund contributions', visas: 'Residence card and labour clearance tracking',
       eos: { name: 'End-of-service benefit', rule: 'One month of basic wage per year of service for non-Omani staff', minYears: 1, daysFirst5: 30, daysAfter5: 30, divisor: 30 } },
     einvoice: 'E-invoicing planned by the Tax Authority', only: [] },
+  { id: 'qa', name: 'Qatar', flag: '🇶🇦', currency: 'QAR', depth: 'core',
+    tax: { name: 'VAT', rate: 0, return: 'No VAT or sales tax in Qatar yet: invoices carry no tax line', idLabel: 'TIN', idPattern: /^5\d{9}$/, idHint: '10 digits from the GTA (Dhareeba), starts with 5' },
+    corporate: { name: 'Corporate income tax', rule: '10% on profits attributable to non-Qatari, non-GCC owners; Qatari and GCC-owned shares exempt; annual return through Dhareeba' },
+    payroll: { wageFile: 'WPS salary file (Ministry of Labour)', social: 'GRSIA pension for Qatari nationals', visas: 'Qatar ID (QID), work permit and residence tracking',
+      eos: { name: 'End-of-service gratuity', rule: 'At least 3 weeks of basic wage per year of service, after 1 year (Labour Law 14 of 2004, Art. 54)', minYears: 1, daysFirst5: 21, daysAfter5: 21, divisor: 30 } },
+    einvoice: 'No e-invoicing mandate yet (the GTA has announced plans)', only: [] },
   { id: 'in', name: 'India', flag: '🇮🇳', currency: 'INR', depth: 'core',
     tax: { name: 'GST', rate: 0.18, return: 'GSTR-1 and GSTR-3B, monthly', idLabel: 'GSTIN', idPattern: /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/, idHint: '15 characters, e.g. 27ABCDE1234F1Z5' },
     corporate: { name: 'Income tax', rule: '22% (25.17% with surcharge and cess) under section 115BAA' },

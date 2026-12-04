@@ -27,6 +27,8 @@ import { SubcontractingPage } from './Subcontracting'
 import { ContactsPage, CampaignsPage, LeadsPage, ActivitiesPage, CrmReportsPage } from './Crm'
 import { RecurringPage, CustomerAdvancesPage, BankRulesPage } from './Books'
 import { PackagesPage } from './Shipping'
+import { LcPage } from './Lc'
+import { PaperPage } from './Paper'
 import { ForecastPage, LeadRulesPage } from './CrmPlus'
 import { RecruitmentPage, AppraisalsPage } from './Talent'
 import { SupplierAdvancesPage, PaymentTermsPage } from './Terms'
@@ -343,6 +345,8 @@ export function ModulePage({ route }: { route: Route }) {
     case 'inventory/batches': return <BatchesPage />
     case 'inventory/serials': return <SerialsPage />
     case 'procurement/landed-costs': return <LandedCostsPage />
+    case 'procurement/lcs': return <LcPage />
+    case 'inventory/paper': return <PaperPage />
     case 'procurement/orders': return <PurchaseOrders />
     case 'procurement/receipts': return <GoodsReceipts />
     case 'procurement/requests': return <MaterialRequests />

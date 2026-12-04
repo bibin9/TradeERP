@@ -1,5 +1,6 @@
 /* Double-entry ledger for the demo. Every entry is derived from the posted records, so the books always tie to the documents.
    Demo scope: simplified UAE VAT at 5%; foreign-currency documents are kept in AED at their own rate. */
+import { lcEntries } from './lc'
 import { fxTag } from './currency'
 import type { Account, Bill, Data, Invoice, Payment } from './types'
 import { PostingError, VAT_RATE, assertVatOpen, deliveriesOf, nextNo, type Index } from './engine'
@@ -76,7 +77,7 @@ export const CHART: Account[] = [
   { code: '6970', name: 'Inter-company Charges', type: 'Expense', system: true },
 ]
 
-export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco' | 'advance' | 'cadvance'
+export type SourceKind = 'po' | 'transfer' | 'so' | 'srn' | 'bill' | 'payment' | 'payroll' | 'journal' | 'opening' | 'pdc' | 'ste' | 'invoice' | 'wo' | 'sco' | 'advance' | 'cadvance' | 'lc'
 export interface JournalLine { account: string; debit: number; credit: number; cc?: string }
 export interface JournalEntry { id: string; date: string; docNo: string; ref: string; memo: string; lines: JournalLine[]; source: { kind: SourceKind; id: string } | null; manual?: boolean; cc?: string }
 
@@ -204,6 +205,7 @@ export function journalFor(idx: Index): JournalEntry[] {
   for (const inv of d.invoices) if (!inv.soId && (inv.projectId || inv.serviceId || inv.interco))
     out.push({ id: inv.id, date: inv.date, docNo: inv.no, ref: inv.no, memo: `${inv.interco ? 'Inter-company' : inv.projectId ? 'Project' : 'Service'} invoice to ${idx.customers.get(inv.customerId)?.name}`, source: { kind: 'invoice', id: inv.id }, cc: inv.branchId,
       lines: [L(ACC.ar, inv.total), L(inv.interco ? '4060' : '4050', 0, inv.net), ...(inv.vat ? [L(ACC.vatOut, 0, inv.vat)] : [])] })
+  for (const e of lcEntries(d)) out.push(e)
   for (const j of d.journals) out.push({ id: j.id, date: j.date, docNo: j.no, ref: j.no, memo: j.memo, source: { kind: 'journal', id: j.id }, lines: j.lines, manual: !j.auto, cc: j.costCentre })
   // cost centre of each entry: the branch of the document behind it
   const whBranch = (wh?: string) => d.warehouses.find(w => w.id === wh)?.branchId

@@ -19,6 +19,7 @@ export function editionGroups(): EdGroup[] {
     { label: 'Workflow builder: your own approval stages', ed: { starter: false, business: false, enterprise: true } },
     { label: 'Group companies and consolidation', ed: { starter: false, business: false, enterprise: true } },
     { label: 'API and webhooks', ed: { starter: false, business: false, enterprise: true } },
+    { label: 'WooCommerce web shop sync: products, stock and orders', ed: { starter: false, business: false, enterprise: true } },
     { label: 'Audit log: who changed what', ed: { starter: false, business: true, enterprise: true } },
     { label: 'Custom fields on customers, items and orders', ed: all() },
     { label: 'Users, roles and branch access', ed: all() },

@@ -5,6 +5,7 @@ import type { Data, Party } from './types'
 export const CURRENCIES: { code: string; name: string; pegged?: boolean }[] = [
   { code: 'USD', name: 'US Dollar', pegged: true }, { code: 'EUR', name: 'Euro' }, { code: 'GBP', name: 'Pound Sterling' }, { code: 'CNY', name: 'Chinese Yuan' },
   { code: 'INR', name: 'Indian Rupee' }, { code: 'SAR', name: 'Saudi Riyal', pegged: true }, { code: 'OMR', name: 'Omani Rial', pegged: true },
+  { code: 'QAR', name: 'Qatari Riyal', pegged: true },
 ]
 /** AED per unit on a date: the latest rate on or before it, else the earliest known. */
 export function rateOn(d: Data, currency: string, date: string): number {

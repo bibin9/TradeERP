@@ -15,10 +15,11 @@ import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { addDays, fmtAED, fmtDate, today } from '../lib/util'
 import { ORIGINS, salesmenOf } from '../lib/trade'
+import { SHEET_SIZES, paperFacts, setPaper, type PaperSpec } from '../lib/paper'
 import { addAccountUnder, childGroups, createGroup, deleteGroup, groupById, groupOf, groupOptions, groupPath, updateAccount, updateGroup, type AccountGroup } from '../lib/coa'
 
 export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
-  const { idx, act, openDrawer, closeDrawer, setPicked } = useApp()
+  const { idx, act, openDrawer, closeDrawer, setPicked, user } = useApp()
   const existing = sku ? idx.items.get(sku) : undefined
   const [f, setF] = useState<Item>(existing ?? { sku: '', name: '', barcode: '', uom: 'PCS', category: 'Lighting', group: 'Indoor Lighting', cost: 0, price: 0, reorderLevel: 10 })
   const s = (k: keyof Item) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: ['cost', 'price', 'reorderLevel'].includes(k) ? Number(e.target.value) : e.target.value }))
@@ -27,7 +28,8 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
   const save = () => {
     const { uoms, buyUom, sellUom, ...base } = f
     const units = () => (d: Data, sku: string) => saveItemUnits(d, sku, (uoms ?? []).filter(u => u.uom || u.factor), buyUom, sellUom)
-    const ok = existing ? act(d => { updateItem(d, existing.sku, base); units()(d, existing.sku) }, 'Item updated.') : act(d => { addItem(d, base); units()(d, f.sku.trim().toUpperCase()) }, `Item ${f.sku.toUpperCase()} created.`)
+    const paper = (d: Data, sku: string) => { if (base.paper || existing?.paper) setPaper(d, sku, base.paper, user.id) }
+    const ok = existing ? act(d => { updateItem(d, existing.sku, base); units()(d, existing.sku); paper(d, existing.sku) }, 'Item updated.') : act(d => { addItem(d, base); units()(d, f.sku.trim().toUpperCase()); paper(d, f.sku.trim().toUpperCase()) }, `Item ${f.sku.toUpperCase()} created.`)
     if (ok && pick) { setPicked(pick, f.sku.trim().toUpperCase()); closeDrawer() }
     else if (ok) openDrawer({ kind: 'item', sku: existing?.sku ?? f.sku.trim().toUpperCase() }, true)
   }
@@ -50,6 +52,7 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
         <Field label="HS code" hint="Customs tariff code, e.g. 9405.11.00"><input value={f.hsCode ?? ''} onChange={e => setF(x => ({ ...x, hsCode: e.target.value.trim() || undefined }))} placeholder="0000.00.00" data-testid="item-hs" /></Field>
         <Field label="Country of origin"><select value={f.origin ?? ''} onChange={e => setF(x => ({ ...x, origin: e.target.value || undefined }))} data-testid="item-origin"><option value="">Not set</option>{ORIGINS.map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}</select></Field>
       </div>
+      <PaperFields spec={f.paper} uom={f.uom} onChange={paper => setF(x => ({ ...x, paper }))} />
       <h3 className="form-sub">Units: bigger packs it is bought, sold or counted in</h3>
       <p className="small muted">Stock is always kept in {f.uom || 'the stock unit'}. Add each pack with how many {f.uom} it holds, for example BOX of 24 and CTN of 240 (a carton of 10 boxes). A pack can have its own barcode and its own selling price.</p>
       <table className="dt compact-table unit-edit" data-testid="item-units"><thead><tr><th>Unit</th><th className="num">Holds ({f.uom})</th><th>Barcode</th><th className="num">Price (AED)</th><th aria-label="Remove" /></tr></thead>
@@ -74,6 +77,27 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
       </div>
     </Drawer>
   )
+}
+
+/** Paper or board: weight and sheet size, so reams, pallets and kilos convert by formula. */
+function PaperFields({ spec, uom, onChange }: { spec?: PaperSpec; uom: string; onChange: (p?: PaperSpec) => void }) {
+  const p = spec
+  const set = (k: keyof PaperSpec) => (e: React.ChangeEvent<HTMLInputElement>) => p && onChange({ ...p, [k]: e.target.value === '' ? 0 : Number(e.target.value) })
+  const ok = p && p.gsm > 0 && p.widthCm > 0 && p.lengthCm > 0 && p.sheetsPerReam > 0
+  const f = ok ? paperFacts(p) : undefined
+  return <>
+    <h3 className="form-sub">Paper or board</h3>
+    <label className="check-row"><input type="checkbox" checked={!!p} onChange={e => onChange(e.target.checked ? { gsm: 80, widthCm: 70, lengthCm: 100, sheetsPerReam: 500 } : undefined)} data-testid="item-paper" /> Paper or board kept in sheets: convert reams, pallets and kilos by GSM and sheet size</label>
+    {p && <><div className="form-grid">
+      <Field label="Weight (GSM)" hint="Grams per square metre"><input type="number" min={20} step={1} value={p.gsm || ''} onChange={set('gsm')} data-testid="paper-gsm" /></Field>
+      <Field label="Standard size"><select value={SHEET_SIZES.find(z => z.w === p.widthCm && z.l === p.lengthCm)?.name ?? ''} onChange={e => { const z = SHEET_SIZES.find(x => x.name === e.target.value); if (z) onChange({ ...p, widthCm: z.w, lengthCm: z.l }) }} data-testid="paper-size"><option value="">Custom</option>{SHEET_SIZES.map(z => <option key={z.name}>{z.name}</option>)}</select></Field>
+      <Field label="Width (cm)"><input type="number" min={1} step={0.1} value={p.widthCm || ''} onChange={set('widthCm')} data-testid="paper-w" /></Field>
+      <Field label="Length (cm)"><input type="number" min={1} step={0.1} value={p.lengthCm || ''} onChange={set('lengthCm')} data-testid="paper-l" /></Field>
+      <Field label="Sheets in a ream" hint="500 for paper, often 100 or 250 for board"><input type="number" min={1} step={1} value={p.sheetsPerReam || ''} onChange={set('sheetsPerReam')} data-testid="paper-ream" /></Field>
+      <Field label="Reams on a pallet" hint="Blank if not sold by the pallet"><input type="number" min={0} step={1} value={p.reamsPerPallet || ''} onChange={set('reamsPerPallet')} data-testid="paper-pallet" /></Field>
+    </div>
+    {f && <p className="small paper-facts" data-testid="paper-facts">One sheet weighs <b>{f.sheetGrams} g</b>, a ream of {p.sheetsPerReam} <b>{f.reamKg} kg</b>{f.palletKg ? <>, a pallet <b>{f.palletKg} kg</b></> : null}. A tonne is about <b>{f.sheetsPerTonne.toLocaleString('en-US')} sheets</b> ({f.reamsPerTonne} reams). Stock stays in {uom}; REAM{p.reamsPerPallet ? ' and PLT' : ''} are added as packs, and you can type “250 KG” or “1.5 MT” on any order line.</p>}</>}
+  </>
 }
 
 const STAGES: LeadStage[] = ['Lead', 'Qualified', 'Customer', 'Inactive']

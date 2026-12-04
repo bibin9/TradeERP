@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { paperFacts, weightKg } from '../lib/paper'
 import { QtyInput } from '../components/QtyInput'
 import { compound, compoundHint, factorOf, nestedLabel, unitDef, unitPrice, unitsOf } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
@@ -107,7 +108,7 @@ export function ItemDrawer({ sku }: { sku: string }) {
         <div><span>Margin at list</span><b className={margin < 0.15 ? 'neg' : ''}>{(margin * 100).toFixed(1)}%</b></div>
         <div><span>Reorder level</span><b>{it.reorderLevel} {it.uom}</b></div>
         {it.minPrice ? <div><span>Bottom price</span><b data-testid="item-bottom">{fmtAED(it.minPrice)}</b></div> : null}
-        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span>{it.batchTracked && <span className="flag">Batch{it.shelfLifeDays ? `, ${it.shelfLifeDays}-day shelf life` : ''}</span>}{it.serialTracked && <span className="flag">Serial numbers</span>}{it.uoms?.map(u => <span key={u.uom} className="flag">{nestedLabel(it, u)}</span>)}</div>
+        <div className="item-flags">{low.length ? <span className="flag flag-red">Low at {low.length} location{low.length === 1 ? '' : 's'}</span> : <span className="flag flag-green">Stock healthy</span>}<span className="flag">Sold</span><span className="flag">Purchased</span><span className="flag">Stock tracked</span>{it.batchTracked && <span className="flag">Batch{it.shelfLifeDays ? `, ${it.shelfLifeDays}-day shelf life` : ''}</span>}{it.serialTracked && <span className="flag">Serial numbers</span>}{it.paper && <span className="flag" data-testid="item-paper-flag">{it.paper.gsm} gsm · {it.paper.widthCm} × {it.paper.lengthCm} cm · {paperFacts(it.paper).reamKg} kg a ream</span>}{it.uoms?.map(u => <span key={u.uom} className="flag">{nestedLabel(it, u)}</span>)}</div>
       </div>}
       aside={<>
         <AsideBlock title="Stock position">
@@ -115,6 +116,7 @@ export function ItemDrawer({ sku }: { sku: string }) {
           <AsideRow label="Reserved for orders">{fmtQty(totRes)}</AsideRow>
           <AsideRow label="Available">{fmtQty(totOn - totRes)}</AsideRow>
           <AsideRow label="Inbound in transit">{fmtQty(totTransit)}</AsideRow>
+          {it.paper && <AsideRow label="Weight on hand"><span data-testid="item-weight">{fmtQty(weightKg(it, totOn) ?? 0)} kg</span></AsideRow>}
           <AsideRow label="Value at cost">{fmtAED(totOn * avg)}</AsideRow>
         </AsideBlock>
         <AsideBlock title="Stocked at">

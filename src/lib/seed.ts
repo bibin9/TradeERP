@@ -18,6 +18,8 @@ import { seedGroup } from './group'
 import { seedPortal } from './portal'
 import { seedApi } from './api'
 import { seedEInvoice } from './einvoice'
+import { seedLc } from './lc'
+import { seedWoo } from './woo'
 import { seedEstimates } from './estimate'
 import { seedWorkforce } from './eos'
 import { seedAssist } from './ai'
@@ -298,6 +300,7 @@ export function seedData(): Data {
   receivePO(d, vpo.id, vl.map(l => ({ sku: l.sku, qty: l.qty })), addDays(T, -6))
   seedPos(d, T)
   seedAssist(T, p => { createExpenseBill(d, p) })
+  seedLc(d, T)
   seedBankStatement(d, T)
   seedBankFeed(d, buildIndex(d), T)
   seedCommissions(d)
@@ -313,6 +316,7 @@ export function seedData(): Data {
   seedBooks2(d, T)
   seedShipping(d, T)
   seedTrade(d)
+  seedWoo(d)
   seedAccountGroups(d)
   seedEInvoice(d, T)
   return d

@@ -7,6 +7,7 @@ export const MASTERS: MasterDef[] = [
   { id: 'items', label: 'Items', module: 'inventory', page: 'items', blurb: 'Products and services you buy, stock and sell, with their units, cost and price.', count: d => d.items.length },
   { id: 'variants', label: 'Item Variants', module: 'inventory', page: 'variants', blurb: 'One product in many sizes or colours, each a stock item of its own.', count: d => d.items.filter(i => i.variantOf).length },
   { id: 'units', label: 'Units of Measure', module: 'inventory', page: 'units', blurb: 'PCS, BOX, CTN and the rest, and which items come in packs.', count: d => (d.units ?? []).length },
+  { id: 'paper', label: 'Paper & Board', module: 'inventory', page: 'paper', blurb: 'Paper items with GSM and sheet size, and the sheets, reams, kilos and tonnes calculator.', count: d => d.items.filter(i => i.paper).length },
   { id: 'categories', label: 'Item Categories', module: 'inventory', page: 'categories', blurb: 'The categories and groups items are filed and reported under.', count: d => new Set(d.items.map(i => i.group)).size },
   { id: 'price-lists', label: 'Price Lists', module: 'sales', page: 'price-lists', blurb: 'Selling prices for trade, wholesale or project customers.', count: d => (d.priceLists ?? []).length },
   { id: 'salesmen', label: 'Salesmen', module: 'sales', page: 'salesmen', blurb: 'Who sells: name, area, branch and monthly target. Tagged on every order and invoice.', count: d => (d.salesmen ?? []).filter(s => s.active).length },
