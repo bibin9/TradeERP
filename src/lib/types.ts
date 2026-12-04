@@ -363,6 +363,8 @@ export interface Prefs {
   lang?: 'en' | 'ar'; density?: 'comfortable' | 'compact'; tourDone?: boolean
   /** simple (default): only Masters, Transactions, Reports and Settings in the menu, which together reach every screen. full: every module's own menu too. */
   menu?: 'simple' | 'full'
+  /** Screens starred in the Quick Actions panel (keys like tx:quotation, master:items, page:finance:vat). Unset: a starter set. */
+  quickFav?: string[]
 }
 
 export interface Filters {

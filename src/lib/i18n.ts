@@ -33,7 +33,7 @@ export const AR: Record<string, string> = {
   // top bar and menus
   Branch: 'الفرع', Warehouse: 'المستودع', 'All branches': 'كل الفروع', 'All warehouses': 'كل المستودعات',
   'Search SKU, barcode, customer, PO, transfer…': 'ابحث عن صنف، باركود، عميل، أمر شراء، تحويل…',
-  'Quick Create': 'إنشاء سريع', Present: 'عرض', 'Exit presenting': 'إنهاء العرض', 'Demo checklist': 'قائمة العرض',
+  'Quick Create': 'إنشاء سريع', 'Quick Actions': 'إجراءات سريعة', 'Quick Actions: every screen in one place (Alt+Q)': 'إجراءات سريعة: كل الشاشات في مكان واحد (Alt+Q)', Favourites: 'المفضلة', 'Reports & Dashboards': 'التقارير ولوحات المتابعة', 'Find a screen': 'ابحث عن شاشة', 'Find a screen: invoice, VAT, payroll…': 'ابحث عن شاشة: فاتورة، ضريبة، رواتب…', 'No screen matches': 'لا توجد شاشة مطابقة', 'Tap the star next to any screen to keep it here.': 'اضغط النجمة بجانب أي شاشة لإبقائها هنا.', 'Add to favourites': 'إضافة إلى المفضلة', 'Remove from favourites': 'إزالة من المفضلة', 'Alt+Q opens and closes this panel. Esc closes it.': 'Alt+Q يفتح هذه اللوحة ويغلقها. Esc يغلقها.', Present: 'عرض', 'Exit presenting': 'إنهاء العرض', 'Demo checklist': 'قائمة العرض',
   'Switch user (demo)': 'تبديل المستخدم (تجريبي)', 'Use left menu': 'استخدام القائمة الجانبية', 'Use top menu': 'استخدام القائمة العلوية',
   'Company profile and theme…': 'ملف الشركة والمظهر…', 'Users & roles…': 'المستخدمون والأدوار…', 'Take the product tour': 'جولة تعريفية',
   'Sign out': 'تسجيل الخروج', 'Compact tables': 'جداول مضغوطة', 'Comfortable tables': 'جداول مريحة', Notifications: 'التنبيهات',
