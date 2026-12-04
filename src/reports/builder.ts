@@ -310,7 +310,9 @@ export function runSpec(idx: Index, spec: BuilderSpec): BuilderOut {
   const fields = spec.columns.map(k => fmap.get(k)).filter(Boolean) as Field[]
   const allNums = fields.filter(f => isNumeric(f.type) && f.type !== 'pct' && !f.noSum)
   const nums = spec.sumCols?.length ? allNums.filter(f => spec.sumCols!.includes(f.key)) : allNums
-  const sum = (rs: Row[]) => Object.fromEntries(nums.map(f => [f.key, round2(rs.reduce((s, r) => s + (Number(r[f.key]) || 0), 0))]))
+  const aggOf = (k: string) => spec.aggs?.[k] ?? 'sum'
+  const sum = (rs: Row[]) => Object.fromEntries(nums.map(f => { const a = aggOf(f.key), vs = rs.map(r => Number(r[f.key]) || 0)
+    return [f.key, a === 'count' ? rs.length : !vs.length ? 0 : a === 'avg' ? round2(vs.reduce((s, v) => s + v, 0) / vs.length) : a === 'min' ? vs.reduce((m, v) => Math.min(m, v)) : a === 'max' ? vs.reduce((m, v) => Math.max(m, v)) : round2(vs.reduce((s, v) => s + v, 0))] }))
   let groups: BuilderOut['groups'] = null
   const levels = [spec.groupBy, ...(spec.thenBy ?? [])].filter((k, i, a) => k && fmap.has(k) && a.indexOf(k) === i).map(k => fmap.get(k)!)
   const ordered = (f: Field, m: Map<string, Row[]>) => [...m].sort((a, b) => f.type === 'date' || f.key === 'month' || f.key === 'year' ? a[0].localeCompare(b[0]) : nums[0] ? sum(b[1])[nums[0].key] - sum(a[1])[nums[0].key] : b[1].length - a[1].length)
@@ -366,6 +368,7 @@ export interface LibEntry { name: string; erp?: string; what: string; target: Li
 const P = (source: string, columns: string[], o: Partial<BuilderSpec> = {}): LibTarget => ({ preset: { source, columns, conds: [], groupBy: '', chart: 'none', ...o } })
 export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] = [
   { area: 'Dashboards', module: 'reports', reports: [
+    { name: 'My dashboard', what: 'Stock, open orders and receivables for your role, branch and warehouse.', target: { page: ['reports', 'overview'] } },
     { name: 'Inventory dashboard', what: 'Stock value, low stock and movements.', target: { page: ['inventory', 'home'] } },
     { name: 'Procurement dashboard', what: 'Open orders, receipts due and supplier spend.', target: { page: ['procurement', 'home'] } },
     { name: 'Sales dashboard', what: 'Orders, invoices and margin this month.', target: { page: ['sales', 'home'] } },
@@ -412,7 +415,6 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
   ] },
   { area: 'Selling', module: 'sales', reports: [
     { name: 'Sales Reports', erp: 'Vertics Sale Reports', what: 'Every sales report on one screen: all types, cash, card and credit (POS and direct), customer, salesman, item, brand, category, month wise and trend. Detailed or Summary.', target: { page: ['reports', 'sales-reports'] } },
-    ...SALES_REPORTS.map(r => ({ name: r.name, erp: 'Vertics', what: r.what, target: { preset: r.spec } as LibTarget })),
     { name: 'Salesman Reports', what: 'Sales, margin and collections by salesman.', target: { page: ['sales', 'salesman-reports'] } },
     { name: 'Customer Last Rates', what: 'Last price each customer paid for each item.', target: { page: ['sales', 'last-rates'] } },
     { name: 'Sales Analytics', what: 'Sales by month.', target: P('sales-invoices', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },
@@ -430,6 +432,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Customer Credit Balance', what: 'Credit limit against what each customer owes and has on order.', target: P('customers', ['name', 'creditLimit', 'outstanding', 'available', 'priceList'], { conds: [{ field: 'creditLimit', op: '>', value: '0' }] }) },
     { name: 'Delivery Note Trends', what: 'Invoiced deliveries by month.', target: P('sales-items', ['month', 'qty', 'amount'], { groupBy: 'month', chart: 'line' }) },
     { name: 'Sales Returns', erp: 'Sales Return (credit notes)', what: 'Credit notes by customer and reason.', target: { page: ['sales', 'returns'] } },
+    ...SALES_REPORTS.map(r => ({ name: r.name, erp: 'Vertics', what: r.what, target: { preset: r.spec } as LibTarget })),
   ] },
   { area: 'Buying', module: 'procurement', reports: [
     { name: 'Supplier Last Rates', what: 'Last price each supplier charged for each item.', target: { page: ['procurement', 'last-rates'] } },
@@ -488,6 +491,15 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
     { name: 'Service Call Analysis', erp: 'Issue Summary', what: 'Calls by priority and status, with response times.', target: { page: ['projects', 'service'] } },
   ] },
 ]
+
+/** Reports are grouped like Transactions. Each library area belongs to one group; a few pipeline reports go under CRM. */
+const AREA_GROUP: Record<string, string> = { Dashboards: 'dashboards', Accounts: 'finance', Selling: 'sales', Buying: 'purchase', Stock: 'inventory', 'HR and payroll': 'hr', Manufacturing: 'production', Projects: 'production' }
+const CRM_REPORTS = new Set(['CRM Reports', 'Sales Forecast vs Target', 'Lost Opportunity', 'Opportunity Summary by Source', 'Sales Pipeline Analytics'])
+export const reportGroupOf = (area: string, e: LibEntry) => (CRM_REPORTS.has(e.name) ? 'crm' : AREA_GROUP[area] ?? 'dashboards')
+/** Every report in a group, in library order, with the area it comes from. */
+export const reportsInGroup = (g: string) => LIBRARY.flatMap(a => a.reports.filter(e => reportGroupOf(a.area, e) === g).map(e => ({ ...e, area: a.area, module: a.module })))
+/** The group each Reports screen is listed under, for the menu. */
+export const REPORT_PAGE_GROUP: Record<string, string> = Object.fromEntries(LIBRARY.flatMap(a => a.reports.flatMap(e => 'page' in e.target && e.target.page[0] === 'reports' ? [[e.target.page[1], reportGroupOf(a.area, e)]] : [])))
 
 export const BUILDER_KEY = 'qanat.builder'
 /** Open the builder with a spec (from the library, a saved report, or a list page). */

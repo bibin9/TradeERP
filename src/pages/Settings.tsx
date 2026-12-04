@@ -5,6 +5,7 @@ import { cx } from '../lib/util'
 import { ArrowDown, ArrowUp, RotateCcw, Pin, Eye, EyeOff, Lock } from 'lucide-react'
 import { updateCompany } from '../lib/engine'
 import { useApp, MODULES, SHORTCUTS, QUICK_ACTIONS, defaultPrefs, moduleById } from '../lib/store'
+import { isReportGroup } from '../lib/transactions'
 import type { ModuleId, QuickActionId } from '../lib/types'
 import { Btn, Modal, PageHeader, Section, Field } from '../components/ui'
 import { MODULE_ICON } from '../Shell'
@@ -238,7 +239,7 @@ function IndustryFeatures() {
           })}
           <div className="feature-mod">
             <b className="small">Reports</b>
-            {moduleById('reports').pages.filter(p => !['insights', 'overview', 'approvals', 'library', 'builder'].includes(p.id)).map(p => { const k = pageKey('reports', p.id); return (
+            {moduleById('reports').pages.filter(p => !['insights', 'overview', 'approvals', 'library', 'builder'].includes(p.id) && !isReportGroup(p.id)).map(p => { const k = pageKey('reports', p.id); return (
               <label key={k} className="check sub"><input type="checkbox" disabled={!owner} checked={!hp.includes(k)} onChange={e => togglePage(k, p.label, e.target.checked)} data-testid={`feature-reports-${p.id}`} /> {p.label}</label>) })}
           </div>
         </div>

@@ -100,7 +100,8 @@ test('three-minute client demo: LED-12 low stock to resolved transfer', async ({
   await expect(page.getByRole('button', { name: 'LED-12', exact: true })).toHaveCount(0)
 
   // Step 5: Sharjah movement ledger saved as "Sharjah Operations" and exported
-  await menu(page, 'Reports', 'Stock Movement Ledger')
+  await menu(page, 'Reports', 'Inventory reports')
+  await page.getByTestId('rg-open-Stock Ledger').click()
   await expect(page.locator('.chip', { hasText: 'Branch: Sharjah' })).toBeVisible()
   await page.getByRole('button', { name: 'Save view' }).click()
   await page.getByLabel('View name').fill('Sharjah Operations')
@@ -178,7 +179,8 @@ test('report drilldowns, chart filtering and filter context', async ({ page }) =
   await page.getByRole('dialog', { name: 'Choose columns' }).getByLabel('Barcode').check()
   await expect(page.locator('th', { hasText: 'Barcode' })).toBeVisible()
   // ledger row opens its source document
-  await menu(page, 'Reports', 'Stock Movement Ledger')
+  await menu(page, 'Reports', 'Inventory reports')
+  await page.getByTestId('rg-open-Stock Ledger').click()
   await page.locator('.table-card table.dt tbody tr').first().click()
   await expect(page.getByRole('dialog')).toBeVisible()
   // global search finds a customer and a PO
@@ -1746,6 +1748,7 @@ test('AI highlights: badge in the menu, highlights strip on home jumps to each f
   await expect(page).toHaveURL(/finance\/bank/)
   await expect(page.locator('#ai-bank')).toBeInViewport()
   await page.getByTestId('topnav-insights').click()
+  await page.getByTestId('more-reports').click()
   await expect(page.locator('.tn-menu').getByRole('menuitem', { name: /PROfix Assist/ }).locator('.ai-badge')).toBeVisible()
   await shot(page, `155-ai-badge-menu-${info.project.name}`)
   await page.keyboard.press('Escape')
@@ -1806,11 +1809,11 @@ test('new quotation from the Quotations page: from an open enquiry, or a direct 
 test('small company menus: rarely used screens fold under More, Starter leaves out advanced screens', async ({ page }, info) => {
   await setup(page, { edition: 'starter' })
   await page.getByTestId('topnav-insights').click()
-  await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Low Stock', exact: true })).toBeVisible()
+  await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Stock on Hand & Valuation', exact: true })).toBeVisible()
   await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Stock Aging', exact: true })).toHaveCount(0)
-  await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Report Builder', exact: true })).toHaveCount(0)
+  await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Inventory reports', exact: true })).toHaveCount(0)
   await page.getByTestId('more-reports').click()
-  await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Stock Aging', exact: true })).toBeVisible()
+  await expect(page.locator('.tn-menu').getByRole('menuitem', { name: 'Inventory reports', exact: true })).toBeVisible()
   await shot(page, `162-menu-more-${info.project.name}`)
   await page.keyboard.press('Escape')
   await page.goto('/#/reports/insights')
@@ -2221,7 +2224,7 @@ test('check-in: clock in and out today, update attendance for payroll, add a sit
 test('masters: one menu for master data; add a customer and an item from inside a sales order without losing it', async ({ page }, info) => {
   await fullMenu(page)
   await page.goto('/#/masters')
-  await expect(page.getByRole('heading', { name: 'Masters', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'All Masters', level: 1 })).toBeVisible()
   await page.getByTestId('help-btn').click()
   await expect(page.getByTestId('help-panel')).toContainText('+ New customer')
   await page.getByTestId('help-close').click()
@@ -2230,8 +2233,10 @@ test('masters: one menu for master data; add a customer and an item from inside 
   await shot(page, `180-masters-${info.project.name}`)
   // the menu lists them once, under Masters, and each opens at its usual address
   await page.getByTestId('topnav-masters').click()
-  await expect(page.getByRole('menuitem', { name: 'Customers', exact: true })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'Customers', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Customers', exact: true })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Sales', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sales masters', level: 1 })).toBeVisible()
+  await page.getByTestId('ms-open-customers').click()
   await expect(page).toHaveURL(/#\/crm\/customers/)
   await expect(page.getByTestId('breadcrumbs')).toContainText('Masters')
   await page.getByTestId('topnav-money').click()
@@ -2350,7 +2355,8 @@ test('four menus by default: Masters, Transactions, Reports and Settings reach e
   await page.getByTestId('lib-Finance dashboard').click()
   await expect(page).toHaveURL(/#\/finance/)
   // branches and warehouses are master data
-  await menu(page, 'Masters', 'Branches & Warehouses')
+  await menu(page, 'Masters', 'Inventory')
+  await page.getByTestId('ms-open-locations').click()
   await expect(page).toHaveURL(/#\/branches/)
   // every module menu back on, then off again from Edit menu
   await page.goto('/#/settings/navigation')

@@ -10,7 +10,8 @@ import { Overview } from './reports/Overview'
 import { Insights } from './reports/Insights'
 import { ReportView } from './reports/ReportView'
 import { reportById } from './reports/defs'
-import { ReportBuilder, ReportLibrary } from './reports/Builder'
+import { ReportBuilder, ReportGroupPage, ReportLibrary } from './reports/Builder'
+import { isReportGroup } from './lib/transactions'
 import { SalesReportsPage } from './reports/SalesReports'
 import { Workspace, WORKSPACE_MODULES } from './pages/Workspace'
 import { ApprovalsPage, AuditLog } from './pages/Approvals'
@@ -58,9 +59,9 @@ function Main() {
   else if (route.module === 'reports') {
     const rp = route.page ?? defaultPage('reports')
     page = rp === 'insights' ? (can('finance', 'view') ? <Insights /> : <EmptyState art="lock" title="No access">Company Insights includes receivables, payables and margin, so it needs view access to Finance. Your role ({role.name}) has its own dashboard under Reports.</EmptyState>)
-      : rp === 'approvals' ? <ApprovalsPage /> : rp === 'assist' ? <AssistPage /> : rp === 'help' ? <HelpPage /> : rp === 'library' ? <ReportLibrary /> : rp === 'builder' ? <ReportBuilder /> : rp === 'sales-reports' ? <SalesReportsPage /> : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
+      : rp === 'approvals' ? <ApprovalsPage /> : rp === 'assist' ? <AssistPage /> : rp === 'help' ? <HelpPage /> : rp === 'library' ? <ReportLibrary /> : rp === 'builder' ? <ReportBuilder /> : rp === 'sales-reports' ? <SalesReportsPage /> : isReportGroup(rp) ? <ReportGroupPage key={rp} group={rp} /> : rp === 'overview' || !reportById(rp) ? <Overview /> : <ReportView key={rp} id={rp} />
   }
-  else if (route.module === 'masters') page = <MastersHome />
+  else if (route.module === 'masters') page = <MastersHome key={route.page ?? 'home'} group={route.page ?? 'home'} />
   else if (route.module === 'transactions') page = <TransactionsHub key={route.page ?? 'home'} group={route.page ?? 'home'} />
   else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'organization' ? <OrganizationPage /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : route.page === 'custom-fields' ? <CustomFieldsPage /> : route.page === 'workflows' ? <WorkflowsPage /> : route.page === 'api' ? <ApiPage /> : route.page === 'web-shop' ? <WebShopPage /> : route.page === 'country' ? <CountryPage /> : route.page === 'controls' ? <ControlsPage /> : <CompanySettings />
   else if (WORKSPACE_MODULES.includes(route.module) && (route.page ?? defaultPage(route.module)) === 'home') page = <Workspace module={route.module} />

@@ -254,8 +254,13 @@ export interface BuilderSpec {
   sort2?: { key: string; dir: 'asc' | 'desc' } | null
   /** Month-wise view: one row per value of `by` (blank: one row for all), one column per month, with the change against the month before. */
   pivot?: { by: string; measure: string; fromYear?: number; toYear?: number; months?: number[]; trend?: boolean } | null
+  /** How each total is worked out: sum (default), average, smallest, largest or count of records. */
+  aggs?: Record<string, Agg>
+  /** Saved for everyone in the company (default) or only for the person who saved it. */
+  visibility?: 'global' | 'private'
   createdBy?: string; createdAt?: string
 }
+export type Agg = 'sum' | 'avg' | 'min' | 'max' | 'count'
 
 /* ---------- HR and payroll (demo scope) ---------- */
 export type EmpStatus = 'Active' | 'On leave' | 'Left'

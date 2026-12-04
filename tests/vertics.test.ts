@@ -93,3 +93,19 @@ test('Excel export is a real workbook with numbers and a bold totals row', () =>
   assert.match(xml, /Customer Wise/)
   assert.match(xml, /s="1"[^>]*><is><t xml:space="preserve">Total</)
 })
+
+test('values can be averaged, counted, lowest or highest instead of summed', () => {
+  const base = { id: '', name: '', source: 'sales-items', columns: ['customer', 'qty', 'amount'], conds: [], groupBy: 'customer', chart: 'none' as const }
+  const sumOut = runSpec(idx, base)
+  const avg = runSpec(idx, { ...base, aggs: { amount: 'avg', qty: 'count' } })
+  assert.equal(avg.totals.qty, lines.length)
+  assert.equal(avg.totals.amount, round2(sumOut.totals.amount / lines.length))
+  const g = avg.groups![0], rs = g.rows
+  assert.equal(g.sums.amount, round2(rs.reduce((s, r) => s + r.amount, 0) / rs.length))
+  const mx = runSpec(idx, { ...base, aggs: { amount: 'max' } }), mn = runSpec(idx, { ...base, aggs: { amount: 'min' } })
+  assert.equal(mx.totals.amount, Math.max(...lines.map(r => r.amount)))
+  assert.equal(mn.totals.amount, Math.min(...lines.map(r => r.amount)))
+  const t = outTable(avg, { ...base, aggs: { amount: 'avg', qty: 'count' } })
+  assert.ok(t.cols.some(c => c.label === 'Amount (average)'))
+  assert.equal(t.cols.find(c => c.key === 'amount')!.totalFn!(t.rows), avg.totals.amount)
+})

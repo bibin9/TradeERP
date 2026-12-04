@@ -9,9 +9,9 @@ import { applyCountry, setCountry } from './country'
 import { industryDefaults } from './industry'
 import { buildBooks, currentTenantId, ls, pack, ss, syncTenantFromData, tenantById, tk, unpack, type BookMakers } from './tenants'
 import { addDays, today, uid } from './util'
-import { MASTERS } from './masters'
+import { MASTERS, MASTER_GROUPS } from './masters'
 import { autoSend as autoSendEInvoices } from './einvoice'
-import { TRANSACTIONS, TX_GROUPS } from './transactions'
+import { TRANSACTIONS, TX_GROUPS, REPORT_GROUPS, REPORT_GROUP_MODULES } from './transactions'
 import { can as canFn, allowedBranches, currentUser as curUser, roleOf } from './access'
 import type { AppUser, PermAction, Role } from './types'
 
@@ -20,7 +20,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
     { id: 'insights', label: 'Company Insights' }, { id: 'assist', label: 'PROfix Assist (AI)' }, { id: 'overview', label: 'Dashboard' }, { id: 'approvals', label: 'Approvals' }, { id: 'library', label: 'All Reports' }, { id: 'help', label: 'Help & User Manual' }, { id: 'builder', label: 'Report Builder' }, { id: 'stock-valuation', label: 'Stock on Hand & Valuation' },
     { id: 'ledger', label: 'Stock Movement Ledger' }, { id: 'in-transit', label: 'Stock in Transit' }, { id: 'low-stock', label: 'Low Stock' },
     { id: 'procurement-status', label: 'Procurement Status' }, { id: 'receivables-aging', label: 'Receivables Aging' },
-    { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }, { id: 'sales-reports', label: 'Sales Reports' }] },
+    { id: 'stock-aging', label: 'Stock Aging' }, { id: 'sales-margin', label: 'Sales & Gross Margin' }, { id: 'sales-reports', label: 'Sales Reports' }, ...REPORT_GROUPS.map(g => ({ id: g.id, label: g.id === 'dashboards' ? 'Dashboards' : `${g.label} reports` }))] },
   { id: 'inventory', label: 'Inventory', optional: true, pages: [{ id: 'home', label: 'Inventory Home' }, { id: 'items', label: 'Items' }, { id: 'stock', label: 'Stock by Location' }, { id: 'transfers', label: 'Transfers' }, { id: 'pick-lists', label: 'Pick Lists' }, { id: 'opening-stock', label: 'Opening Stock' }, { id: 'entries', label: 'Stock Entries' }, { id: 'damage', label: 'Damage & Write-off' }, { id: 'count', label: 'Stock Count' }, { id: 'batches', label: 'Batches & Expiry' }, { id: 'serials', label: 'Serial Numbers' }, { id: 'variants', label: 'Item Variants' }, { id: 'units', label: 'Units of Measure' }, { id: 'paper', label: 'Paper & Board' }, { id: 'categories', label: 'Item Categories' }, { id: 'quality', label: 'Quality Inspections' }] },
   { id: 'procurement', label: 'Procurement', optional: true, pages: [{ id: 'home', label: 'Procurement Home' }, { id: 'orders', label: 'Purchase Orders' }, { id: 'requests', label: 'Material Requests' }, { id: 'rfqs', label: 'Supplier Quotes' }, { id: 'receipts', label: 'Goods Receipts' }, { id: 'returns', label: 'Purchase Returns' }, { id: 'landed-costs', label: 'Landed Costs' }, { id: 'lcs', label: 'LCs & Trust Receipts' }, { id: 'advances', label: 'Supplier Advances' }, { id: 'last-rates', label: 'Supplier Last Rates' }, { id: 'scorecards', label: 'Supplier Scorecards' }] },
   { id: 'sales', label: 'Sales', optional: true, pages: [{ id: 'home', label: 'Sales Home' }, { id: 'pos', label: 'Point of Sale' }, { id: 'enquiries', label: 'Enquiries' }, { id: 'quotations', label: 'Quotations' }, { id: 'orders', label: 'Sales Orders' }, { id: 'invoices', label: 'Invoices' }, { id: 'returns', label: 'Sales Returns' }, { id: 'packages', label: 'Packages & Shipments' }, { id: 'last-rates', label: 'Customer Last Rates' }, { id: 'salesman-reports', label: 'Salesman Reports' }, { id: 'salesmen', label: 'Salesmen' }, { id: 'price-lists', label: 'Price Lists' }, { id: 'commissions', label: 'Sales Commissions' }, { id: 'portal', label: 'Customer Portal' }] },
@@ -41,7 +41,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
   { id: 'manufacturing', label: 'Manufacturing', optional: true, pages: [{ id: 'home', label: 'Manufacturing Home' }, { id: 'boms', label: 'Bills of Materials' }, { id: 'work-orders', label: 'Work Orders' }, { id: 'plan', label: 'Production Plan' }, { id: 'subcontracting', label: 'Subcontracting' }] },
   { id: 'projects', label: 'Projects', optional: true, pages: [{ id: 'home', label: 'Projects Home' }, { id: 'estimates', label: 'Estimates & BOQ' }, { id: 'list', label: 'Projects' }, { id: 'tasks', label: 'Tasks' }, { id: 'timesheets', label: 'Timesheets' }, { id: 'service', label: 'Service Calls' }] },
   { id: 'transactions', label: 'Transactions', optional: false, pages: [{ id: 'home', label: 'All Transactions' }, ...TX_GROUPS.map(g => ({ id: g.id, label: g.label }))] },
-  { id: 'masters', label: 'Masters', optional: false, pages: [{ id: 'home', label: 'All Masters' }, ...MASTERS.map(m => ({ id: m.id, label: m.label }))] },
+  { id: 'masters', label: 'Masters', optional: false, pages: [{ id: 'home', label: 'All Masters' }, ...MASTER_GROUPS.map(g => ({ id: g.id, label: g.label })), ...MASTERS.map(m => ({ id: m.id, label: m.label }))] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
   { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'organization', label: 'Organization & Plan' }, { id: 'users', label: 'Users & Roles' }, { id: 'controls', label: 'Sales & Stock Controls' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'web-shop', label: 'Web Shop (WooCommerce)' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
@@ -276,9 +276,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const txList = useCallback(() => TRANSACTIONS.filter(x => !companyHidesModule(co, x.module) && can(x.module, 'view') && !companyHidesPage(co, x.module, x.page)), [can, co])
   const shown = useCallback((m: ModuleId) => !prefs.hidden.includes(m) && (m === 'masters' ? masterList().some(x => !prefs.hidden.includes(x.module)) : m === 'transactions' ? txList().some(x => !prefs.hidden.includes(x.module)) : !companyHidesModule(co, m) && can(m, 'view')), [prefs.hidden, can, co, masterList, txList])
   const available = useCallback((m: ModuleId) => (m === 'masters' ? masterList().length > 0 : m === 'transactions' ? txList().length > 0 : !companyHidesModule(co, m) && can(m, 'view')), [can, co, masterList, txList])
-  const allPagesOf = useCallback((m: ModuleId) => (m === 'masters' ? [moduleById(m).pages[0], ...masterList().map(x => ({ id: x.id, label: x.label }))]
+  const allPagesOf = useCallback((m: ModuleId) => (m === 'masters' ? [moduleById(m).pages[0], ...MASTER_GROUPS.filter(g => masterList().some(x => x.group === g.id)), ...masterList().map(x => ({ id: x.id, label: x.label }))]
     : m === 'transactions' ? moduleById(m).pages.filter(p => p.id === 'home' || txList().some(x => x.group === p.id))
-    : moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view')))), [can, co, masterList, txList])
+    : moduleById(m).pages.filter(p => !companyHidesPage(co, m, p.id) && !(m === 'reports' && p.id === 'insights' && !can('finance', 'view')) && !(m === 'reports' && REPORT_GROUP_MODULES[p.id] && !REPORT_GROUP_MODULES[p.id].some(x => x === 'reports' || (!companyHidesModule(co, x) && can(x, 'view')))))), [can, co, masterList, txList])
   const pagesOf = useCallback((m: ModuleId) => allPagesOf(m).filter(p => !(prefs.hiddenPages ?? []).includes(`${m}:${p.id}`)), [allPagesOf, prefs.hiddenPages])
   const defaultPage = useCallback((m: ModuleId) => (m === 'reports' ? (role.id === 'owner' && can('finance', 'view') && pagesOf('reports').some(p => p.id === 'insights') ? 'insights' : 'overview') : (pagesOf(m)[0] ?? moduleById(m).pages[0]).id), [role.id, can, pagesOf])
   // keep the active branch inside the signed-in user's scope

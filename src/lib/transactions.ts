@@ -8,6 +8,13 @@ export const TX_GROUPS = [
   { id: 'finance', label: 'Finance' }, { id: 'hr', label: 'HR & Payroll' }, { id: 'production', label: 'Production & Projects' }, { id: 'crm', label: 'CRM' },
 ] as const
 export type TxGroup = typeof TX_GROUPS[number]['id']
+/** Reports are grouped the same way, with the dashboards first. */
+export const REPORT_GROUPS: readonly { id: string; label: string }[] = [{ id: 'dashboards', label: 'Dashboards' }, ...TX_GROUPS]
+/** Report screens that stay at the top of the Reports menu; every other report sits under its group. */
+export const REPORT_GENERAL = ['insights', 'assist', 'overview', 'approvals', 'library', 'builder', 'help']
+export const isReportGroup = (p: string) => REPORT_GROUPS.some(g => g.id === p)
+/** The modules whose reports fill each group: a group shows when the company uses one of them. */
+export const REPORT_GROUP_MODULES: Record<string, ModuleId[]> = { dashboards: ['reports'], sales: ['sales'], purchase: ['procurement'], inventory: ['inventory'], finance: ['finance'], hr: ['hr'], production: ['manufacturing', 'projects'], crm: ['crm'] }
 export interface TxDef {
   id: string; label: string; group: TxGroup; module: ModuleId; page: string; blurb: string
   /** "+ New" opens this, with the permission it needs. */
