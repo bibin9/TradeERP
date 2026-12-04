@@ -47,6 +47,14 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
         <Field label="Reorder level"><input type="number" min={0} step={1} value={f.reorderLevel} onChange={s('reorderLevel')} /></Field>
         <Field label="Bottom price (AED)" hint="Lowest price per unit it may be sold at; blank = no floor"><input type="number" min={0} step={0.01} value={f.minPrice ?? ''} onChange={e => setF(x => ({ ...x, minPrice: e.target.value === '' ? undefined : Number(e.target.value) }))} data-testid="item-min-price" /></Field>
       </div>
+      <h3 className="form-sub">Reporting</h3>
+      <p className="small muted">Used to group and filter the sales reports, such as Brand Wise or Department Wise.</p>
+      <div className="form-grid">
+        {([['brand', 'Brand'], ['division', 'Division'], ['department', 'Department'], ['itemType', 'Item type'], ['color', 'Colour'], ['finish', 'Finish'], ['size', 'Size']] as const).map(([k, label]) => {
+          const opts = [...new Set(idx.data.items.map(i => i[k]).filter(Boolean))] as string[]
+          return <Field key={k} label={label}><input list={`item-${k}-list`} value={f[k] ?? ''} onChange={e => setF(x => ({ ...x, [k]: e.target.value.trim() ? e.target.value : undefined }))} data-testid={`item-${k}`} /><datalist id={`item-${k}-list`}>{opts.map(o => <option key={o} value={o} />)}</datalist></Field>
+        })}
+      </div>
       <h3 className="form-sub">Customs</h3>
       <div className="form-grid">
         <Field label="HS code" hint="Customs tariff code, e.g. 9405.11.00"><input value={f.hsCode ?? ''} onChange={e => setF(x => ({ ...x, hsCode: e.target.value.trim() || undefined }))} placeholder="0000.00.00" data-testid="item-hs" /></Field>
@@ -136,6 +144,10 @@ export function PartyForm({ type, id, pick }: { type: 'customers' | 'suppliers';
         {type === 'customers' && (idx.data.commissionPlans ?? []).length > 0 && <Field label="Salesperson"><select value={f.salesRep ?? ''} onChange={e => setF(x => ({ ...x, salesRep: e.target.value || undefined }))} data-testid="party-sales-rep"><option value="">None</option>{(idx.data.commissionPlans ?? []).map(p => <option key={p.empId} value={p.empId}>{idx.data.employees.find(e => e.id === p.empId)?.name}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Salesman" hint="Tagged on their orders and invoices"><select value={f.salesmanId ?? ''} onChange={e => setF(x => ({ ...x, salesmanId: e.target.value || undefined }))} data-testid="party-salesman"><option value="">From the salesperson, or none</option>{salesmenOf(idx.data).filter(m => m.active).map(m => <option key={m.id} value={m.id}>{m.name} · {m.area}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Price list"><select value={f.priceListId ?? ''} onChange={s('priceListId')} data-testid="party-price-list"><option value="">Standard selling</option>{(idx.data.priceLists ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
+        {type === 'customers' && ([['category', 'Customer category', 'e.g. Printing press'], ['customerType', 'Customer type', 'e.g. Corporate'], ['slab', 'Customer slab', 'e.g. A']] as const).map(([k, label, ph]) => {
+          const opts = [...new Set(idx.data.customers.map(c => c[k]).filter(Boolean))] as string[]
+          return <Field key={k} label={label}><input list={`party-${k}-list`} value={f[k] ?? ''} placeholder={ph} onChange={e => setF(x => ({ ...x, [k]: e.target.value.trim() ? e.target.value : undefined }))} data-testid={`party-${k}`} /><datalist id={`party-${k}-list`}>{opts.map(o => <option key={o} value={o} />)}</datalist></Field>
+        })}
         {type === 'customers' && <Field label="Lead stage"><select value={f.stage} onChange={s('stage')}>{STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>}
       </div>
       {!hasOpening && can('finance', 'post') && <>

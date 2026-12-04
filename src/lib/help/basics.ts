@@ -122,6 +122,7 @@ export const GLOSSARY: Term[] = [
   { term: 'Credit hold', meaning: 'A sales order stopped because it would take the customer over their credit limit.' },
   { term: 'Price list', meaning: 'A set of prices for a group of customers, such as wholesale or contractor.' },
   { term: 'POS', meaning: 'Point of sale: the shop till where walk-in customers pay.' },
+  { term: 'Transaction mode', meaning: 'How a sale was settled: Cash, Credit card, Cash + card, or Credit (on the customer account). The sales reports split by it.' },
   { term: 'Shift / Z report', meaning: 'A till session from opening to closing. The Z report is the summary printed when the drawer is counted at the end.' },
   { term: 'Material request (MR)', meaning: 'A branch or site asking for items it needs. Filled from another warehouse or bought.' },
   { term: 'RFQ', meaning: 'Request for quotation: asking several suppliers for prices so you can compare them.' },

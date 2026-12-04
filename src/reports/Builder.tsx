@@ -8,7 +8,9 @@ import { DataTable, toCsv, type Col, type Sort } from '../components/DataTable'
 import { Btn, EmptyState, Modal, PageHeader } from '../components/ui'
 import { downloadText, fmtAED, fmtAEDShort, fmtQty, today, uid, cx } from '../lib/util'
 import { chartAnim } from '../lib/motion'
-import { BUILDER_KEY as KEY, LIBRARY, SOURCES, builderLink, isNumeric, runSpec, sourceById, type BuilderSpec, type Cond, type LibEntry, type Op } from './builder'
+import { BUILDER_KEY as KEY, LIBRARY, MONTHS, SOURCES, builderLink, isNumeric, runSpec, sourceById, type BuilderSpec, type Cond, type LibEntry, type Op } from './builder'
+import { outTable, tableXlsx } from './outTable'
+import { downloadBytes } from '../lib/xlsx'
 
 const PIE = ['#0f766e', '#2a9d8f', '#5eb8ad', '#1e3a5f', '#8aa1bd', '#e9a23b', '#c2410c', '#7c3aed', '#64748b', '#99e0d6']
 const OPS: { op: Op; label: string }[] = [{ op: '=', label: 'is' }, { op: '!=', label: 'is not' }, { op: 'contains', label: 'contains' }, { op: '>', label: '>' }, { op: '>=', label: '≥' }, { op: '<', label: '<' }, { op: '<=', label: '≤' }]
@@ -39,12 +41,14 @@ export function ReportBuilder() {
   if (spec.chart === 'line') chartData.sort((a, b) => a.name.localeCompare(b.name))
   const fmtV = (v: number) => firstNum?.type === 'aed' ? fmtAEDShort(v) : fmtQty(v)
 
-  const detailCols: Col[] = out.fields.map(f => ({ key: f.key, label: f.label, type: f.type, total: isNumeric(f.type) && f.type !== 'pct' }))
-  const groupCols: Col[] = gField ? [{ key: 'group', label: gField.label }, { key: 'count', label: 'Count', type: 'num', total: true }, ...out.fields.filter(f => f.key !== spec.groupBy && isNumeric(f.type) && f.type !== 'pct').map(f => ({ key: f.key, label: `${f.label} (sum)`, type: f.type, total: true }))] : []
-  const groupRows = out.groups?.map(g => ({ _id: g.name, group: g.name, count: g.count, ...g.sums })) ?? []
-  const tableCols = gField ? groupCols : detailCols
-  const tableRows = gField ? groupRows : out.rows.map(r => ({ ...r, _id: String(r._id) }))
+  const table = outTable(out, spec)
+  const tableCols: Col[] = table.cols
+  const tableRows = table.rows
+  const groupRows = out.groups ?? []
   const [sort, setSort] = [spec.sort as Sort, (s: Sort) => setSpec(x => ({ ...x, sort: s }))]
+  const numCols = out.fields.filter(f => isNumeric(f.type) && f.type !== 'pct')
+  const groupable = src.fields.filter(f => !isNumeric(f.type) || f.type === 'num')
+  const years = [...new Set(out.rows.map(r => Number(String(r[src.dateField ?? ''] ?? '').slice(0, 4))).filter(Boolean))].sort()
 
   const setSource = (id: string) => setSpec(() => ({ ...blank(id), from: spec.from, to: spec.to }))
   const toggleCol = (k: string, on: boolean) => setSpec(s => ({ ...s, columns: on ? [...s.columns, k] : s.columns.filter(c => c !== k) }))
@@ -53,6 +57,9 @@ export function ReportBuilder() {
   const title = spec.name || (spec.id ? 'Saved report' : `${src.label} report`)
   const fileName = (spec.name || src.label).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')
   const exportCsv = () => { downloadText(`${fileName}-${today()}.csv`, toCsv(tableCols, tableRows)); toast('ok', `Exported ${tableRows.length} rows to CSV. It opens in Excel.`) }
+  const subtitle = `${src.label}${spec.from || spec.to ? ` · ${spec.from ?? '…'} to ${spec.to ?? '…'}` : ''}${spec.conds.length ? ' · ' + spec.conds.map(c => `${fmap.get(c.field)?.label} ${OPS.find(o => o.op === c.op)?.label} ${c.value}`).join(', ') : ''}`
+  const exportXlsx = () => { downloadBytes(`${fileName}-${today()}.xlsx`, tableXlsx(title, [`${idx.data.company.legalName} · ${title}`, subtitle, `Printed ${today()} · Values in AED`], table)); toast('ok', `Exported ${tableRows.length} rows to Excel.`) }
+  const setPivot = (patch: Partial<NonNullable<BuilderSpec['pivot']>> | null) => setSpec(s => ({ ...s, pivot: patch === null ? null : { by: '', measure: numCols[0]?.key ?? '', ...(s.pivot ?? {}), ...patch } }))
   const email = () => {
     const lines = [`${title} (${src.label}), ${today()}`, `${out.rows.length} records.`, ...Object.entries(out.totals).map(([k, v]) => `${fmap.get(k)?.label}: ${fmap.get(k)?.type === 'aed' ? fmtAED(v) : fmtQty(v)}`), '', 'The CSV export is attached separately.']
     location.href = `mailto:?subject=${encodeURIComponent(`${title} · ${idx.data.company.name}`)}&body=${encodeURIComponent(lines.join('\n'))}`
@@ -73,14 +80,15 @@ export function ReportBuilder() {
         actions={<>
           <Btn icon={<Plus size={16} />} onClick={() => setSpec(() => blank(spec.source))} data-testid="rb-new">New</Btn>
           <Btn icon={<Save size={16} />} variant="primary" onClick={() => setSaving(true)} data-testid="rb-save">Save</Btn>
-          <Btn perm={['reports', 'export']} icon={<FileSpreadsheet size={16} />} onClick={exportCsv} disabled={!tableRows.length} data-testid="rb-csv">Excel (CSV)</Btn>
+          <Btn perm={['reports', 'export']} icon={<FileSpreadsheet size={16} />} onClick={exportXlsx} disabled={!tableRows.length} data-testid="rb-xlsx">Export to Excel</Btn>
+          <Btn perm={['reports', 'export']} icon={<Download size={16} />} onClick={exportCsv} disabled={!tableRows.length} data-testid="rb-csv">CSV</Btn>
           <Btn perm={['reports', 'export']} icon={<Printer size={16} />} onClick={() => window.print()}>Print / PDF</Btn>
           <Btn icon={<Mail size={16} />} onClick={email} data-testid="rb-email">Email</Btn>
         </>} />
       <div className="print-header">
         <div className="print-brand">{idx.data.company.legalName} · TRN {idx.data.company.trn} · prepared in PROfix</div>
         <h1>{title}</h1>
-        <div>{src.label}{spec.from || spec.to ? ` · ${spec.from ?? '…'} to ${spec.to ?? '…'}` : ''}{spec.conds.length ? ' · ' + spec.conds.map(c => `${fmap.get(c.field)?.label} ${OPS.find(o => o.op === c.op)?.label} ${c.value}`).join(', ') : ''}</div>
+        <div>{subtitle}</div>
         <div>Printed {new Date().toLocaleString('en-GB')} · {tableRows.length} rows · Values in AED</div>
       </div>
 
@@ -115,13 +123,72 @@ export function ReportBuilder() {
           <div className="rb-two">
             <label className="field"><span className="field-label">Group by</span>
               <select value={spec.groupBy} onChange={e => setSpec(s => ({ ...s, groupBy: e.target.value, chart: e.target.value ? (s.chart === 'none' ? (e.target.value === 'month' ? 'line' : 'bar') : s.chart) : 'none' }))} data-testid="rb-group">
-                <option value="">No grouping</option>{src.fields.filter(f => !isNumeric(f.type) || f.type === 'num').map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+                <option value="">No grouping</option>{groupable.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
               </select></label>
             <label className="field"><span className="field-label">Chart</span>
               <select value={spec.chart} disabled={!spec.groupBy} onChange={e => setSpec(s => ({ ...s, chart: e.target.value as BuilderSpec['chart'] }))} data-testid="rb-chart">
                 <option value="none">None</option><option value="bar">Bar</option><option value="line">Line</option><option value="pie">Pie</option>
               </select></label>
           </div>
+
+          {spec.groupBy && <div className="rb-block" data-testid="rb-levels">
+            <div className="rb-head"><b>Then group by</b><button className="link small" onClick={() => setSpec(s => ({ ...s, thenBy: [...(s.thenBy ?? []), groupable.find(f => f.key !== s.groupBy && !(s.thenBy ?? []).includes(f.key))?.key ?? ''] }))} data-testid="rb-add-level"><Plus size={13} /> Add level</button></div>
+            {!(spec.thenBy ?? []).length && <p className="small muted">One level. Add more to get subtotals inside each group.</p>}
+            {(spec.thenBy ?? []).map((k, i) => (
+              <div key={i} className="rb-cond">
+                <select value={k} onChange={e => setSpec(s => ({ ...s, thenBy: (s.thenBy ?? []).map((x, j) => j === i ? e.target.value : x) }))} aria-label={`Level ${i + 2}`} data-testid={`rb-level-${i}`}>{groupable.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select>
+                <button className="icon-btn" aria-label="Remove level" onClick={() => setSpec(s => ({ ...s, thenBy: (s.thenBy ?? []).filter((_, j) => j !== i) }))}><X size={14} /></button>
+              </div>))}
+            <div className="sr-layout" role="radiogroup" aria-label="Layout">
+              <label className="check"><input type="radio" name="rb-layout" checked={!spec.detail} onChange={() => setSpec(s => ({ ...s, detail: false }))} data-testid="rb-summary" /> Summary</label>
+              <label className="check"><input type="radio" name="rb-layout" checked={!!spec.detail} onChange={() => setSpec(s => ({ ...s, detail: true }))} data-testid="rb-detailed" /> Detailed</label>
+            </div>
+          </div>}
+
+          <div className="rb-block">
+            <div className="rb-head"><b>Order by</b></div>
+            <div className="rb-cond">
+              <select value={spec.sort?.key ?? ''} onChange={e => setSpec(s => ({ ...s, sort: e.target.value ? { key: e.target.value, dir: s.sort?.dir ?? 'asc' } : null, sort2: e.target.value ? s.sort2 : null }))} aria-label="Order by" data-testid="rb-sort1">
+                <option value="">As entered</option>{src.fields.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select>
+              <select value={spec.sort?.dir ?? 'asc'} disabled={!spec.sort} onChange={e => setSpec(s => ({ ...s, sort: s.sort ? { ...s.sort, dir: e.target.value as 'asc' | 'desc' } : null }))} aria-label="Direction"><option value="asc">A to Z, low first</option><option value="desc">Z to A, high first</option></select>
+            </div>
+            {spec.sort && <div className="rb-cond">
+              <select value={spec.sort2?.key ?? ''} onChange={e => setSpec(s => ({ ...s, sort2: e.target.value ? { key: e.target.value, dir: s.sort2?.dir ?? 'asc' } : null }))} aria-label="Then order by" data-testid="rb-sort2">
+                <option value="">Then by…</option>{src.fields.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select>
+              <select value={spec.sort2?.dir ?? 'asc'} disabled={!spec.sort2} onChange={e => setSpec(s => ({ ...s, sort2: s.sort2 ? { ...s.sort2, dir: e.target.value as 'asc' | 'desc' } : null }))} aria-label="Then direction"><option value="asc">Low first</option><option value="desc">High first</option></select>
+            </div>}
+          </div>
+
+          {numCols.length > 0 && <div className="rb-block" data-testid="rb-footer">
+            <div className="rb-head"><b>Footer sum</b><span className="small muted">{spec.sumCols?.length ? `${spec.sumCols.length} of ${numCols.length}` : 'All'}</span></div>
+            <ul className="rb-cols">{numCols.map(f => {
+              const on = !spec.sumCols?.length || spec.sumCols.includes(f.key)
+              return <li key={f.key}><label className="check"><input type="checkbox" checked={on} onChange={() => setSpec(s => { const cur = s.sumCols?.length ? s.sumCols : numCols.map(x => x.key); const n = on ? cur.filter(k => k !== f.key) : [...cur, f.key]; return { ...s, sumCols: n.length === numCols.length ? [] : n.length ? n : [f.key] } })} data-testid={`rb-sum-${f.key}`} /> {f.label}</label></li>
+            })}</ul>
+          </div>}
+
+          {src.dateField && numCols.length > 0 && <div className="rb-block" data-testid="rb-monthwise">
+            <div className="rb-head"><label className="check"><input type="checkbox" checked={!!spec.pivot} onChange={e => setPivot(e.target.checked ? {} : null)} data-testid="rb-pivot" /> <b>Month wise</b></label></div>
+            {spec.pivot && <>
+              <div className="rb-two">
+                <label className="field"><span className="field-label">Rows</span>
+                  <select value={spec.pivot.by} onChange={e => setPivot({ by: e.target.value })} data-testid="rb-pivot-by"><option value="">All sales</option>{groupable.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
+                <label className="field"><span className="field-label">Value</span>
+                  <select value={spec.pivot.measure} onChange={e => setPivot({ measure: e.target.value })} data-testid="rb-pivot-measure">{numCols.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
+              </div>
+              <div className="rb-two">
+                <label className="field"><span className="field-label">From year</span>
+                  <select value={spec.pivot.fromYear ?? ''} onChange={e => setPivot({ fromYear: Number(e.target.value) || undefined })} data-testid="rb-pivot-from"><option value="">Any</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+                <label className="field"><span className="field-label">To year</span>
+                  <select value={spec.pivot.toYear ?? ''} onChange={e => setPivot({ toYear: Number(e.target.value) || undefined })} data-testid="rb-pivot-to"><option value="">Any</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+              </div>
+              <div className="rb-months" aria-label="Months">{MONTHS.map((m, i) => {
+                const on = !spec.pivot!.months?.length || spec.pivot!.months.includes(i + 1)
+                return <label key={m} className="check"><input type="checkbox" checked={on} onChange={() => { const cur = spec.pivot!.months?.length ? spec.pivot!.months : MONTHS.map((_, j) => j + 1); const n = on ? cur.filter(x => x !== i + 1) : [...cur, i + 1].sort((a, b) => a - b); setPivot({ months: n.length === 12 ? [] : n }) }} data-testid={`rb-month-${i + 1}`} /> {m}</label>
+              })}</div>
+              <label className="check"><input type="checkbox" checked={!!spec.pivot.trend} onChange={e => setPivot({ trend: e.target.checked })} data-testid="rb-trend" /> Show trend (average, change on last month)</label>
+            </>}
+          </div>}
 
           <div className="rb-block">
             <div className="rb-head"><b>Columns</b><span className="small muted">{spec.columns.length} shown</span></div>
@@ -142,10 +209,11 @@ export function ReportBuilder() {
             <span className="chip">{src.label}</span>
             {(spec.from || spec.to) && <span className="chip">{spec.from ?? '…'} – {spec.to ?? '…'}<button aria-label="Clear dates" onClick={() => setSpec(s => ({ ...s, from: undefined, to: undefined }))}><X size={13} /></button></span>}
             {spec.conds.filter(c => c.value !== '' || c.op === '=' || c.op === '!=').map((c, i) => <span key={i} className="chip chip-teal">{fmap.get(c.field)?.label} {OPS.find(o => o.op === c.op)?.label} {c.value || '(blank)'}</span>)}
-            {gField && <span className="chip">Grouped by {gField.label}</span>}
+            {gField && <span className="chip">Grouped by {out.levels.map(l => l.label).join(' › ')}{spec.detail ? ', detailed' : ''}</span>}
+            {out.pivot && <span className="chip">Month wise{out.pivot.by ? ` by ${out.pivot.by.label}` : ''}, {out.pivot.measure.label}</span>}
             <span className="chips-count" data-testid="rb-count">{out.rows.length} {out.rows.length === 1 ? 'record' : 'records'}{gField ? ` in ${groupRows.length} groups` : ''}</span>
           </div>
-          {gField && spec.chart !== 'none' && chartData.length > 0 && (
+          {gField && !out.pivot && spec.chart !== 'none' && chartData.length > 0 && (
             <div className="card chart-card" data-testid="rb-chartcard">
               <div className="card-head"><h3>{measure} by {gField.label.toLowerCase()}</h3><span className="muted small">{spec.chart === 'line' ? '' : 'Click to drill into a group'}</span></div>
               <ResponsiveContainer width="100%" height={220}>
@@ -167,11 +235,12 @@ export function ReportBuilder() {
             </div>
           )}
           <div className="card table-card" data-testid="rb-table">
-            <DataTable cols={tableCols} rows={tableRows} sort={sort} onSort={setSort} caption={title}
-              onRowClick={gField ? r => drill(String(r.group)) : r => { if (r._open) openDrawer(r._open) }}
+            <DataTable cols={tableCols} rows={tableRows} sort={table.kind === 'levels' ? null : sort} onSort={table.kind === 'levels' ? undefined : setSort} caption={title}
+              highlight={table.bold}
+              onRowClick={table.kind === 'groups' ? r => drill(String(r.group)) : table.kind === 'pivot' ? undefined : r => { if (table.clickable(r) && r._open) openDrawer(r._open) }}
               empty={spec.columns.length ? 'No records match. Loosen a filter or widen the dates.' : 'Tick at least one column.'} />
           </div>
-          {gField && <p className="small muted">Click a group to see its records.</p>}
+          {table.kind === 'groups' && <p className="small muted">Click a group to see its records.</p>}
         </section>
       </div>
       {saving && <SaveModal initial={spec.name} existing={!!spec.id} onClose={() => setSaving(false)} onSave={save} />}
@@ -194,7 +263,7 @@ function SaveModal({ initial, existing, onClose, onSave }: { initial: string; ex
     <Modal title="Save report" onClose={onClose} actions={<><Btn onClick={onClose}>Cancel</Btn>
       {existing && <Btn disabled={!name.trim()} onClick={() => onSave(name.trim(), true)}>Save as new</Btn>}
       <Btn variant="primary" disabled={!name.trim()} onClick={() => onSave(name.trim(), false)} data-testid="rb-save-confirm">{existing ? 'Update' : 'Save'}</Btn></>}>
-      <p className="muted">Saves the source, columns, filters, dates, grouping and chart. Everyone in the company can open it from All reports.</p>
+      <p className="muted">Saves the source, columns, filters, dates, grouping levels, layout, order, footer sums, month-wise settings and chart. Everyone in the company can open it from All reports.</p>
       <label className="field"><span className="field-label">Report name</span>
         <input autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Overdue invoices by customer" data-testid="rb-name" onKeyDown={e => { if (e.key === 'Enter' && name.trim()) onSave(name.trim(), false) }} /></label>
     </Modal>

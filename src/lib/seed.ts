@@ -35,7 +35,7 @@ import { seedShipping } from './shipping'
 import { seedCrmPlus } from './crmplus'
 import { seedUnits } from './units'
 import { seedCheckins } from './checkin'
-import { createExpenseBill } from './accounting'
+import { createExpenseBill, receiveCustomer } from './accounting'
 import { seedVariants, variantsOf } from './variants'
 import { seedPos } from './pos'
 import { seedTrade, seedTradeBooks } from './trade'
@@ -317,9 +317,32 @@ export function seedData(): Data {
   seedShipping(d, T)
   seedTrade(d)
   seedWoo(d)
+  seedReportAttrs(d)
   seedAccountGroups(d)
   seedEInvoice(d, T)
   return d
+}
+
+/** Brand, division, department, colour and size on items, and category, type and slab on customers,
+ *  so the brand, department, division and customer category sales reports have something to show. */
+export function seedReportAttrs(d: Data) {
+  const BRAND: Record<string, string> = { LED: 'Lumora', BLB: 'Lumora', TUB: 'Lumora', PNL: 'Lumora', FLD: 'BrightPro', STL: 'BrightPro', CBL: 'Ducab', CND: 'Polyflex', SWT: 'Nexa', SKT: 'Nexa', MCB: 'Voltguard', DB: 'Voltguard', EXT: 'Homeline', ADP: 'Homeline' }
+  const DEPT: Record<string, string> = { Lighting: 'Lighting', 'Cables & Wiring': 'Cables', Switchgear: 'Electrical', Accessories: 'Retail' }
+  for (const it of d.items) {
+    const pre = it.sku.split('-')[0]
+    it.brand ??= BRAND[pre] ?? (it.paper ? 'Silver Star Paper' : 'Generic')
+    it.division ??= it.category === 'Lighting' ? 'Lighting division' : it.paper ? 'Paper division' : 'Electrical division'
+    it.department ??= DEPT[it.category] ?? it.category
+    it.itemType ??= it.uom === 'ROLL' || it.uom === 'LEN' ? 'Bulk' : 'Unit'
+    if (pre === 'SWT' || pre === 'SKT') { it.color ??= 'White'; it.finish ??= 'Gloss' }
+    const w = it.name.match(/(\d+)W\b/); if (w) it.size ??= `${w[1]}W`
+  }
+  // a few counter sales settled in cash on the day, so the direct cash sales report has rows
+  const open = d.invoices.filter(i => !i.opening && !i.paid && i.total > 0 && i.total < 15000 && (!d.company.lockDate || i.date > d.company.lockDate) && !(d.posSales ?? []).some(p => p.invoiceId === i.id))
+    .sort((a, b) => b.date.localeCompare(a.date)).filter((_, n) => n % 3 === 0).slice(0, 6)
+  for (const inv of open) { try { receiveCustomer(d, inv.id, inv.total, '1120', inv.date) } catch { /* period closed */ } }
+  const CAT = ['Contractor', 'Retailer', 'Facility management', 'Developer'], TYPE = ['Corporate', 'Trade', 'Walk-in'], SLAB = ['A', 'B', 'C']
+  d.customers.forEach((c, i) => { c.category ??= CAT[i % CAT.length]; c.customerType ??= TYPE[i % TYPE.length]; c.slab ??= SLAB[Math.min(2, Math.floor(i / Math.max(1, Math.ceil(d.customers.length / 3))))] })
 }
 
 /** Enquiries and quotations behind the larger (project) orders, plus enquiries that were never quoted and
