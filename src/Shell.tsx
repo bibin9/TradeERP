@@ -1,3 +1,4 @@
+import { OrgSwitcher } from './components/Tenancy'
 import { AiBadge, AI_PAGES } from './components/AiBadge'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Database, LayoutGrid, BarChart3, Boxes, ShoppingCart, BadgeDollarSign, Landmark, Users, Building2, Settings, ChevronsLeft, ChevronsRight, Search, Plus, Presentation, Pin, Bookmark, ChevronDown, PanelLeft, PanelTop, Home, ChevronRight, Moon, Sun, Languages, Menu, ScanLine, Rows3, Rows4, LogOut, Compass, ArrowLeftRight, IdCard, Eye, EyeOff, PencilLine, FolderKanban, Factory, BookOpen, ReceiptText } from 'lucide-react'
@@ -320,6 +321,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void } = {}) {
         <button className="btn btn-ghost layout-toggle" onClick={() => setPrefs(p => ({ ...p, dark: !p.dark }))} aria-pressed={!!prefs.dark} data-testid="dark-toggle"
           title={prefs.dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={prefs.dark ? 'Switch to light mode' : 'Switch to dark mode'}>{prefs.dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <QuickCreate />
+        <OrgSwitcher compact={!!onMenu} />
         <UserMenu />
         <button className={cx('btn', prefs.presentation ? 'btn-on' : 'btn-ghost')} aria-pressed={prefs.presentation} onClick={() => setPrefs(p => ({ ...p, presentation: !p.presentation }))} title="Presentation Mode: larger text and collapsed menu" data-testid="presentation-toggle">
           <Presentation size={17} /> <span className="hide-sm">{t(prefs.presentation ? 'Exit presenting' : 'Present')}</span>

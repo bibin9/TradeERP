@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { AiBadge } from './AiBadge'
 import { ArrowRight, Boxes, Globe2, IdCard, Landmark, ShieldCheck, Users } from 'lucide-react'
 import { useApp } from '../lib/store'
@@ -10,6 +11,7 @@ import { OPEN_KEY } from './DemoGuide'
 import { EditionCompare } from './EditionCompare'
 import { useState } from 'react'
 import { PlayCircle } from 'lucide-react'
+import { LoginOrgBar, MultiCompanyPromo } from './Tenancy'
 
 const IND_AR: Record<IndustryId, string> = { trading: 'تجارة وتوزيع', retail: 'تجزئة', services: 'خدمات', manufacturing: 'تصنيع', contracting: 'مقاولات' }
 const IND_SHORT: Record<IndustryId, string> = { trading: 'Trading', retail: 'Retail', services: 'Services', manufacturing: 'Manufacturing', contracting: 'Contracting' }
@@ -28,7 +30,7 @@ export function Login() {
   /** One click into the UAE trading scenario as the Owner, with the three-step client demo open. Industry, edition and role can be changed afterwards. */
   const startDemo = () => {
     if (!act(d => { updateCompany(d, { ...industryDefaults(['trading']), edition: 'business' }); if (countryOf(d.company).id !== 'ae') setCountry(d, 'ae') })) return
-    try { sessionStorage.setItem(OPEN_KEY, '1') } catch { /* ignore */ }
+    try { ss.set(OPEN_KEY, '1') } catch { /* ignore */ }
     setPrefs(p => ({ ...p, demoGuide: true, tourDone: true }))
     signIn(owner.id, { noTour: true })
   }
@@ -38,18 +40,21 @@ export function Login() {
         <div className="login-logo"><LogoMark size={46} /><span><b>PRO</b>fix</span></div>
         <h1>{ar ? 'كل أعمالك في مكان واحد' : 'Your whole business, in one place.'}</h1>
         <p>{ar ? 'المبيعات والمشتريات والمخزون والمالية والموارد البشرية لشركات الإمارات، من المتجر الصغير إلى المجموعة' : 'Sales, buying, stock, finance and HR for UAE businesses of every kind, from a small shop to a group.'}</p>
-        <div className="login-art"><Art name="warehouse" size={300} /></div>
+        <div className="login-art"><Art name="warehouse" size={210} /></div>
+        <MultiCompanyPromo />
         <ul className="login-points">
           <li className="login-ai" data-testid="login-ai"><AiBadge />{ar ? ' يقرأ الفواتير والهوية الإماراتية، ويعدّ عروض الأسعار، ويطابق البنك، ويتوقع النقد' : ' Reads bills and Emirates IDs, drafts quotes on request, matches the bank, forecasts cash'}</li>
           <li>{ar ? 'اختر نشاطك: تجارة، تجزئة، خدمات، تصنيع أو مقاولات' : 'Set up for trading, retail, services, manufacturing or contracting'}</li>
           <li>{ar ? 'ضريبة القيمة المضافة 5٪ والعملة بالدرهم' : '5% VAT and AED built in'}</li>
           <li>{ar ? 'صلاحيات حسب الدور ولوحات لكل فريق' : 'Role-based access and dashboards for each team'}</li>
           <li>{ar ? 'باقات للشركات الصغيرة والمتوسطة والكبيرة' : 'Starter, Business and Enterprise editions'}</li>
+          <li>{ar ? 'عدة شركات بدفاتر منفصلة تمامًا' : 'Many companies, each with completely separate books'}</li>
         </ul>
         <div className="login-org">{data.company.name}</div>
       </section>
       <section className="login-panel">
         <div className="login-top">
+          <LoginOrgBar />
           <button className="btn btn-ghost" onClick={() => setPrefs(p => ({ ...p, lang: ar ? 'en' : 'ar' }))} data-testid="login-lang"><Globe2 size={16} /> {ar ? 'English' : 'العربية'}</button>
         </div>
         <div className="login-box">

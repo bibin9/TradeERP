@@ -1004,6 +1004,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Open "Fine-tune modules and screens" to switch single screens on or off.' },
     ] },
   ], terms: ['TRN'] },
+  'settings:organization': { purpose: 'This company\'s workspace and plan, proof that its books are separate, and your other companies. Like Zoho\'s organization settings.', steps: [
+    { title: 'See this company', clicks: [
+      { do: 'Read This company: workspace address (?org=…), plan, trial days left, users used of the plan limit, owner.' },
+      { do: 'Read Separate books: chart of accounts, currency and fiscal year, stock, parties, documents and users that belong only to this company.' },
+    ] },
+    { title: 'Another company', clicks: [
+      { do: 'Click Switch on one of Your other companies, or use the company button at the top right, next to your name.', see: 'The other company opens with its own menu, colours, users and books. Nothing carries over.' },
+      { do: 'Click New company to sign up a new one: name and address, plan, owner and colour, then sample data or empty books.' },
+    ] },
+    { title: 'Manage every company', clicks: [{ do: 'Click Admin console to see all companies, change plans, extend trials, suspend, export or reset a company.' }] },
+  ], mistakes: ['Expecting a customer or item to appear in every company: each company keeps its own. Add it in each company that needs it.'], terms: ['Tenant'] },
   'settings:users': { purpose: 'Who can sign in, what they can see and do, and in which branches.', steps: [
     { title: 'Add a person', clicks: [{ do: 'Click Add user, type their name, choose a role and the branches they work in.' }] },
     { title: 'Change what a role can do', clicks: [{ do: 'Under Role permissions, tick view, create, post or approve for each area.' }] },

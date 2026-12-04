@@ -24,10 +24,17 @@ import { masterById } from './lib/masters'
 import { NavigationSettings, DemoSettings, CompanySettings } from './pages/Settings'
 import { UsersRoles } from './pages/Users'
 import { cx } from './lib/util'
+import { AdminConsole, BlockedCompany, OrganizationPage, TenantRoot, useAdminRoute, useTenant } from './components/Tenancy'
+import { accessBlock, ss } from './lib/tenants'
 import { companyHidesPage, editionHidesPage, editionName, industryLabel } from './lib/industry'
 
 function Gate() {
   const { signedIn } = useApp()
+  const { tenant } = useTenant()
+  const admin = useAdminRoute()
+  if (admin) return <><AdminConsole /><Toasts /></>
+  const blocked = accessBlock(tenant)
+  if (blocked) return <><BlockedCompany reason={blocked} /><Toasts /></>
   return signedIn ? <Main /> : <><Login /><Toasts /></>
 }
 function Main() {
@@ -35,7 +42,9 @@ function Main() {
   const mobile = useMedia('(max-width: 760px)')
   const [menu, setMenu] = useState(false)
   useScanner()
-  const { markDemo } = useApp()
+  const { markDemo, toast } = useApp()
+  // first visit after creating a company
+  useEffect(() => { const w = ss.get('qanat.welcome'); if (w) { ss.remove('qanat.welcome'); toast('ok', `Welcome to ${w}. Its books are completely separate from your other companies.`) } }, [toast])
   const vk = `v:${route.module}:${route.page ?? defaultPage(route.module)}`
   useEffect(() => { markDemo(vk) }, [vk, markDemo])
   // an old or typed address such as #/masters/items opens the screen at its own module's address
@@ -51,7 +60,7 @@ function Main() {
   }
   else if (route.module === 'masters') page = <MastersHome />
   else if (route.module === 'transactions') page = <TransactionsHub key={route.page ?? 'home'} group={route.page ?? 'home'} />
-  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : route.page === 'custom-fields' ? <CustomFieldsPage /> : route.page === 'workflows' ? <WorkflowsPage /> : route.page === 'api' ? <ApiPage /> : route.page === 'country' ? <CountryPage /> : route.page === 'controls' ? <ControlsPage /> : <CompanySettings />
+  else if (route.module === 'settings') page = route.page === 'demo' ? <DemoSettings /> : route.page === 'organization' ? <OrganizationPage /> : route.page === 'navigation' ? <NavigationSettings /> : route.page === 'users' ? <UsersRoles /> : route.page === 'audit' ? <AuditLog /> : route.page === 'custom-fields' ? <CustomFieldsPage /> : route.page === 'workflows' ? <WorkflowsPage /> : route.page === 'api' ? <ApiPage /> : route.page === 'country' ? <CountryPage /> : route.page === 'controls' ? <ControlsPage /> : <CompanySettings />
   else if (WORKSPACE_MODULES.includes(route.module) && (route.page ?? defaultPage(route.module)) === 'home') page = <Workspace module={route.module} />
   else page = <ModulePage key={route.module + route.page} route={route} />
   return (
@@ -71,4 +80,4 @@ function Main() {
     </div>
   )
 }
-export default function App() { return <AppProvider><Gate /></AppProvider> }
+export default function App() { return <TenantRoot>{key => <AppProvider key={key}><Gate /></AppProvider>}</TenantRoot> }

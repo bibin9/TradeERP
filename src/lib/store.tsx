@@ -4,8 +4,10 @@ import { companyHidesModule, companyHidesPage } from './industry'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Data, Filters, ModuleId, NavSection, Prefs, SavedView } from './types'
 import { buildIndex, PostingError, type Index } from './engine'
-import { DATA_VERSION, seedData } from './seed'
-import { applyCountry } from './country'
+import { DATA_VERSION, emptyData, seedData } from './seed'
+import { applyCountry, setCountry } from './country'
+import { industryDefaults } from './industry'
+import { buildBooks, currentTenantId, ls, pack, ss, syncTenantFromData, tenantById, tk, unpack, type BookMakers } from './tenants'
 import { addDays, today, uid } from './util'
 import { MASTERS } from './masters'
 import { TRANSACTIONS, TX_GROUPS } from './transactions'
@@ -40,7 +42,7 @@ export const MODULES: { id: ModuleId; label: string; optional: boolean; pages: {
   { id: 'transactions', label: 'Transactions', optional: false, pages: [{ id: 'home', label: 'All Transactions' }, ...TX_GROUPS.map(g => ({ id: g.id, label: g.label }))] },
   { id: 'masters', label: 'Masters', optional: false, pages: [{ id: 'home', label: 'All Masters' }, ...MASTERS.map(m => ({ id: m.id, label: m.label }))] },
   { id: 'branches', label: 'Branches', optional: true, pages: [{ id: 'locations', label: 'Branches & Warehouses' }] },
-  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'users', label: 'Users & Roles' }, { id: 'controls', label: 'Sales & Stock Controls' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
+  { id: 'settings', label: 'Settings', optional: false, pages: [{ id: 'company', label: 'Company Profile' }, { id: 'organization', label: 'Organization & Plan' }, { id: 'users', label: 'Users & Roles' }, { id: 'controls', label: 'Sales & Stock Controls' }, { id: 'navigation', label: 'Navigation' }, { id: 'custom-fields', label: 'Custom Fields' }, { id: 'workflows', label: 'Workflows' }, { id: 'api', label: 'API & Webhooks' }, { id: 'country', label: 'Country & Compliance' }, { id: 'audit', label: 'Audit Log' }, { id: 'demo', label: 'Sample Data' }] },
 ]
 export const moduleById = (id: ModuleId) => MODULES.find(m => m.id === id)!
 export const SHORTCUTS: { id: string; label: string; route: Route }[] = [
@@ -109,12 +111,16 @@ export interface ReportState { filters: Omit<Filters, 'branch' | 'warehouse'>; c
 export interface Toast { id: string; kind: 'ok' | 'err' | 'info'; text: string }
 
 const LS = { data: 'qanat.data', prefs: 'qanat.prefs', views: 'qanat.views', reports: 'qanat.reportState' }
-function load<T>(k: string, fallback: () => T, valid: (v: T) => boolean = () => true, store: Storage = localStorage): T {
-  try { const raw = store.getItem(k); if (raw) { const v = JSON.parse(raw) as T; if (valid(v)) return v } } catch { /* ignore */ }
+type Scoped = { get: (k: string) => string | null; set: (k: string, v: string) => void }
+function load<T>(k: string, fallback: () => T, valid: (v: T) => boolean = () => true, store: Scoped = ls): T {
+  try { const raw = store.get(k); if (raw) { const v = unpack<T>(raw); if (valid(v)) return v } } catch { /* ignore */ }
   return fallback()
 }
 
-function save(store: Storage, k: string, v: unknown) { try { store.setItem(k, JSON.stringify(v)) } catch { /* storage unavailable: keep working in memory */ } }
+function save(store: Scoped, k: string, v: unknown, packed = false) { store.set(k, packed ? pack(v) : JSON.stringify(v)) }
+
+/** What the tenant layer needs to make a company's books. */
+export const bookMakers = (): BookMakers => ({ seedData, emptyData, industryDefaults, setCountry, defaultPrefs })
 
 interface Ctx {
   data: Data; idx: Index; prefs: Prefs; views: SavedView[]
@@ -168,27 +174,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     p.v = 4
     // A new browser session starts on the user's default branch; reloads keep the active one.
     try {
-      if (!sessionStorage.getItem('qanat.session')) { p.branch = p.defaultBranch; p.warehouse = 'all'; sessionStorage.setItem('qanat.session', '1') }
+      if (!ss.get('qanat.session')) { p.branch = p.defaultBranch; p.warehouse = 'all'; ss.set('qanat.session', '1') }
     } catch { /* ignore */ }
     return p
   })
   const [views, setViewsState] = useState<SavedView[]>(() => load(LS.views, () => []))
-  const [reportState, setRS] = useState<Record<string, ReportState>>(() => load(LS.reports, () => ({}), () => true, sessionStorage))
+  const [reportState, setRS] = useState<Record<string, ReportState>>(() => load(LS.reports, () => ({}), () => true, ss))
   const [route, setRoute] = useState<Route>(() => parseHash(prefs.landing))
   const [drawers, setDrawers] = useState<DrawerSpec[]>([])
   const [picked, setPickedState] = useState<Record<string, string>>({})
   const setPicked = useCallback((token: string, id: string) => setPickedState(p => ({ ...p, [token]: id })), [])
   const [toasts, setToasts] = useState<Toast[]>([])
   const [busy, setBusy] = useState(false)
-  const [signedIn, setSignedIn] = useState(() => { try { return !!sessionStorage.getItem('qanat.auth') } catch { return true } })
+  const [signedIn, setSignedIn] = useState(() => { return !!ss.get('qanat.auth') })
   const [tour, setTour] = useState(false)
-  const [demoProgress, setDemoProgress] = useState<Record<string, boolean>>(() => load('qanat.demo', () => ({}), () => true, sessionStorage))
+  const [demoProgress, setDemoProgress] = useState<Record<string, boolean>>(() => load('qanat.demo', () => ({}), () => true, ss))
 
-  useEffect(() => { save(localStorage, LS.data, data) }, [data])
-  useEffect(() => { save(localStorage, LS.prefs, prefs) }, [prefs])
-  useEffect(() => { save(localStorage, LS.views, views) }, [views])
-  useEffect(() => { save(sessionStorage, LS.reports, reportState) }, [reportState])
-  useEffect(() => { save(sessionStorage, 'qanat.demo', demoProgress) }, [demoProgress])
+  useEffect(() => { save(ls, LS.data, data, true); syncTenantFromData(currentTenantId(), data) }, [data])
+  useEffect(() => { save(ls, LS.prefs, prefs) }, [prefs])
+  useEffect(() => { save(ls, LS.views, views) }, [views])
+  useEffect(() => { save(ss, LS.reports, reportState) }, [reportState])
+  useEffect(() => { save(ss, 'qanat.demo', demoProgress) }, [demoProgress])
   useEffect(() => {
     const on = () => setRoute(parseHash(prefs.landing))
     window.addEventListener('hashchange', on)
@@ -199,8 +205,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const on = (e: StorageEvent) => {
       if (!e.newValue) return
       try {
-        if (e.key === LS.data) { const v = JSON.parse(e.newValue) as Data; dataRef.current = v; setData(v) }
-        else if (e.key === LS.views) setViewsState(JSON.parse(e.newValue))
+        if (e.key === tk(LS.data)) { const v = unpack<Data>(e.newValue); dataRef.current = v; setData(v) }
+        else if (e.key === tk(LS.views)) setViewsState(JSON.parse(e.newValue))
       } catch { /* ignore */ }
     }
     window.addEventListener('storage', on)
@@ -241,10 +247,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ...all, [id]: fn(cur) }
   }), [])
   const resetDemo = useCallback((resetPrefs: boolean) => {
-    const fresh = seedData()
+    const tn = tenantById(currentTenantId())
+    const fresh = tn && tn.id !== 'marwa' ? buildBooks(tn, bookMakers()) : seedData()
     dataRef.current = fresh; setData(fresh); setViewsState([]); setRS({}); setDrawers([]); setDemoProgress({})
     if (resetPrefs) setPrefsState(defaultPrefs())
-    toast('ok', 'Demo data reset. LED-12 is back to 84 in Dubai Main and 6 in Sharjah.')
+    toast('ok', tn?.start === 'blank' ? `${tn.name}: books reset to empty.` : 'Demo data reset. LED-12 is back to 84 in Dubai Main and 6 in Sharjah.')
   }, [toast])
   const markDemo = useCallback((k: string) => setDemoProgress(p => (p[k] ? p : { ...p, [k]: true })), [])
 
@@ -276,14 +283,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [branchesAllowed, prefs.branch])
   const signIn = useCallback((userId: string, o?: { noTour?: boolean }) => {
     const u = data.users.find(x => x.id === userId)
-    try { sessionStorage.setItem('qanat.auth', userId) } catch { /* ignore */ }
+    ss.set('qanat.auth', userId)
     setPrefsState(p => ({ ...p, currentUser: userId, branch: !u || u.branches === 'all' ? p.defaultBranch : u.branches[0], warehouse: 'all' }))
     setSignedIn(true); setDrawers([])
     const h = '#/reports'; if (location.hash !== h) location.hash = h
     setRoute({ module: 'reports' })
     if (!prefs.tourDone && !o?.noTour) setTimeout(() => setTour(true), 450)
   }, [data.users, prefs.tourDone])
-  const signOut = useCallback(() => { try { sessionStorage.removeItem('qanat.auth') } catch { /* ignore */ } setSignedIn(false); setDrawers([]); setTour(false) }, [])
+  const signOut = useCallback(() => { ss.remove('qanat.auth'); setSignedIn(false); setDrawers([]); setTour(false) }, [])
   const value: Ctx = {
     data, idx, prefs, views, route, navigate, drawers,
     openDrawer, closeDrawer, closeAllDrawers,

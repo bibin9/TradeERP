@@ -312,6 +312,24 @@ export const WORKFLOWS: Workflow[] = [
         { do: 'When the bank confirms, click Mark cleared. If it bounces, click Mark returned unpaid.', see: 'A returned cheque makes the invoices unpaid again.' },
       ] },
     ] },
+  { id: 'multi-company', area: 'Setup', title: 'Run several companies: sign up, switch and manage', who: 'Owner, or the platform admin',
+    intro: 'Each company (tenant) on PROfix has completely separate books: its own chart of accounts, ledgers, stock, customers, suppliers, document numbers, fiscal year, users, roles and branding. You can own several and switch between them, like organizations in Zoho Books.',
+    steps: [
+      { title: 'Sign up a new company', screen: 'settings:organization', clicks: [
+        { do: 'On the start screen click New company, or in the app click the company button at the top right and choose Create a new company.' },
+        { do: 'Type the company name; the workspace address fills in. Pick industries and country, then Next.' },
+        { do: 'Pick a plan and keep the 14-day free trial ticked. Next.' },
+        { do: 'Type the owner\'s name and email, pick a brand colour, choose sample data or empty books. Next, then Create company.', see: 'The new company opens with you signed in as Owner. Its menu uses its own colour.' },
+      ] },
+      { title: 'Switch company', screen: 'settings:organization', clicks: [
+        { do: 'Click the company button at the top right and pick another company.', see: 'The other company\'s books open. Reports, documents and saved views are its own.' },
+        { do: 'Or open its address, such as ?org=gulf-build, in the browser.' },
+      ] },
+      { title: 'Manage all companies', screen: 'settings:organization', clicks: [
+        { do: 'Click Admin console (company button, or Admin on the start screen).' },
+        { do: 'Click a company to see its plan, status and usage. Change the plan, extend or convert a trial, suspend or reactivate it, export or reset its books, or delete it.', see: 'A suspended company shows a notice instead of the sign-in screen; its books are kept.' },
+      ] },
+    ], mistakes: ['Deleting a company removes its books for good. Export them first.'] },
   { id: 'go-live', area: 'Setup', title: 'Go live: units, opening stock and opening balances', who: 'Owner or Finance, with the Warehouse',
     intro: 'Moving from another system or from spreadsheets. Set up your units, bring in the stock you hold with its value, and enter what customers owe you and you owe suppliers on the go-live date.',
     steps: [

@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { BRAND_HTML, logoSvg } from '../lib/brand'
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChevronRight, CircleHelp, Printer, Search, X } from 'lucide-react'
@@ -60,7 +61,7 @@ export function HelpButton() {
   const { page } = labelOf(key)
   const flows = scope.flows.filter(w => h.flows?.includes(w.id) || w.steps.some(s => s.screen === key))
   const go = (screen: string) => { const [m, p] = screen.split(':'); setOpen(false); navigate({ module: m as ModuleId, page: p }) }
-  const manual = (focus: string) => { try { sessionStorage.setItem(FOCUS, focus) } catch { /* ignore */ } setOpen(false); navigate({ module: 'reports', page: 'help' }) }
+  const manual = (focus: string) => { try { ss.set(FOCUS, focus) } catch { /* ignore */ } setOpen(false); navigate({ module: 'reports', page: 'help' }) }
   return <>
     <button className="help-btn" onClick={() => setOpen(true)} aria-label={`Help for ${page}`} title="Help for this screen" data-testid="help-btn"><CircleHelp size={16} /> <span>{t('Help')}</span></button>
     {open && <div className="drawer-wrap" role="dialog" aria-label={`Help: ${page}`} data-testid="help-panel">
@@ -99,7 +100,7 @@ export function HelpPage() {
   const mods = screenGroups(MODULES).map(g => ({ m: { id: g.id, label: g.label }, keys: g.keys.filter(k => SCREEN_HELP[k] && scope.screenOn(k) && hit(screenText(k, SCREEN_HELP[k]))) })).filter(x => x.keys.length)
   const terms = GLOSSARY.filter(g => hit(g.term + ' ' + g.meaning))
   useEffect(() => {
-    let f = ''; try { f = sessionStorage.getItem(FOCUS) ?? ''; sessionStorage.removeItem(FOCUS) } catch { /* ignore */ }
+    let f = ''; try { f = ss.get(FOCUS) ?? ''; ss.remove(FOCUS) } catch { /* ignore */ }
     if (f) setTimeout(() => { const el = document.getElementById('help-' + f); if (el) { el.scrollIntoView({ block: 'start' }); if (el.tagName === 'DETAILS') (el as HTMLDetailsElement).open = true } }, 60)
   }, [])
   const go = (screen: string) => { const [m, p] = screen.split(':'); navigate({ module: m as ModuleId, page: p }) }

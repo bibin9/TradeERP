@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Report builder: pick a data source, columns, filters, group by and a chart, then save it.
 // The idea follows ERPNext's "Report Builder" (any list can become a report); no ERPNext code is used.
@@ -409,7 +410,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
 export const BUILDER_KEY = 'qanat.builder'
 /** Open the builder with a spec (from the library, a saved report, or a list page). */
 export function builderLink(spec: Omit<BuilderSpec, 'id' | 'name'> & { id?: string; name?: string }) {
-  try { sessionStorage.setItem(BUILDER_KEY, JSON.stringify({ id: '', name: '', ...spec })) } catch { /* ignore */ }
+  try { ss.set(BUILDER_KEY, JSON.stringify({ id: '', name: '', ...spec })) } catch { /* ignore */ }
   location.hash = '#/reports/builder'
   window.dispatchEvent(new Event('qanat-builder'))
 }

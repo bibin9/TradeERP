@@ -4,6 +4,8 @@ import { useApp, MODULES } from '../lib/store'
 import { ACTIONS, type AppUser, type PermAction, type Role } from '../lib/types'
 import { Btn, PageHeader, Section, Badge } from '../components/ui'
 import { uid } from '../lib/util'
+import { PLAN_USERS } from '../lib/tenants'
+import { editionName, editionOf } from '../lib/industry'
 
 export function UsersRoles() {
   const { data, act, can, user } = useApp()
@@ -24,7 +26,7 @@ export function UsersRoles() {
   return (
     <div className="settings">
       <PageHeader title="Users & Roles" subtitle={<span className="muted">Who can see and do what, and in which branches. Signed in as <b>{user.name}</b>.</span>}
-        actions={<Btn perm={['settings', 'create']} icon={<Plus size={16} />} onClick={() => act(d => { d.users.push({ id: uid('u'), name: 'New user', email: '', roleId: 'sales', branches: 'all', active: true }) }, 'User added. Set their name, role and branches.')}>Add user</Btn>} />
+        actions={<Btn perm={['settings', 'create']} icon={<Plus size={16} />} onClick={() => act(d => { const lim = PLAN_USERS[editionOf(d.company)]; if (d.users.filter(u => u.active).length >= lim) throw new Error(`The ${editionName(d.company)} plan allows up to ${lim} active users. Move to a bigger plan in Settings › Organization & Plan, or deactivate a user first.`); d.users.push({ id: uid('u'), name: 'New user', email: '', roleId: 'sales', branches: 'all', active: true }) }, 'User added. Set their name, role and branches.')}>Add user</Btn>} />
       <Section title="Users">
         <div className="table-wrap"><table className="dt" data-testid="users-table">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Branch access</th><th>Active</th></tr></thead>

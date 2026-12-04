@@ -181,6 +181,7 @@ export const GLOSSARY: Term[] = [
   { term: 'ISO 20022', meaning: 'The newer worldwide standard for bank messages, also called MX. Its statement files are called camt.' },
   { term: 'VAT', meaning: 'Value Added Tax: 5% in the UAE, added to most sales and purchases.' },
   { term: 'TRN', meaning: 'Tax Registration Number: your VAT number from the FTA. It is printed on every tax invoice.' },
+  { term: 'Tenant', meaning: 'One company on PROfix, with its own separate books, users and settings. Also called an organization or workspace.' },
   { term: 'FTA', meaning: 'Federal Tax Authority: the UAE government body for VAT and corporate tax.' },
   { term: 'VAT 201', meaning: 'The UAE VAT return form you file with the FTA each quarter. This system fills in its boxes for you.' },
   { term: 'Reverse charge', meaning: 'On imports, you record the VAT yourself as both owed and reclaimable, instead of the supplier charging it.' },

@@ -1,3 +1,4 @@
+import { ss } from '../lib/tenants'
 import { useState } from 'react'
 import { CustomFieldsSection } from '../components/Customize'
 import { CURRENCIES } from '../lib/currency'
@@ -295,7 +296,7 @@ export function AccountEditForm({ code }: { code: string }) {
   if (!a) return <Drawer title="Account not found"><p className="muted">No account {code}.</p></Drawer>
   return (
     <Drawer title={`${a.code} · ${a.name}`} subtitle={`${groupPath(data, groupOf(data, a).id).join(' › ')} · ${a.type}${a.system ? ' · used by automatic postings' : ''}`}
-      footer={<Actions><Btn onClick={() => { sessionStorage.setItem('qanat.glAccount', a.code); closeDrawer(); navigate({ module: 'finance', page: 'ledger' }) }} data-testid="acc-ledger">Open ledger</Btn>
+      footer={<Actions><Btn onClick={() => { ss.set('qanat.glAccount', a.code); closeDrawer(); navigate({ module: 'finance', page: 'ledger' }) }} data-testid="acc-ledger">Open ledger</Btn>
         <Btn perm={['finance', 'create']} variant="primary" onClick={() => { if (act(d => updateAccount(d, a.code, f), 'Account saved.')) closeDrawer() }} data-testid="acc-update">Save</Btn></Actions>}>
       <div className="form-grid">
         <Field label="Account name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} disabled={!can('finance', 'create')} data-testid="acc-edit-name" /></Field>
