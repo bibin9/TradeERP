@@ -28,6 +28,8 @@ export interface Item {
   hsCode?: string; origin?: string
   /** Bottom price: the lowest unit price (AED, per stock unit) it may be sold at. 0 or blank = no floor. */
   minPrice?: number
+  /** Paper or board kept in sheets: GSM and sheet size, so kilos and tonnes convert by formula and reams and pallets are packs. */
+  paper?: import('./paper').PaperSpec
 }
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 export interface Account { code: string; name: string; type: AccountType; bank?: boolean; system?: boolean
@@ -226,6 +228,7 @@ export interface Data {
   posTerminals?: import('./pos').PosTerminal[]; posShifts?: import('./pos').PosShift[]; posSales?: import('./pos').PosSale[]
   qcTemplates?: import('./quality').QcTemplate[]; inspections?: import('./quality').Inspection[]; ncrs?: import('./quality').NCR[]
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
+  lcs?: import('./lc').LetterOfCredit[]; trustReceipts?: import('./lc').TrustReceipt[]; webShop?: import('./woo').WebShop
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
   salesmen?: import('./trade').Salesman[]; amortizations?: import('./trade').Amortization[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
