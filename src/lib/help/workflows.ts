@@ -331,11 +331,15 @@ export const WORKFLOWS: Workflow[] = [
       ] },
     ], mistakes: ['Deleting a company removes its books for good. Export them first.'] },
   { id: 'go-live', area: 'Setup', title: 'Go live: units, opening stock and opening balances', who: 'Owner or Finance, with the Warehouse',
-    intro: 'Moving from another system or from spreadsheets. Set up your units, bring in the stock you hold with its value, and enter what customers owe you and you owe suppliers on the go-live date.',
+    intro: 'Moving from Tally, another system or spreadsheets. Set up your units, import your lists, bring in the stock you hold with its value, and enter what customers owe you and you owe suppliers on the go-live date.',
     steps: [
       { title: 'Units', screen: 'inventory:units', clicks: [
         { do: 'Add any unit you use that is missing with New unit (just the unit, such as SQM, and whether it can be split).' },
         { do: 'Add compound units such as BOX of 12 PCS with New compound unit, picking both units from the list.' },
+      ] },
+      { title: 'Bring in your lists', screen: 'settings:import', clicks: [
+        { do: 'Moving from Tally? Click From Tally and choose the XML export of All Masters: ledgers, parties with their open bills, and items with their stock come across in one go.' },
+        { do: 'From spreadsheets or another system: import Items, Customers, Suppliers, Employees and the Chart of accounts from Excel, one template each.', see: 'Each row is checked first; only good rows are brought in.' },
       ] },
       { title: 'Opening stock', screen: 'inventory:opening-stock', clicks: [
         { do: 'Set the opening date. Click Add items with no stock here, or pick items one by one, per location.' },

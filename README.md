@@ -35,7 +35,7 @@ Other commands:
 | --- | --- |
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run lint` | oxlint |
-| `npm run test:unit` | Posting engine tests (stock, transit, duplicates, partial receipts) |
+| `npm run test:unit` | Posting engine tests (stock, transit, duplicates, partial receipts, data import and Tally migration) |
 | `npm run test:e2e` | Playwright browser tests at 1440×900 and 1280×800 (`npx playwright install chromium` first, or set `PW_CHROME=/path/to/chrome`) |
 | `npm run check` | lint + build + unit tests |
 
@@ -228,6 +228,45 @@ Built for a printing and packaging paper trader with a Qatar branch, an import b
 - **Qatar country pack** (Settings › Country & Compliance): QAR, no VAT, 10-digit GTA TIN, 10% corporate income tax on foreign-owned profit, WPS and three weeks a year gratuity. In Finance › Group Companies a company can now be in another country: it keeps its own tax number, gets a new branch (Doha), its card shows its figures in QAR, and charges to or from it carry no UAE VAT (reverse charge on the UAE side).
 - **LCs & Trust Receipts** (Procurement, `#/procurement/lcs`). Open an LC (margin held, bank charges booked), record the shipping documents, then settle the mill's bill: margin first, the rest from the bank account or as a trust receipt loan, repaid later with interest. Accounts 1285 LC Margin Deposits, 2180 Trust Receipt Loans and 6620 Interest on Trust Receipts. The sample has one open LC and one trust receipt.
 - **Web Shop (WooCommerce)** (Settings, Enterprise, `#/settings/web-shop`). Connect with a consumer key and secret, publish items with price and free stock, push changes, and bring web orders in as sales orders (the shopper becomes a customer). Demo mode: nothing is sent; orders are simulated. Live, it would use the WooCommerce REST API (wc/v3) and the order webhook into `/api/v1/sales-orders`.
+
+## Opening stock on the item, bulk import and migration from Tally
+
+For a company moving from Tally, another system or spreadsheets.
+
+- **Opening stock on the item.** The New item form (and Edit, while the item has no stock movement yet) has an
+  *Opening stock* section: the go-live date, then one line per location with quantity and rate (blank rate: the
+  standard cost), plus batch and expiry for batch-tracked items. Saving the item posts it as an opening stock entry,
+  Inventory against Opening Balance Equity, exactly as Inventory › Opening Stock does.
+- **Data Import** (Settings › Data Import, `#/settings/import`; also the *Import* button on Items, Customers,
+  Suppliers, Employees and Opening Stock, and on Masters). Seven imports: Items (optionally with an opening quantity
+  and location), Opening stock (by location, batch and expiry), Customers and Suppliers (with what each owed at
+  go-live; several rows for one party bring in several open invoices or bills), Employees (pay, visa, Emirates ID,
+  bank and WPS details), Chart of accounts (under any group; codes are given out by type when blank) and Opening
+  ledger balances (a trial balance; the difference goes to Opening Balance Equity).
+  - Download an .xlsx or CSV template per import, or *Download current …* to correct existing records in Excel and
+    import them back. Your own sheet works too: title lines are skipped and columns are matched by heading and common
+    aliases (Item Code, Qty, Warehouse, Outstanding, DOJ…). Rows can also be pasted straight from Excel.
+  - Every row is checked before anything is saved and shows **New**, **Update**, **Skip** or **Error** with the
+    reason: duplicate SKUs or barcodes, unknown units (added for you when they are a valid code) or warehouses,
+    batch missing on a batch-tracked item, a 15-digit TRN, UAE IBAN and Emirates ID formats, a party that already has
+    an opening balance, dates in closed books and so on. *Records already here* can be updated from the file or left
+    alone. Good rows import in one step; rows with errors are left out and *Download rows with errors* gives them
+    back as a CSV to fix. Each import is written to the Audit Log.
+- **From Tally** (the second tab on Data Import). In TallyPrime press Alt+E › Masters, *All Masters*, XML (Tally.ERP 9:
+  Display › List of Accounts › Alt+E). The file (UTF-16 or UTF-8) is read in the browser:
+  - ledgers under **Sundry Debtors** and **Sundry Creditors** (through any sub-groups) become customers and suppliers
+    with contact, TRN, credit period and limit, and each **bill-wise** opening bill as an open invoice or bill;
+  - every other ledger goes into the chart of accounts under the matching Tally group (Bank OD and Secured or
+    Unsecured Loans under Loans (Liability)), and its opening balance into the opening trial balance; *Profit & Loss
+    A/c* goes to Retained Earnings and *Cash* to Petty Cash;
+  - stock items become items (unit, stock group and category, standard cost and price, HSN, batch-wise), with their
+    opening stock by godown and batch with expiry. Each godown is mapped to a warehouse on screen.
+  The same row checks run on the whole company first, in order (ledgers before their balances, items before their
+  stock), and one click imports it all. Because Tally's opening balances balance with the stock value, Opening
+  Balance Equity is left unchanged. *Try the sample Tally file* loads a small export (Desert Rose Electricals LLC)
+  to show it; *Download the sample* saves it.
+  Not brought across: vouchers (start posting here from the go-live date), alternate units of an item, cost centres,
+  and Tally user-defined fields.
 
 ## Multi-company (multi-tenant SaaS)
 

@@ -933,6 +933,20 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'New sales orders, deliveries and stock entries follow the rule from now on.' },
     ] },
   ], terms: ['Bottom price', 'Negative stock', 'Credit days', 'Credit limit'] },
+  'settings:import': { purpose: 'Bring your old data in when you move from Tally, another system or spreadsheets: items, opening stock, customers, suppliers, employees, ledger accounts and opening balances, in bulk. Every row is checked before anything is saved.', steps: [
+    { title: 'Import from Excel or CSV', clicks: [
+      { do: 'Choose what you are bringing in, such as Items or Customers.' },
+      { do: 'Click Download template and fill one row per record in Excel. Your own sheet also works: columns are matched by their heading (Item Code, Qty, Warehouse and so on).' },
+      { do: 'Set the go-live date for opening stock and balances, and whether records already here are updated or left alone.' },
+      { do: 'Click Choose Excel or CSV file, or paste the rows.', see: 'Each row shows New, Update, Skip or Error with the reason. Nothing is saved yet.' },
+      { do: 'Fix the errors in your sheet (Download rows with errors gives you just those), or import the good rows now and the rest later. Click Import.', see: 'Records are added; opening stock and balances are posted on the go-live date against Opening Balance Equity. The import is in the Audit Log.' },
+    ] },
+    { title: 'Move from Tally', clicks: [
+      { do: 'In Tally, export All Masters as XML (TallyPrime: Alt+E › Masters).' },
+      { do: 'Click From Tally, then Choose the Tally XML file.', see: 'Sundry Debtors become customers with their open bills, Sundry Creditors suppliers, other ledgers go under the same group in the chart of accounts with their opening balance, and stock items come with their opening stock by godown and batch.' },
+      { do: 'Say which warehouse each Tally godown goes to, set the go-live date and click Import from Tally.', see: 'Compare Finance › Trial Balance with Tally’s opening trial balance: they should agree.' },
+    ] },
+  ], mistakes: ['Importing customers with their balances twice: a customer that already has an opening balance is refused, so change it in Finance › Opening Balances instead.', 'Using a different go-live date for stock and for balances.', 'Old .xls files: save them as .xlsx or CSV first.'], flows: ['go-live'], terms: ['Opening balances', 'Opening stock'] },
   'masters:home': { purpose: 'Master data is the set of lists every document picks from: items, customers, suppliers, employees, accounts, warehouses and the rest. Masters puts them all in one menu, so you set them up in one place. Each list only shows when your industry, edition and role use it.', steps: [
     { title: 'Set up a list', clicks: [
       { do: 'Click a card, such as Customers, to open the full list.', see: 'The list opens with its own search, filters and export.' },
