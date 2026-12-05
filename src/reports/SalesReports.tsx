@@ -11,7 +11,7 @@ import { MONTHS, builderLink, runSpec } from './builder'
 import { outTable, tableXlsx } from './outTable'
 import { SALES_REPORTS, salesSpec, type SalesFilters } from './salesReports'
 
-const AREAS = ['Sales', 'Profit and analysis', 'Month wise'] as const
+const AREAS = ['Sales', 'Targets, areas and customers', 'Profit and analysis', 'Month wise'] as const
 const firstOfYear = () => today().slice(0, 4) + '-01-01'
 
 export function SalesReportsPage() {
@@ -24,7 +24,7 @@ export function SalesReportsPage() {
   const table = outTable(out, spec)
   const set = (p: Partial<SalesFilters>) => setF(x => ({ ...x, ...p }))
   const monthWise = !!def.spec.pivot
-  const isSales = def.spec.source === 'sales-items'
+  const isSales = def.spec.source === 'sales-items', isTargets = def.spec.source === 'salesman-targets'
   const years = useMemo(() => [...new Set(idx.data.invoices.map(i => Number(i.date.slice(0, 4))))].sort(), [idx])
   const opts = (k: string) => [...new Set(runSpec(idx, { ...spec, conds: [], groupBy: '', thenBy: [], pivot: null, detail: false }).rows.map(r => String(r[k] ?? '')).filter(Boolean))].sort().slice(0, 300)
   const period = monthWise ? `${f.fromYear ?? years[0] ?? ''} to ${f.toYear ?? years.at(-1) ?? ''}${f.months?.length ? ', ' + f.months.map(m => MONTHS[m - 1]).join(' ') : ''}` : `${f.from ?? '…'} to ${f.to ?? '…'}`
@@ -82,8 +82,8 @@ export function SalesReportsPage() {
             </>}
             {isSales && <label className="field"><span className="field-label">Transaction code</span>
               <select value={f.code ?? ''} onChange={e => set({ code: e.target.value as SalesFilters['code'] })} data-testid="sr-code"><option value="">All</option><option value="POS">POS (till)</option><option value="SI">SI (direct invoice)</option></select></label>}
-            {text('docNo', 'Doc no', isSales ? 'invoice' : 'no')}
-            {text('customer', 'Customer name', 'customer')}
+            {isTargets ? text('salesman', 'Salesman', 'salesman') : <>{text('docNo', 'Doc no', isSales ? 'invoice' : 'no')}
+            {text('customer', 'Customer name', 'customer')}</>}
             {isSales && <>{text('salesman', 'Salesman', 'salesman')}{text('item', 'Item name', 'item')}{text('department', 'Department', 'department')}{text('category', 'Category', 'category')}{text('brand', 'Brand', 'brand')}</>}
           </div>
           <div className="chips"><span className="chip">{def.name}</span><span className="chip">{period}</span>

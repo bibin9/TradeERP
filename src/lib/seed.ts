@@ -43,7 +43,7 @@ import { seedPos } from './pos'
 import { seedTrade, seedTradeBooks } from './trade'
 import { seedAccountGroups } from './coa'
 import { seedBankFeed } from './cashai'
-import { addDays, mulberry32, round2, today } from './util'
+import { addDays, daysBetween, mulberry32, round2, today } from './util'
 import { buildIndex, createDeal, createEnquiry, quoteEnquiry, createPO, createSO, createTransfer, deliverSO, dispatchTransfer, key, moveDeal, postOpening, receivePO, receiveTransfer } from './engine'
 
 export const DATA_VERSION = 35
@@ -319,7 +319,9 @@ export function seedData(): Data {
   seedReminders(d, T)
   seedBooks2(d, T)
   seedShipping(d, T)
+  seedSalesBase(d, T, rnd)
   seedTrade(d)
+  seedTargets(d, T)
   seedWoo(d)
   seedReportAttrs(d)
   seedAccountGroups(d)
@@ -345,8 +347,91 @@ export function seedReportAttrs(d: Data) {
   const open = d.invoices.filter(i => !i.opening && !i.paid && i.total > 0 && i.total < 15000 && (!d.company.lockDate || i.date > d.company.lockDate) && !(d.posSales ?? []).some(p => p.invoiceId === i.id))
     .sort((a, b) => b.date.localeCompare(a.date)).filter((_, n) => n % 3 === 0).slice(0, 6)
   for (const inv of open) { try { receiveCustomer(d, inv.id, inv.total, '1120', inv.date) } catch { /* period closed */ } }
-  const CAT = ['Contractor', 'Retailer', 'Facility management', 'Developer'], TYPE = ['Corporate', 'Trade', 'Walk-in'], SLAB = ['A', 'B', 'C']
-  d.customers.forEach((c, i) => { c.category ??= CAT[i % CAT.length]; c.customerType ??= TYPE[i % TYPE.length]; c.slab ??= SLAB[Math.min(2, Math.floor(i / Math.max(1, Math.ceil(d.customers.length / 3))))] })
+  // segment (what kind of business), type (how they buy) and area, then the ABC slab from what they actually bought
+  const ATTR: Record<string, [string, string, string]> = {
+    c1: ['Contractor', 'Project', 'Business Bay'], c2: ['Interior fit-out', 'Trade', 'Al Quoz'], c3: ['Facility management', 'Key account', 'Corniche'], c4: ['Contractor', 'Trade', 'Al Majaz'],
+    c5: ['Hospitality', 'Key account', 'Dubai Marina'], c6: ['Industrial', 'Project', 'Mussafah'], c7: ['Facility management', 'Trade', 'Palm Jumeirah'], c8: ['Interior fit-out', 'Trade', 'Al Qasba'],
+    c9: ['Education', 'Key account', 'Jumeirah'], c10: ['Retail & malls', 'Key account', 'Al Reem Island'], c11: ['Distributor', 'Export', 'Ruwi'], 'c-walkin': ['Walk-in', 'Cash', 'Showroom'],
+  }
+  const CAT = ['Contractor', 'Interior fit-out', 'Facility management', 'Industrial'], TYPE = ['Trade', 'Project', 'Key account']
+  d.customers.forEach((c, i) => {
+    const a = c.internal ? ['Group company', 'Intercompany', ''] : ATTR[c.id]
+    c.category ??= a?.[0] ?? CAT[i % CAT.length]; c.customerType ??= a?.[1] ?? TYPE[i % TYPE.length]; if (a?.[2]) c.area ??= a[2]
+  })
+  const yearly = new Map<string, number>()
+  for (const i of d.invoices) if (!i.interco) yearly.set(i.customerId, (yearly.get(i.customerId) ?? 0) + i.net)
+  const ranked = [...yearly].sort((a, b) => b[1] - a[1]), all = ranked.reduce((s, [, v]) => s + v, 0)
+  let run = 0
+  for (const [id, v] of ranked) { const c = d.customers.find(x => x.id === id); if (c) c.slab ??= run < all * 0.8 ? 'A' : run < all * 0.95 ? 'B' : 'C'; run += v }
+  for (const c of d.customers) c.slab ??= 'C'
+}
+
+/** More customers across the emirates and the GCC, won over the last two months, so the area, customer type and
+ *  customer base reports have a real spread; stock for each order is bought in for it, so stock levels do not move. */
+export function seedSalesBase(d: Data, T: string, rnd: () => number) {
+  const NEW: [string, string, string, string, number, string, string, string, string, string | undefined][] = [
+    // id, name, contact, city, credit days, area, segment, type, sales rep (employee), country. Key accounts can sit with a salesman from another area.
+    ['c21', 'Ajman Builders Supply Co.', 'Tariq Mansoor', 'Ajman', 30, 'Al Jurf', 'Retail & malls', 'Trade', 'e4', undefined],
+    ['c22', 'Ras Al Khaimah Marine Contracting', 'Vikram Shetty', 'Ras Al Khaimah', 45, 'Al Hamra', 'Contractor', 'Project', 'e4', undefined],
+    ['c23', 'Fujairah Port Services LLC', 'Noura Al Kaabi', 'Fujairah', 30, 'Port area', 'Facility management', 'Key account', 'e6', undefined],
+    ['c24', 'Al Ain Oasis Hotels', 'Sanjay Menon', 'Al Ain', 45, 'Al Jimi', 'Hospitality', 'Key account', 'e6', undefined],
+    ['c25', 'Khalifa City Villa Maintenance', 'Huda Saeed', 'Abu Dhabi', 30, 'Khalifa City', 'Facility management', 'Trade', 'e7', undefined],
+    ['c26', 'Deira Lights Trading', 'Abdul Kareem', 'Dubai', 15, 'Deira', 'Retail & malls', 'Trade', 'e4', undefined],
+    ['c27', 'Business Bay Fit-Out Studio', 'Chloe Martin', 'Dubai', 30, 'Business Bay', 'Interior fit-out', 'Project', 'e4', undefined],
+    ['c28', 'Jebel Ali Logistics Park', 'Martin Fernandes', 'Dubai', 45, 'Jebel Ali', 'Industrial', 'Key account', 'e6', undefined],
+    ['c29', 'Manama Electrical Distributors WLL', 'Ali Hasan', 'Manama', 30, 'Sitra', 'Distributor', 'Export', 'e6', 'BH'],
+    ['c30', 'Dubai Hills Community School', 'Rachel Owens', 'Dubai', 30, 'Dubai Hills', 'Education', 'Key account', 'e4', undefined],
+  ]
+  const phone = (n: number) => `+971 4 555 0${300 + n}`
+  for (const [id, name, contact, city, creditDays, area, category, customerType, salesRep, country] of NEW) {
+    if (d.customers.some(c => c.id === id)) continue
+    const n = Number(id.slice(1))
+    d.customers.push({ ...P(id, `C-${String(n).padStart(3, '0')}`, name, contact, phone(n), `${contact.split(' ')[0].toLowerCase()}@${name.split(' ')[0].toLowerCase()}.example`, city, creditDays, 'Customer'),
+      area, category, customerType, salesRep, ...(city === 'Ajman' || city === 'Ras Al Khaimah' ? { salesmanId: 'sm-004' } : {}), ...(country ? { country, trn: '', vatTreatment: 'zero' as const } : {}) })
+    const c = d.customers.at(-1)!
+    d.contacts?.push({ id: `con-${id}`, name: contact, partyType: 'customer', partyId: id, role: 'Purchasing', email: c.email, phone: c.phone, primary: true, optIn: true, lastContact: addDays(T, -(n % 9) - 2) })
+  }
+  const lock = d.company.lockDate
+  const earliest = lock && addDays(lock, 1) > addDays(T, -70) ? addDays(lock, 1) : addDays(T, -70)
+  const span = Math.max(1, daysBetween(earliest, addDays(T, -2)))
+  const BASKET: Record<string, string[]> = {
+    'Retail & malls': ['BLB-09', 'SWT-1G', 'SKT-13A', 'EXT-04', 'ADP-UK'], Contractor: ['CBL-25', 'CND-20', 'MCB-32', 'DB-12W', 'TUB-T8'], 'Facility management': ['TUB-T8', 'LED-06', 'MCB-32', 'SWT-1G'],
+    Hospitality: ['LED-18', 'LED-06', 'STL-100', 'SKT-13A'], 'Interior fit-out': ['LED-06', 'SWT-1G', 'SKT-13A', 'CND-20'], Industrial: ['FLD-50', 'STL-100', 'CBL-40', 'DB-12W'],
+    Distributor: ['LED-18', 'BLB-09', 'TUB-T8', 'FLD-50'], Education: ['LED-18', 'TUB-T8', 'SWT-1G', 'MCB-32'],
+  }
+  const SIZE: Record<string, number> = { 'Key account': 26000, Project: 32000, Trade: 7000, Export: 38000 }
+  const MAIN = 'WH-DXB-MAIN'
+  // when in the two months each account bought (fractions of the span): some are brand new, some went quiet after a few orders
+  const WINDOW: Record<string, [number, number]> = { c21: [0, 0.4], c22: [0.1, 1], c23: [0.3, 1], c24: [0.75, 1], c25: [0, 0.35], c26: [0.2, 1], c27: [0.6, 1], c28: [0.05, 0.5], c29: [0.5, 1], c30: [0.8, 1] }
+  for (const [id, , , , , , category, customerType] of NEW) {
+    const orders = customerType === 'Trade' ? 4 : customerType === 'Export' ? 2 : 3
+    const [a, b] = WINDOW[id] ?? [0, 1]
+    for (let o = 0; o < orders; o++) {
+      const day = addDays(earliest, Math.min(span, Math.round(span * (a + (b - a) * (o + rnd() * 0.8) / orders))))
+      const budget = SIZE[customerType] * (0.7 + rnd() * 0.6)
+      const skus = [...BASKET[category]].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 2))
+      const lines = skus.map(sku => { const it = ITEMS.find(i => i.sku === sku)!; return { sku, qty: Math.max(2, Math.round(budget / skus.length / it.price)), price: round2(it.price * (0.94 + rnd() * 0.06)), cost: round2(it.cost * (0.97 + rnd() * 0.04)) } })
+      try {
+        const bySup = new Map<string, typeof lines>()
+        for (const l of lines) { const s = supplierFor(ITEMS.find(i => i.sku === l.sku)!); bySup.set(s, [...bySup.get(s) ?? [], l]) }
+        for (const [s, pl] of bySup) { const po = createPO(d, { supplierId: s, wh: MAIN, date: addDays(day, -3), expected: addDays(day, -1), lines: pl.map(l => ({ sku: l.sku, qty: l.qty, cost: l.cost })), note: 'Bought in for a customer order' }); receivePO(d, po.id, pl.map(l => ({ sku: l.sku, qty: l.qty })), addDays(day, -1)) }
+        const so = createSO(d, { customerId: id, wh: MAIN, date: addDays(day, -1), lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.price })) })
+        const inv = deliverSO(d, so.id, day)
+        if (daysBetween(inv.dueDate, T) > 0 && rnd() < 0.75) receiveCustomer(d, inv.id, inv.total, '1120', addDays(inv.dueDate, -Math.floor(rnd() * 10)))
+      } catch { /* a closed period or a control: skip this order */ }
+    }
+  }
+}
+
+/** Monthly targets for the last six months and the next one, busier in the cooler months, so target reports show hits and misses. */
+export function seedTargets(d: Data, T: string) {
+  const SEASON = [0.85, 0.9, 1, 1.1, 1.15, 1.2, 1.1]
+  const m0 = T.slice(0, 7)
+  const monthAdd = (m: string, k: number) => { const t = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + k, 1)); return t.toISOString().slice(0, 7) }
+  // stretch on the standing target: the two strongest sellers were given more after the first months
+  const STRETCH: Record<string, number> = { 'sm-001': 1.35, 'sm-003': 1.45 }
+  d.salesmanTargets = []
+  for (const s of d.salesmen ?? []) SEASON.forEach((f, k) => d.salesmanTargets!.push({ salesmanId: s.id, month: monthAdd(m0, k - 5), amount: Math.round(s.target * f * (k >= 2 ? STRETCH[s.id] ?? 1 : 1) / 5000) * 5000 }))
 }
 
 /** Enquiries and quotations behind the larger (project) orders, plus enquiries that were never quoted and

@@ -78,7 +78,7 @@ test('every report runs, and each one is in All reports', () => {
     assert.ok(names.has(def.name), def.name)
     for (const detail of [false, true]) { const spec = salesSpec(def, { detail }); const out = runSpec(idx, spec); assert.ok(outTable(out, spec).cols.length > 1, def.name) }
   }
-  assert.ok(SALES_REPORTS.filter(r => r.area === 'Month wise').length === 7)
+  assert.ok(SALES_REPORTS.filter(r => r.area === 'Month wise').length === 9)
   assert.ok(runSpec(idx, salesSpec(SALES_REPORTS.find(r => r.id === 'pending-enquiry')!, {})).rows.every(r => r.status === 'Open'))
 })
 

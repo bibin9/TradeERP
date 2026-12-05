@@ -24,13 +24,13 @@ export const MODULE_ICON: Record<ModuleId, React.ReactNode> = {
   finance: <Landmark size={19} />, crm: <Users size={19} />, hr: <IdCard size={19} />, projects: <FolderKanban size={19} />, manufacturing: <Factory size={19} />, transactions: <ReceiptText size={19} />, masters: <Database size={19} />, branches: <Building2 size={19} />, settings: <Settings size={19} />,
 }
 /** The Reports menu: the main reports first, then More with each area's reports (as in Transactions) and the report tools. */
-const REPORT_MAIN = ['insights', 'sales-reports', 'sales-margin', 'stock-valuation', 'receivables-aging', 'library', 'low-stock']
+const REPORT_MAIN = ['insights', 'sales-reports', 'sales-performance', 'sales-margin', 'stock-valuation', 'receivables-aging', 'library', 'low-stock']
 const REPORT_TOOLS = ['builder', 'approvals', 'assist']
 /** A small heading above the first area and the first tool in the Reports menu's More list. */
 const reportHead = (mod: ModuleId, id: string, prev?: string) => mod !== 'reports' ? null : REPORT_GROUPS.some(g => g.id === id) && !REPORT_GROUPS.some(g => g.id === prev) ? 'By area' : REPORT_TOOLS.includes(id) && !REPORT_TOOLS.includes(prev ?? '') ? 'Tools' : null
 const reportMenu = <P extends { id: string }>(list: P[]) => {
   const by = (ids: string[]) => ids.map(x => list.find(p => p.id === x)).filter(Boolean) as P[]
-  return [...by(REPORT_MAIN).slice(0, 6), ...by(REPORT_GROUPS.map(g => g.id)), ...by(REPORT_TOOLS)]
+  return [...by(REPORT_MAIN).slice(0, 7), ...by(REPORT_GROUPS.map(g => g.id)), ...by(REPORT_TOOLS)]
 }
 /** Menus list master screens once, under Masters, by group like Transactions; each one still opens at its own module's address. */
 const menuPages = <P extends { id: string }>(id: ModuleId, list: P[]) => (id === 'masters' ? list.filter(p => !masterById(p.id)) : id === 'reports' ? reportMenu(list) : list.filter(p => !isMasterPage(id, p.id)))
