@@ -173,9 +173,11 @@ export function byArea(idx: Index, from: string, to: string, level: 'region' | '
   }).sort((a, b) => b.net - a.net)
 }
 
-/* ================= by customer type ================= */
+/* ================= by business type and customer type ================= */
+/** The business types a trader's customers usually fall into; a company can type in its own as well. */
+export const BUSINESS_TYPES = ['Contractor', 'Interior fit-out', 'Facility management', 'Hospitality', 'Education', 'Healthcare', 'Industrial', 'Retail & malls', 'Distributor', 'Government', 'Real estate developer', 'Walk-in'] as const
 export type CustomerDim = 'customerType' | 'category' | 'slab' | 'region'
-export const CUSTOMER_DIMS: { id: CustomerDim; label: string }[] = [{ id: 'customerType', label: 'Customer type' }, { id: 'category', label: 'Business segment' }, { id: 'slab', label: 'Customer slab (ABC)' }, { id: 'region', label: 'Region' }]
+export const CUSTOMER_DIMS: { id: CustomerDim; label: string }[] = [{ id: 'category', label: 'Business type' }, { id: 'customerType', label: 'Customer type' }, { id: 'slab', label: 'Customer slab (ABC)' }, { id: 'region', label: 'Region' }]
 export interface SegmentRow { key: string; net: number; prev: number; growth: number | null; share: number; customers: number; perCustomer: number; invoices: number; marginPct: number; topCategory: string; topItem: string; topSalesman: string }
 /** Revenue per customer type (or segment, slab, region): how many customers, spend per customer, margin, and what they buy most. */
 export function bySegment(idx: Index, from: string, to: string, dim: CustomerDim, branch = 'all'): SegmentRow[] {
@@ -196,11 +198,15 @@ export function factLines(idx: Index, facts: Fact[]) {
   return facts.flatMap(fact => invoiceLines(idx.data, byId.get(fact.invoiceId)!).map(l => { const it = idx.items.get(l.sku); return { fact, sku: l.sku, item: it?.name ?? l.sku, category: it?.category ?? 'Other', brand: it?.brand ?? '', qty: l.qty, amount: round2(l.qty * l.price) } }))
 }
 /** Rows by customer dimension, columns by item category: what was sold to which kind of customer. */
-export function segmentMatrix(idx: Index, from: string, to: string, dim: CustomerDim, col: 'category' | 'brand' = 'category', branch = 'all') {
+export function segmentMatrix(idx: Index, from: string, to: string, dim: CustomerDim, col: 'category' | 'brand' | 'item' = 'category', branch = 'all', maxCols = 8) {
   const lines = factLines(idx, salesFacts(idx, from, to, branch))
-  const cols = [...groupBy(lines, l => l[col] || 'Other')].map(([k, x]) => [k, sum(x, l => l.amount)] as const).sort((a, b) => b[1] - a[1]).map(([k]) => k)
+  const ranked = [...groupBy(lines, l => l[col] || 'Other')].map(([k, x]) => [k, sum(x, l => l.amount)] as const).sort((a, b) => b[1] - a[1]).map(([k]) => k)
+  // the biggest columns, the rest together as Other
+  const keep = new Set(ranked.length > maxCols ? ranked.slice(0, maxCols - 1) : ranked)
+  const colOf = (l: { category: string; brand: string; item: string }) => keep.has(l[col] || 'Other') ? l[col] || 'Other' : 'All other'
+  const cols = ranked.length > maxCols ? [...keep, 'All other'] : ranked
   const rows = [...groupBy(lines, l => l.fact[dim])].map(([key, ls]) => {
-    const cells = Object.fromEntries(cols.map(c => [c, sum(ls.filter(l => (l[col] || 'Other') === c), l => l.amount)]))
+    const cells = Object.fromEntries(cols.map(c => [c, sum(ls.filter(l => colOf(l) === c), l => l.amount)]))
     return { key, cells, total: sum(ls, l => l.amount) }
   }).sort((a, b) => b.total - a.total)
   return { cols, rows }

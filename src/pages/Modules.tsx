@@ -289,7 +289,7 @@ function Parties({ type }: { type: 'customers' | 'suppliers' }) {
         actions={<>{can('settings', 'view') && <Btn perm={['crm', 'create']} icon={<FileUp size={16} />} onClick={() => openImport(navigate, type)} data-testid="party-import">Import</Btn>}
           <Btn perm={['crm', 'create']} variant="primary" icon={<Plus size={16} />} onClick={() => openDrawer({ kind: 'party-new', type })}>New {type === 'customers' ? 'customer' : 'supplier'}</Btn></>}
         cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, ...cfCols(idx.data, type === 'customers' ? 'customer' : 'supplier'), { key: 'contact', label: 'Contact' }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'city', label: 'City' },
-          ...(type === 'customers' ? [{ key: 'stage', label: 'Stage', render: (r: Row) => <StatusBadge status={r.stage} /> }, { key: 'balance', label: 'Balance', type: 'aed' as const, total: true }] : [{ key: 'creditDays', label: 'Terms (days)', type: 'num' as const }])]} />
+          ...(type === 'customers' ? [{ key: 'category', label: 'Business type', render: (r: Row) => r.category || <span className="muted">Not set</span>, value: (r: Row) => r.category ?? '' }, { key: 'customerType', label: 'Customer type' }, { key: 'stage', label: 'Stage', render: (r: Row) => <StatusBadge status={r.stage} /> }, { key: 'balance', label: 'Balance', type: 'aed' as const, total: true }] : [{ key: 'creditDays', label: 'Terms (days)', type: 'num' as const }])]} />
     </>
   )
 }

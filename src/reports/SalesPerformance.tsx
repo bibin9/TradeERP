@@ -3,7 +3,7 @@
    the report builder for anyone who wants to cut it another way. */
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Award, CalendarClock, Copy, Crown, Download, Flame, Gauge, Medal, Printer, Repeat, Sparkles, Target, TrendingUp, UserMinus, UserPlus, Users, Wand2 } from 'lucide-react'
+import { Award, Building2, CalendarClock, Copy, Crown, Download, Flame, Gauge, Medal, Printer, Repeat, Sparkles, Target, TrendingUp, UserMinus, UserPlus, Users, Wand2 } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { DataTable, toCsv, type Col, type Row } from '../components/DataTable'
 import { Badge, Btn, EmptyState, PageHeader, ScopeBadge } from '../components/ui'
@@ -22,7 +22,7 @@ import {
 type Tab = 'targets' | 'leaders' | 'areas' | 'customers' | 'base'
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'targets', label: 'Targets', icon: <Target size={15} /> }, { id: 'leaders', label: 'Salesman leaderboard', icon: <Crown size={15} /> },
-  { id: 'areas', label: 'Regions & areas', icon: <Gauge size={15} /> }, { id: 'customers', label: 'Customer types', icon: <Users size={15} /> }, { id: 'base', label: 'Customer base', icon: <Repeat size={15} /> },
+  { id: 'areas', label: 'Regions & areas', icon: <Gauge size={15} /> }, { id: 'customers', label: 'Business types', icon: <Building2 size={15} /> }, { id: 'base', label: 'Customer base', icon: <Repeat size={15} /> },
 ]
 type Preset = 'month' | 'last-month' | '30' | '90' | 'ytd' | 'custom'
 const PRESETS: { id: Preset; label: string }[] = [{ id: 'month', label: 'This month' }, { id: 'last-month', label: 'Last month' }, { id: '30', label: 'Last 30 days' }, { id: '90', label: 'Last 90 days' }, { id: 'ytd', label: 'Year to date' }, { id: 'custom', label: 'Custom dates' }]
@@ -44,7 +44,7 @@ const Ach = ({ v }: { v: number | null }) => v == null ? <span className="muted"
 const SERIES = () => [chart.accent, chart.dark, chart.light, chart.muted, chart.mid, '#b7791f', '#9b2c2c', '#2b6cb0']
 
 export function SalesPerformancePage() {
-  const { idx, prefs, openDrawer, act, can, toast, user } = useApp()
+  const { idx, prefs, openDrawer, act, can, toast, user, navigate } = useApp()
   const d = idx.data
   const t = today()
   const [tab, setTab] = useState<Tab>('targets')
@@ -55,8 +55,8 @@ export function SalesPerformancePage() {
   // early in a month the current month says little: open on last month until the 10th
   const [month, setMonth] = useState(() => Number(t.slice(8, 10)) < 10 ? addMonths(t.slice(0, 7), -1) : t.slice(0, 7))
   const [level, setLevel] = useState<'region' | 'area'>('region')
-  const [dim, setDim] = useState<CustomerDim>('customerType')
-  const [mcol, setMcol] = useState<'category' | 'brand'>('category')
+  const [dim, setDim] = useState<CustomerDim>('category')
+  const [mcol, setMcol] = useState<'category' | 'brand' | 'item'>('category')
   const [status, setStatus] = useState<'all' | CustomerStatus>('all')
   const editable = can('sales', 'create')
 
@@ -180,16 +180,27 @@ export function SalesPerformancePage() {
       { key: 'customers', label: 'Customers', type: 'num', total: true }, { key: 'perCustomer', label: 'Sales per customer', type: 'aed' }, { key: 'invoices', label: 'Invoices', type: 'num', total: true }, { key: 'marginPct', label: 'Margin %', type: 'pct' },
       { key: 'topCategory', label: 'Buys most (category)' }, { key: 'topItem', label: 'Top item' }, { key: 'topSalesman', label: 'Top salesman' }]
     const f = dim === 'customerType' ? 'customerType' : dim === 'category' ? 'customerCategory' : dim === 'slab' ? 'customerSlab' : 'region'
-    spec = { ...items, name: `${label} + category wise`, columns: [f, 'category', 'item', 'customer', 'qty', 'amount', 'margin'], groupBy: f, thenBy: [mcol === 'brand' ? 'brand' : 'category'] }
+    spec = { ...items, name: `${label} + ${mcol} wise`, columns: [f, 'category', 'item', 'customer', 'qty', 'amount', 'margin'], groupBy: f, thenBy: [mcol] }
     const total = segs.reduce((s, r) => s + r.net, 0)
+    const real = segs.filter(r => r.key !== 'Not set')
+    const most = (k: (r: typeof segs[number]) => number) => [...real].sort((a, b) => k(b) - k(a))[0]
+    const top = most(r => r.net), many = most(r => r.customers), spend = most(r => r.perCustomer), grow = most(r => r.growth ?? -1)
+    const unset = d.customers.filter(c => !c.internal && c.stage !== 'Lead' && !c.category).length
     body = <>
+      {dim === 'category' && <div className="kpis kpis-4">
+        <Kpi label="Buys the most" value={top?.key ?? '—'} sub={top ? `${fmtAEDShort(top.net)} · ${pct(top.share)} of sales` : 'No sales in this period'} icon={<Crown size={18} />} tone="navy" testid="sp-bt-top" />
+        <Kpi label="Most customers" value={many?.key ?? '—'} sub={many ? `${many.customers} customers buying` : ''} icon={<Users size={18} />} tone="blue" />
+        <Kpi label="Biggest spend per customer" value={spend?.key ?? '—'} sub={spend ? `${fmtAEDShort(spend.perCustomer)} each` : ''} icon={<TrendingUp size={18} />} tone="teal" />
+        <Kpi label="Growing fastest" value={grow?.key ?? '—'} sub={grow ? grow.growth == null ? 'New this period' : `${grow.growth >= 0 ? '+' : ''}${pct(grow.growth)} on the previous period` : ''} icon={<Flame size={18} />} tone="amber" />
+      </div>}
+      {dim === 'category' && unset > 0 && <div className="sp-note" data-testid="sp-bt-unset"><b>{unset} customer{unset === 1 ? ' has' : 's have'} no business type.</b> Their sales show as Not set. <button className="link" onClick={() => navigate({ module: 'crm', page: 'customers' })}>Set it on the customer card</button>.</div>}
       <div className="sp-grid">
         <div className="card chart-card"><div className="card-head"><h3>Net sales by {label.toLowerCase()}</h3><span className="muted small">{periodText}</span></div>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={segs} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--line)" /><XAxis dataKey="key" tick={{ fontSize: 12 }} interval={0} /><YAxis tickFormatter={ax} tick={{ fontSize: 12 }} width={52} />
+          <ResponsiveContainer width="100%" height={Math.max(200, segs.length * 34)}>
+            <BarChart data={segs} layout="vertical" margin={{ top: 4, right: 20, left: 8, bottom: 0 }}>
+              <CartesianGrid horizontal={false} stroke="var(--line)" /><XAxis type="number" tickFormatter={ax} tick={{ fontSize: 12 }} /><YAxis type="category" dataKey="key" width={150} tick={{ fontSize: 12 }} interval={0} />
               <Tooltip formatter={(v) => fmtAED(Number(v))} />
-              <Bar dataKey="net" name="Net sales" radius={[6, 6, 0, 0]} maxBarSize={48} isAnimationActive={chartAnim()}>{segs.map((r, i) => <Cell key={r.key} fill={SERIES()[i % 8]} />)}</Bar>
+              <Bar dataKey="net" name="Net sales" radius={[0, 6, 6, 0]} maxBarSize={26} isAnimationActive={chartAnim()}>{segs.map((r, i) => <Cell key={r.key} fill={SERIES()[i % 8]} />)}</Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -199,7 +210,7 @@ export function SalesPerformancePage() {
         </div>
       </div>
       <Matrix title={`What each ${label.toLowerCase()} buys`} rows={matrix.rows} cols={matrix.cols} testid="sp-type-matrix" share
-        actions={<div className="seg" role="tablist" aria-label="Columns">{(['category', 'brand'] as const).map(c => <button key={c} className={cx('seg-btn', mcol === c && 'on')} onClick={() => setMcol(c)} data-testid={`sp-mcol-${c}`}>By {c === 'category' ? 'item category' : 'brand'}</button>)}</div>} />
+        actions={<div className="seg" role="tablist" aria-label="Columns">{(['category', 'brand', 'item'] as const).map(c => <button key={c} className={cx('seg-btn', mcol === c && 'on')} onClick={() => setMcol(c)} data-testid={`sp-mcol-${c}`}>By {c === 'category' ? 'item category' : c === 'brand' ? 'brand' : 'top items'}</button>)}</div>} />
     </>
   } else {
     const list = base.filter(r => status === 'all' || r.status === status)

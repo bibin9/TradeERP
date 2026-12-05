@@ -69,7 +69,7 @@ export const IMPORT_DEFS: ImportDef[] = [
       C('city', 'City', 'City or emirate.', 'Dubai', { aliases: ['emirate', 'state', 'location', 'address'] }),
       C('trn', 'TRN', 'VAT number: 15 digits.', '100123456700003', { aliases: ['vat no', 'vat number', 'tax number', 'trn no', 'tin'] }),
       C('creditDays', 'Credit days', 'Blank: 30.', '30', { aliases: ['credit period', 'terms', 'payment terms', 'credit terms'] }),
-      ...(cust ? [C('creditLimit', 'Credit limit', 'AED; blank or 0: no limit.', '50000', { aliases: ['limit'] }), C('category', 'Customer category', '', 'Contractor', { aliases: ['category', 'segment'] })] : []),
+      ...(cust ? [C('creditLimit', 'Credit limit', 'AED; blank or 0: no limit.', '50000', { aliases: ['limit'] }), C('category', 'Business type', 'What kind of business they are: Contractor, Hospitality, Retail & malls…', 'Contractor', { aliases: ['category', 'segment', 'customer category', 'business', 'industry'] })] : []),
       C('currency', 'Currency', 'Billing currency. Blank: AED.', 'AED', { aliases: ['ccy'] }),
       C('openingBalance', 'Opening balance', cust ? 'What they owed you at go-live (AED).' : 'What you owed them at go-live (AED).', '12500', { aliases: ['opening', 'balance', 'outstanding', 'amount due', 'opening amount', 'closing balance'] }),
       C('openingRef', 'Invoice no.', cust ? 'Old invoice number. Blank: OB-code.' : 'Supplier’s bill number. Blank: OB-code.', cust ? 'INV-2291' : 'NB-7781', { aliases: ['reference', 'ref', 'bill no', 'invoice number', 'document no', 'opening ref'] }),
