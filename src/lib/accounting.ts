@@ -110,10 +110,14 @@ export function journalFor(idx: Index): JournalEntry[] {
     const inv = d.invoices.find(i => i.id === dl.invoiceId)
     const cogs = round2(costOf(dl.event.no))
     const lines: JournalLine[] = []
-    if (inv) lines.push(L(ACC.ar, inv.total), L(ACC.sales, 0, inv.net), L(ACC.vatOut, 0, inv.vat))
+    // invoice first: the sale was booked on the invoice date (below); the delivery note only moves the cost
+    if (inv && !inv.deliverLater) lines.push(L(ACC.ar, inv.total), L(ACC.sales, 0, inv.net), L(ACC.vatOut, 0, inv.vat))
     lines.push(L(ACC.cogs, cogs), L(ACC.inventory, 0, cogs))
     out.push({ id: dl.event.id, date: dl.event.date, docNo: so.no, ref: `${dl.event.no}${inv ? ' / ' + inv.no : ''}`, memo: `Delivered to ${idx.customers.get(so.customerId)?.name}`, source: { kind: 'so', id: so.id }, lines })
   }
+  for (const inv of d.invoices) if (inv.deliverLater && inv.soId)
+    out.push({ id: `${inv.id}-sale`, date: inv.date, docNo: d.salesOrders.find(s => s.id === inv.soId)?.no ?? inv.no, ref: inv.no, memo: `Invoiced to ${idx.customers.get(inv.customerId)?.name}${inv.deliveryNo ? '' : ' (goods to follow)'}`, source: { kind: 'so', id: inv.soId }, cc: inv.branchId,
+      lines: [L(ACC.ar, inv.total), L(ACC.sales, 0, inv.net), L(ACC.vatOut, 0, inv.vat)] })
   for (const r of d.salesReturns ?? []) {
     // credit note: reverse the sale and its VAT; the goods go back into stock at the cost they left at
     const cost = round2(r.lines.reduce((s, l) => s + l.qty * l.cost, 0))

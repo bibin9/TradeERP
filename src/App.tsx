@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './lib/store'
 import { useEffect, useState } from 'react'
 import { Sidebar, Topbar, TopNav, useScanner, Breadcrumbs, MobileBar, useMedia } from './Shell'
 import { Login } from './components/Login'
+import { IndustryPick, INDUSTRY_PICKED, industryPicked } from './components/IndustryPick'
 import { Tour } from './components/Tour'
 import { Drawers } from './drawers/Drawers'
 import { Toasts, EmptyState } from './components/ui'
@@ -37,10 +38,14 @@ function Gate() {
   const { signedIn } = useApp()
   const { tenant } = useTenant()
   const admin = useAdminRoute()
+  const [picked, setPicked] = useState(industryPicked)
+  // once someone has signed in, signing out goes back to the sign-in screen, not the industry screen
+  useEffect(() => { if (signedIn && !picked) { ss.set(INDUSTRY_PICKED, '1'); setPicked(true) } }, [signedIn, picked])
   if (admin) return <><AdminConsole /><Toasts /></>
   const blocked = accessBlock(tenant)
   if (blocked) return <><BlockedCompany reason={blocked} /><Toasts /></>
-  return signedIn ? <Main /> : <><Login /><Toasts /></>
+  if (signedIn) return <Main />
+  return picked ? <><Login onChangeIndustry={() => { ss.remove(INDUSTRY_PICKED); setPicked(false) }} /><Toasts /></> : <><IndustryPick onDone={() => setPicked(true)} /><Toasts /></>
 }
 function Main() {
   const { route, prefs, shown, role, defaultPage, can, data, navigate } = useApp()

@@ -46,7 +46,10 @@ Start from **Settings › Sample Data › Reset demo data** so the numbers match
 Paths such as **HR & Payroll › Payroll** below name a module menu. With the default four menus, open the
 same screen from **Transactions** (or **Masters** for lists), or switch on **Every module** in **Settings › Navigation**.
 
-0. **Sign in.** The branded sign-in screen lists one card per demo user. Click **Layla Haddad
+0. **Pick the industry, then sign in.** The demo opens on **What kind of business is this?** with **Trading and
+   distribution** ticked (most prospects are trading firms). Tick another card to add it (for example Trading +
+   Retail), then **Continue to edition and sign in**. The sign-in screen shows the chosen industries (with
+   **Change**), the edition, the country and one card per demo user. Click **Layla Haddad
    (Owner)**. The first sign-in starts a short guided tour (8 steps); click through it or press
    Escape. It can be replayed from the avatar menu › **Take the tour**.
 
@@ -75,6 +78,23 @@ Optional extras after the three minutes, if time allows:
   **HR & Payroll › Payroll › Run payroll**. Switch to **Arjun Menon (Finance Manager)** to
   approve, pay and see the journal land in **Finance › Trial Balance**.
 - **Finance › Bank & Cash:** tick the last few uncleared items to bring the difference to zero.
+
+## Industry first, and order → invoice → delivery note
+
+- **Industry screen first.** Before the edition and sign-in, the demo asks what the company does: Trading,
+  Retail, Services, Manufacturing or Contracting. Trading is ticked to start with and marked *Most common*; pick
+  one or several. Only the menus and forms those industries use are switched on. The choice is remembered for the
+  browser tab: signing out goes back to the sign-in screen, and **Change** on the sign-in screen goes back to it.
+  **Start Demo** on the sign-in screen keeps the industries picked here.
+- **New sales order, laid out like the paper.** *Bill to* with the customer's contact, TRN, credit days, limit and
+  what they owe; number, date, warehouse and salesman on the right; scan or pick items; a totals box with the
+  grand total. A strip at the top shows Sales order → Tax invoice → Delivery note.
+- **Invoice from the order, delivery note from the invoice.** On a confirmed order, **Create invoice** raises the
+  tax invoice (sale and VAT booked on the invoice date); stock stays reserved. On the invoice, **Create delivery
+  note** issues the stock (cost of sales booked then) and **Print delivery note** prints it. Part quantities can be
+  invoiced with **Invoice these quantities**. **Confirm and create invoice** does the first two steps at once.
+  The older one-step **Deliver and invoice together** is still there, and an order never bills the same quantity
+  twice.
 
 ## Quick Actions panel (top right)
 

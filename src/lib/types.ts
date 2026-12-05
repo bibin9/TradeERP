@@ -133,6 +133,8 @@ export interface Invoice {
   soId?: string; posShiftId?: string; net: number; vat: number; total: number; paid: number
   /** Lines invoiced (from the delivery). Older invoices take them from the sales order. */
   lines?: ({ sku: string; qty: number; price: number } & LineDisc)[]; deliveryNo?: string
+  /** Raised from the sales order before the goods leave (order → invoice → delivery note). deliveryNo is set once the delivery note goes out. */
+  deliverLater?: boolean
   /** Salesman credited with the sale. */
   salesmanId?: string
   /** Credit notes set off against this invoice. */

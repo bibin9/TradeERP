@@ -14,6 +14,8 @@ async function menu(page: Page, group: string, item: string) {
 // Most tests start signed in; the sign-in tests start at the login screen.
 test.beforeEach(async ({ page }, info) => {
   if (!info.title.includes('sign-in')) await page.addInitScript(() => { try { sessionStorage.setItem('qanat.auth', 'u1') } catch { /* ignore */ } })
+  // the demo opens on the industry screen; sign-in tests that are not about it go straight on with Trading
+  else if (!info.title.includes('industry first')) await page.addLocatorHandler(page.getByTestId('industry-pick'), async () => { await page.getByTestId('industry-continue').click() })
 })
 /** Tick extra industries and pick an edition, as the owner would in Settings › Company Profile. */
 async function setup(page: Page, o: { add?: string[]; edition?: string }) {
@@ -414,18 +416,34 @@ test('industries are multi-select; a services-only company loses the stock scree
   await expect(page.getByText('Switched off for this company')).toHaveCount(0)
 })
 
-test('sign-in screen sets up the company: industries and edition before signing in', async ({ page }, info) => {
+test('sign-in screen sets up the company: industry first, then edition before signing in', async ({ page }, info) => {
   // the welcome tour opens a moment after the first sign-in; close it whenever it gets in the way
   await page.addLocatorHandler(page.getByTestId('tour'), async () => { await page.getByRole('button', { name: 'Skip tour' }).click() })
   await page.goto('/')
+  // first screen: the industry, Trading picked to start with, more than one allowed
+  await expect(page.getByTestId('industry-pick')).toBeVisible()
+  await expect(page.getByTestId('ipick-trading')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('ipick-trading')).toContainText('Most common')
+  await page.getByTestId('ipick-retail').click()
+  await expect(page.getByTestId('ipick-chosen')).toContainText('Trading + Retail')
+  await shot(page, `219-industry-first-${info.project.name}`)
+  await page.getByTestId('ipick-retail').click()
+  await page.getByTestId('ipick-services').click()
+  await page.getByTestId('ipick-trading').click()
+  await expect(page.getByTestId('ipick-trading')).toHaveAttribute('aria-pressed', 'false')
+  // the last one cannot be unticked
+  await page.getByTestId('ipick-services').click()
+  await expect(page.getByTestId('ipick-services')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('industry-continue').click()
+  // then edition and sign in, as before
   await expect(page.getByTestId('login-setup')).toBeVisible()
-  await expect(page.getByTestId('login-industry-trading')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('login-industry-services')).toBeVisible()
+  await expect(page.getByTestId('login-industry-trading')).toHaveCount(0)
   await expect(page.getByTestId('login-edition-business')).toHaveAttribute('aria-checked', 'true')
-  await page.getByTestId('login-industry-contracting').click()
-  await page.getByTestId('login-industry-services').click()
-  await page.getByTestId('login-industry-trading').click()
-  await expect(page.getByTestId('login-industry-services')).toBeDisabled()
   await expect(page.locator('.login-brand h1')).toContainText('Your whole business')
+  await page.getByTestId('login-change-industry').click()
+  await expect(page.getByTestId('ipick-services')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('industry-continue').click()
   await page.getByTestId('login-edition-starter').click()
   await expect(page.getByTestId('login-edition-starter')).toHaveAttribute('aria-checked', 'true')
   await shot(page, `92-login-setup-${info.project.name}`)
@@ -571,7 +589,7 @@ test('document pages: status steps, info panel, previous and next', async ({ pag
   await page.keyboard.press('Escape')
   await page.goto('/#/sales/orders')
   await page.locator('.table-card table.dt tbody tr', { hasText: 'Delivered' }).first().click()
-  await expect(page.getByTestId('doc-steps')).toContainText('Invoiced')
+  await expect(page.getByTestId('doc-steps')).toContainText('Delivery note')
   await expect(page.locator('.doc-aside')).toContainText('Customer')
   await page.keyboard.press('Escape')
   // item page: header, stock bars and activity tabs
@@ -2581,4 +2599,30 @@ test('zoho-inspired extras: recurring rent, customer advance applied, bank rules
   await page.getByTestId('lead-save').click()
   await expect(page.getByTestId('lead-score')).toContainText('Assigned to Fatima automatically')
   await shot(page, `212-lead-score-${info.project.name}`)
+})
+
+test('sales flow: sales order, then the tax invoice from the order, then the delivery note from the invoice', async ({ page }, info) => {
+  await page.goto('/#/sales/orders')
+  await page.getByRole('button', { name: 'New sales order' }).first().click()
+  await expect(page.getByTestId('flow-strip')).toContainText('Delivery note')
+  await page.getByTestId('so-customer').selectOption({ index: 1 })
+  await expect(page.getByTestId('so-cust-card')).toContainText('days credit')
+  await page.getByTestId('scan-input').fill('LED-12')
+  await page.getByTestId('scan-input').press('Enter')
+  await expect(page.getByTestId('so-totals')).toContainText('Total')
+  await shot(page, `222-new-sales-order-${info.project.name}`)
+  await page.getByTestId('so-save').click()
+  await expect(page.getByTestId('so-invoice')).toBeVisible()
+  await shot(page, `223-order-to-invoice-${info.project.name}`)
+  await page.getByTestId('so-invoice').click()
+  // the invoice opens; goods have not gone yet
+  await expect(page.getByTestId('inv-deliver')).toBeVisible()
+  await expect(page.getByTestId('flow-strip')).toContainText('Goods have not left')
+  await expect(page.getByTestId('inv-return')).toHaveCount(0)
+  await shot(page, `224-invoice-awaiting-delivery-${info.project.name}`)
+  await page.getByTestId('inv-deliver').click()
+  await expect(page.getByTestId('inv-print-dn')).toBeVisible()
+  await expect(page.getByTestId('flow-strip')).toContainText('DN-')
+  await expect(page.getByTestId('inv-deliver')).toHaveCount(0)
+  await shot(page, `225-invoice-delivered-${info.project.name}`)
 })
