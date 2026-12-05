@@ -14,6 +14,7 @@ import { change, inventory, monthly, pipeline, receivables, salesBetween } from 
 import { payablesFromBills, journalFor, profitAndLoss, cashPosition } from '../lib/accounting'
 import { docAlerts, monthOf } from '../lib/hr'
 import { reportById } from './defs'
+import { bySegment } from '../lib/salesperf'
 import { Greeting, useGoReport, SalesFunnel, PeriodSelect } from './RoleDash'
 import { cx, round2 } from '../lib/util'
 
@@ -66,6 +67,9 @@ export function Insights() {
   const dM = m.cur.pct - m.prev.pct
   if (m.cur.revenue && Math.abs(dM) >= 0.005) (dM > 0 ? highlights : risks).push({ id: 'margin', go: () => goReport('sales-margin', salesRange),
     text: <>Gross margin {dM > 0 ? 'improved' : 'slipped'} by <b>{Math.abs(dM * 100).toFixed(1)} points</b> to {pct(m.cur.pct)}.</> })
+  const bt = useMemo(() => bySegment(idx, from, t, 'category', branch).filter(r => r.key !== 'Not set')[0], [idx, from, t, branch])
+  if (bt && has('reports', 'sales-performance')) highlights.push({ id: 'business-type', go: () => navigate({ module: 'reports', page: 'sales-performance' }),
+    text: <><b>{bt.key}</b> customers bought the most: {fmtAED(bt.net)}, {pct(bt.share)} of sales from {bt.customers} customer{bt.customers === 1 ? '' : 's'}.</> })
   if (m.cats[0]) highlights.push({ id: 'cat', go: () => goReport('sales-margin', salesRange),
     text: <><b>{m.cats[0][0]}</b> earned the most gross profit: {fmtAED(m.cats[0][1].margin)} at {pct(m.cats[0][1].revenue ? m.cats[0][1].margin / m.cats[0][1].revenue : 0)} margin.</> })
   const best = [...m.branches].filter(b => b.sales > 0).sort((a, b) => b.sales - a.sales)[0]

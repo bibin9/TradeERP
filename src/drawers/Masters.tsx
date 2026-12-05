@@ -15,6 +15,7 @@ import { Drawer, Field, Section, StatusBadge, KV } from '../components/ui'
 import { Btn, Actions } from './common'
 import { addDays, fmtAED, fmtDate, today } from '../lib/util'
 import { ORIGINS, postOpeningStock, salesmenOf } from '../lib/trade'
+import { BUSINESS_TYPES } from '../lib/salesperf'
 import { SHEET_SIZES, paperFacts, setPaper, type PaperSpec } from '../lib/paper'
 import { addAccountUnder, childGroups, createGroup, deleteGroup, groupById, groupOf, groupOptions, groupPath, updateAccount, updateGroup, type AccountGroup } from '../lib/coa'
 
@@ -173,8 +174,8 @@ export function PartyForm({ type, id, pick }: { type: 'customers' | 'suppliers';
         {type === 'customers' && (idx.data.commissionPlans ?? []).length > 0 && <Field label="Salesperson"><select value={f.salesRep ?? ''} onChange={e => setF(x => ({ ...x, salesRep: e.target.value || undefined }))} data-testid="party-sales-rep"><option value="">None</option>{(idx.data.commissionPlans ?? []).map(p => <option key={p.empId} value={p.empId}>{idx.data.employees.find(e => e.id === p.empId)?.name}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Salesman" hint="Tagged on their orders and invoices"><select value={f.salesmanId ?? ''} onChange={e => setF(x => ({ ...x, salesmanId: e.target.value || undefined }))} data-testid="party-salesman"><option value="">From the salesperson, or none</option>{salesmenOf(idx.data).filter(m => m.active).map(m => <option key={m.id} value={m.id}>{m.name} · {m.area}</option>)}</select></Field>}
         {type === 'customers' && <Field label="Price list"><select value={f.priceListId ?? ''} onChange={s('priceListId')} data-testid="party-price-list"><option value="">Standard selling</option>{(idx.data.priceLists ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
-        {type === 'customers' && ([['area', 'Area', 'e.g. Al Quoz'], ['category', 'Customer category (segment)', 'e.g. Contractor'], ['customerType', 'Customer type', 'e.g. Key account'], ['slab', 'Customer slab', 'e.g. A']] as const).map(([k, label, ph]) => {
-          const opts = [...new Set(idx.data.customers.map(c => c[k]).filter(Boolean))] as string[]
+        {type === 'customers' && ([['category', 'Business type', 'Choose or type, e.g. Contractor'], ['customerType', 'Customer type', 'e.g. Key account'], ['area', 'Area', 'e.g. Al Quoz'], ['slab', 'Customer slab', 'e.g. A']] as const).map(([k, label, ph]) => {
+          const opts = [...new Set([...(k === 'category' ? BUSINESS_TYPES : []), ...idx.data.customers.map(c => c[k]).filter(Boolean)])] as string[]
           return <Field key={k} label={label}><input list={`party-${k}-list`} value={f[k] ?? ''} placeholder={ph} onChange={e => setF(x => ({ ...x, [k]: e.target.value.trim() ? e.target.value : undefined }))} data-testid={`party-${k}`} /><datalist id={`party-${k}-list`}>{opts.map(o => <option key={o} value={o} />)}</datalist></Field>
         })}
         {type === 'customers' && <Field label="Lead stage"><select value={f.stage} onChange={s('stage')}>{STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>}

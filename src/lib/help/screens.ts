@@ -206,7 +206,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Choose a period at the top: this month, last month, the last 30 or 90 days, year to date or your own dates.' },
       { do: 'Salesman leaderboard ranks salesmen by net sales, with growth on the previous period, margin, new customers won, collections and target achieved.' },
       { do: 'Regions & areas shows sales by region or by area, and who leads each one. The heat table shows every salesman\'s sales in every area.' },
-      { do: 'Customer types groups sales by customer type, business segment, ABC slab or region, and the heat table shows what each type buys by item category or brand.' },
+      { do: 'Business types shows which kind of business buys the most (contractors, hospitality, facility management…): sales, customers, spend per customer and growth, and the heat table shows what each business type buys by item category, brand or top items. Switch Group customers by to see customer type, ABC slab or region instead.' },
       { do: 'Customer base lists every customer as New, Returning, Slipping or Dormant, with their ABC class. Click a customer to open their card.' },
     ] },
     { title: 'Share or change it', clicks: [

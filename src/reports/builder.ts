@@ -46,7 +46,7 @@ export const SOURCES: Source[] = [
   {
     id: 'sales-invoices', label: 'Sales invoices', module: 'sales', doc: 'Sales Invoice', dateField: 'date',
     fields: [F('no', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('dueDate', 'Due date', 'date'), F('transactionCode', 'Transaction code'), F('transactionMode', 'Transaction mode'), F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerTrn', 'Customer TRN'),
-      F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'), F('region', 'Region'), F('customerArea', 'Customer area'),
+      F('customerCity', 'Customer city'), F('customerCategory', 'Business type'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'), F('region', 'Region'), F('customerArea', 'Customer area'),
       F('salesman', 'Salesman'), F('salesmanArea', 'Salesman area'), F('branch', 'Branch'), F('so', 'Sales order'),
       F('net', 'Net', 'aed'), F('vat', 'VAT 5%', 'aed'), F('total', 'Grand total', 'aed'), F('paid', 'Paid', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('status', 'Status'), F('overdueDays', 'Days overdue', 'num')],
     defaults: ['no', 'date', 'customer', 'branch', 'net', 'vat', 'total', 'outstanding', 'status'],
@@ -59,7 +59,7 @@ export const SOURCES: Source[] = [
   {
     id: 'sales-items', label: 'Sales invoice items', module: 'sales', doc: 'Sales Invoice Item', dateField: 'date',
     fields: [F('invoice', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('year', 'Year'), F('transactionCode', 'Transaction code'), F('transactionMode', 'Transaction mode'),
-      F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'),
+      F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerCity', 'Customer city'), F('customerCategory', 'Business type'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'),
       F('region', 'Region'), F('customerArea', 'Customer area'), F('salesman', 'Salesman'), F('salesmanArea', 'Salesman area'), F('branchCode', 'Branch code'), F('branch', 'Branch'), F('warehouse', 'Warehouse'),
       F('sku', 'Item code'), F('item', 'Item'), F('brand', 'Brand'), F('division', 'Division'), F('department', 'Department'), F('category', 'Category'), F('group', 'Stock group'), F('itemType', 'Item type'),
       F('color', 'Colour'), F('finish', 'Finish'), F('size', 'Size'), F('width', 'Width (cm)', 'num', true), F('height', 'Height (cm)', 'num', true), F('substance', 'Substance (GSM)', 'num', true), F('unit', 'Unit'), F('factor', 'Pack factor', 'num', true),
@@ -236,11 +236,11 @@ export const SOURCES: Source[] = [
   },
   {
     id: 'customers', label: 'Customers', module: 'crm', doc: 'Customer',
-    fields: [F('code', 'Code'), F('name', 'Customer'), F('city', 'City'), F('trn', 'TRN'), F('stage', 'Stage'), F('creditDays', 'Credit days', 'num'), F('invoiced', 'Invoiced', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('overdue', 'Overdue', 'aed'), F('invoices', 'Invoices', 'num'), F('lastInvoice', 'Last invoice', 'date'), F('creditLimit', 'Credit limit', 'aed'), F('available', 'Credit available', 'aed'), F('priceList', 'Price list')],
+    fields: [F('code', 'Code'), F('name', 'Customer'), F('city', 'City'), F('businessType', 'Business type'), F('customerType', 'Customer type'), F('trn', 'TRN'), F('stage', 'Stage'), F('creditDays', 'Credit days', 'num'), F('invoiced', 'Invoiced', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('overdue', 'Overdue', 'aed'), F('invoices', 'Invoices', 'num'), F('lastInvoice', 'Last invoice', 'date'), F('creditLimit', 'Credit limit', 'aed'), F('available', 'Credit available', 'aed'), F('priceList', 'Price list')],
     defaults: ['code', 'name', 'city', 'invoiced', 'outstanding', 'overdue'],
     rows: idx => idx.data.customers.map(c => {
       const inv = idx.data.invoices.filter(i => i.customerId === c.id)
-      return { _id: c.id, _open: { kind: 'party', type: 'customers', id: c.id }, code: c.code, name: c.name, city: c.city, trn: c.trn, stage: c.stage ?? 'Customer', creditDays: c.creditDays,
+      return { _id: c.id, _open: { kind: 'party', type: 'customers', id: c.id }, code: c.code, name: c.name, city: c.city, businessType: c.category ?? '', customerType: c.customerType ?? '', trn: c.trn, stage: c.stage ?? 'Customer', creditDays: c.creditDays,
         invoiced: round2(inv.reduce((s, i) => s + i.total, 0)), outstanding: round2(inv.reduce((s, i) => s + invoiceBalance(i), 0)), overdue: round2(inv.filter(i => i.dueDate < today()).reduce((s, i) => s + invoiceBalance(i), 0)),
         invoices: inv.length, lastInvoice: inv.map(i => i.date).sort().pop() ?? '', creditLimit: c.creditLimit ?? 0, available: c.creditLimit ? round2(c.creditLimit - customerExposure(idx.data, c.id)) : 0, priceList: idx.data.priceLists?.find(p => p.id === c.priceListId)?.name ?? 'Standard selling' }
     }),

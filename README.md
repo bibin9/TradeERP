@@ -240,6 +240,15 @@ see what it does not use.
    - Every lead gets a 0 to 100 score and grade A to D, shown on the Leads list and broken down on each lead.
    - A new lead with no owner is assigned by city rule or in turn (round robin), and the lead says why.
 
+## Share every report, and business types (sales round 2)
+
+- **PDF, Excel and WhatsApp on every report.** Above every report (all of Reports, and every screen All Reports points to in Finance, Sales, Stock, CRM, HR, Projects and Manufacturing) there are three buttons next to Help:
+  - **PDF** prints the report with the company heading; choose *Save as PDF* as the printer.
+  - **Excel** downloads every table on the screen in one workbook, with the company, title, period and print date on top, money and quantities as real numbers and totals in bold.
+  - **WhatsApp** opens a message with the report title, period, the first rows and the total, to a number you type or pick from your customers and suppliers (or leave blank to choose in WhatsApp). The Excel file goes with it: straight into the chat on a phone or tablet, downloaded to attach on a computer.
+- **Business type on every customer.** The customer card has a *Business type* list (Contractor, Interior fit-out, Facility management, Hospitality, Education, Healthcare, Industrial, Retail & malls, Distributor, Government, Real estate developer, Walk-in; type your own if none fits). The Customers list shows it, and Import takes it as *Business type*.
+- **Which business types buy the most.** Reports › Sales Performance › **Business types**: who buys the most, which type has the most customers, the biggest spend per customer and the fastest growth, a ranking chart, the revenue mix, and a heat table of what each business type buys by item category, brand or top items. Customers with no business type are counted and linked so they can be fixed. Sales Reports adds Business Type Wise, Business Type + Category, + Item, + Customer and + Salesman Wise and Business Type Month Wise, and Company Insights says which business type bought the most.
+
 ## Sales targets and salesman performance (sales round)
 
 Sales is what a trading company lives on, so the demo now answers the questions an owner asks every week: are we on target, who sold the most, which region and area the money came from and who led there, and what each kind of customer buys.

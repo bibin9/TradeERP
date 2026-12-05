@@ -26,11 +26,14 @@ test('Sales Performance: targets, leaderboard, regions, customer types and custo
   await expect(page.getByTestId('sp-table')).toContainText('Mussafah, Abu Dhabi')
   // customer types and what they buy
   await page.getByTestId('sp-tab-customers').click()
-  await expect(page.getByTestId('sp-table')).toContainText('Key account')
-  await expect(page.getByTestId('sp-type-matrix')).toContainText('Lighting')
-  await shot(page, `233-sales-by-customer-type-${info.project.name}`)
-  await page.getByTestId('sp-dim').selectOption('category')
+  await expect(page.getByTestId('sp-bt-top')).not.toContainText('—')
   await expect(page.getByTestId('sp-table')).toContainText('Contractor')
+  await expect(page.getByTestId('sp-type-matrix')).toContainText('Lighting')
+  await shot(page, `233-sales-by-business-type-${info.project.name}`)
+  await page.getByTestId('sp-mcol-item').click()
+  await expect(page.getByTestId('sp-type-matrix')).toContainText('All other')
+  await page.getByTestId('sp-dim').selectOption('customerType')
+  await expect(page.getByTestId('sp-table')).toContainText('Key account')
   // customer base: new and slipping customers
   await page.getByTestId('sp-tab-base').click()
   await page.getByTestId('sp-period').selectOption('30')
