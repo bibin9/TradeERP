@@ -62,6 +62,8 @@ export interface Party {
   peppol?: 'yes' | 'no'
   /** Customers only, for reports: category (Printer, Packaging, Signage…), type (Trade, Retail, Export…) and slab (A to D by yearly buying). */
   category?: string; customerType?: string; slab?: string
+  /** Customers only: the area or locality they are in (Al Quoz, Mussafah…). The region (Dubai, Abu Dhabi, Northern Emirates, GCC export) follows from the city. */
+  area?: string
 }
 
 export type MovementKind = 'OPENING' | 'RECEIPT' | 'ISSUE' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN_OUT' | 'RETURN_IN' | 'ADJUST_IN' | 'ADJUST_OUT'
@@ -237,7 +239,7 @@ export interface Data {
   apiKeys?: import('./api').ApiKey[]; webhooks?: import('./api').Webhook[]
   lcs?: import('./lc').LetterOfCredit[]; trustReceipts?: import('./lc').TrustReceipt[]; webShop?: import('./woo').WebShop
   entities?: import('./group').Entity[]; interCos?: import('./group').InterCo[]
-  salesmen?: import('./trade').Salesman[]; amortizations?: import('./trade').Amortization[]
+  salesmen?: import('./trade').Salesman[]; salesmanTargets?: import('./salesperf').SalesmanTarget[]; amortizations?: import('./trade').Amortization[]
   /** UAE e-invoicing: ASP connection, documents sent, supplier e-invoices received and the API log. */
   einvoice?: import('./einvoice').EInvoiceSettings; eDocs?: import('./einvoice').EDoc[]; eInbox?: import('./einvoice').EInbound[]; eLog?: import('./einvoice').ELog[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]

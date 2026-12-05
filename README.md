@@ -220,6 +220,21 @@ see what it does not use.
    - Every lead gets a 0 to 100 score and grade A to D, shown on the Leads list and broken down on each lead.
    - A new lead with no owner is assigned by city rule or in turn (round robin), and the lead says why.
 
+## Sales targets and salesman performance (sales round)
+
+Sales is what a trading company lives on, so the demo now answers the questions an owner asks every week: are we on target, who sold the most, which region and area the money came from and who led there, and what each kind of customer buys.
+
+- **Sales Performance** (Reports › Sales Performance, `#/reports/sales-performance`), five tabs, each with a chart, a table, CSV, Print / PDF and *Open in report builder*:
+  - **Targets:** pick a month. Team target, achieved, month-end forecast at the current pace, still to sell and the amount needed per day, with a status per salesman (Achieved, On track, Behind, At risk). A month-by-month hit table (green met, amber 70%+, red under 70%) and a **Monthly targets** grid: type a figure for any salesman and month, or copy a month to the next three with a raise (for example +10%). Changes go to the audit log.
+  - **Salesman leaderboard:** ranked by net sales with medals for the top three, share, growth on the previous period, gross profit and margin, invoices, customers, **new customers won**, average invoice, collected % and target achieved. Award cards: Top seller, Best vs target, Best margin, New-customer hunter, Fastest growing.
+  - **Regions & areas:** sales by region (Dubai, Abu Dhabi with Al Ain, Northern Emirates, GCC & export) or by area (Al Quoz, Mussafah, Business Bay…), the **top salesman in each** with their share, and a heat table of every salesman's sales in every region or area.
+  - **Customer types:** group customers by type (Key account, Project, Trade, Export, Cash), business segment (Contractor, Interior fit-out, Facility management, Hospitality, Education, Industrial, Retail & malls, Distributor), ABC slab or region: sales, customers, sales per customer, margin, the category and item each buys most, the top salesman, and a heat table of **what each type buys** by item category or brand.
+  - **Customer base:** every customer as New (first sale in the period), Returning, Slipping (bought last period, nothing this one) or Dormant, with first and last sale, this and the previous period and lifetime sales, and an **ABC class** (A make the first 80% of revenue). Tiles: active, new (and their revenue), kept from last period, slipping (revenue at risk) and the share of the top 20%.
+- **Sales Reports** has a new group, *Targets, areas and customers*: Salesman Target vs Achievement, Region Wise, Region + Salesman Wise, Area Wise, Area + Salesman Wise, Customer Type Wise, Customer Type + Category Wise, Business Segment Wise, Segment + Salesman Wise and Customer Slab Wise (ABC), plus Region and Customer Type Month Wise. Detailed or Summary, Excel export.
+- **Report builder:** sales lines and sales invoices now carry Region, Customer area, Customer type, Customer slab and Salesman area, and a new **Salesman targets** source (salesman × month: target, net sales, achieved %, short of or above target, target met), so any target, area or customer-type report can be dragged together and saved.
+- **Customer card** has an Area field next to category (segment), type and slab.
+- **Demo data:** ten more customers across Ajman, Ras Al Khaimah, Fujairah, Al Ain, Abu Dhabi, Dubai and Bahrain, won over the last two months (some new this month, some already slipping away), key accounts that sit with a salesman from another area, and monthly targets for the last six months and the next, so some months are hit and some missed.
+
 ## Paper trading, Qatar, LCs and a web shop (Silver Star round)
 
 Built for a printing and packaging paper trader with a Qatar branch, an import book paid through bank LCs, and a WooCommerce web shop.
@@ -773,8 +788,9 @@ Type a barcode into global search or any "Scan" box and press Enter. A keyboard-
 - **Sales Reports:** Reports › Sales Reports lists every sales report a trader's old ERP (Vertics) has on one screen: Sales
   Report All Type; Cash, Credit Card and Credit Sales (POS and Direct); Customer, Transaction Mode, Invoice Date, Salesman,
   Category, Salesman + Item, Department, Item, Brand, Group, Customer + Item and Item with Date wise; Customer Sales Trend;
-  Profit, Summarized Sales, Sales with Cost, Sales Profit Analysis and Pending Enquiry List; and the seven month-wise reports
-  (Sales Man, Customer, Sales, Item Qty, Item Price, Customer Category, Division). Each runs Detailed or Summary between two
+  Profit, Summarized Sales, Sales with Cost, Sales Profit Analysis and Pending Enquiry List; and the month-wise reports
+  (Sales Man, Customer, Sales, Item Qty, Item Price, Customer Category, Division), plus Region and Customer Type Month Wise and the
+  *Targets, areas and customers* group (target vs achievement, region, area, customer type, segment and slab wise). Each runs Detailed or Summary between two
   dates, filtered by transaction code (POS or SI), doc no, customer, salesman, item, department, category and brand, and
   exports to Excel. Sales lines carry the old ERP's columns: transaction code and mode, customer code, city, category, type
   and slab, salesman, branch code, brand, division, department, item type, colour, finish, size, width, height, substance,
