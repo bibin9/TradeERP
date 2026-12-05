@@ -4,7 +4,7 @@ import { QtyInput } from '../components/QtyInput'
 import { compound, compoundHint, factorOf, nestedLabel, unitDef, unitPrice, unitsOf } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
 import { CustomFieldsSection, WorkflowBar } from '../components/Customize'
-import { ForeignPanel } from './Fx'
+import { ForeignPanel, CurrencyPicker, FxTotal, FxLine, fxPick, pickRate, type FxPick } from './Fx'
 import { fmtFx } from '../lib/currency'
 import { ArrowRight, Truck, PackageCheck, FileText, BookOpen, Send, Undo2, Printer } from 'lucide-react'
 import { useApp, useScope, defaultFilters } from '../lib/store'
@@ -308,20 +308,23 @@ export function PONew({ preset }: { preset?: { sku?: string; wh?: string; qty?: 
   const cost = (sku: string) => round2(avgCostAsOf(idx, sku, today()))
   const [lines, setLines] = useState<EditLine[]>(preset?.sku ? [{ sku: preset.sku, qty: preset.qty ?? 10, amount: cost(preset.sku) }] : [])
   const net = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0), 0)
+  const [fxp, setFxp] = useState<FxPick>(() => fxPick(idx.data, idx.data.suppliers.find(s => s.id === supplierId)?.currency, today()))
+  const pickSupplier = (v: string) => { setSup(v); setFxp(fxPick(idx.data, idx.data.suppliers.find(s => s.id === v)?.currency, today())) }
   const save = () => {
     let id = ''
     let waiting = false
-    if (act(d => { const po = createPOWithApproval(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0, ...lineUnit(l) })) }, user.id); id = po.id; waiting = po.status === 'Awaiting approval' }, () => waiting ? 'Purchase order sent for approval.' : 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
+    if (act(d => { const po = createPOWithApproval(d, { supplierId, wh, expected, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, cost: l.amount ?? 0, ...lineUnit(l) })), fx: { currency: fxp.currency, rate: Number(fxp.rate) } }, user.id); id = po.id; waiting = po.status === 'Awaiting approval' }, () => waiting ? 'Purchase order sent for approval.' : 'Purchase order issued.')) openDrawer({ kind: 'po', id }, true)
   }
   return (
     <Drawer wide title="New purchase order" subtitle={<ScopeLine />} footer={<Actions><Btn perm={['procurement', 'create']} variant="primary" onClick={save}>Issue purchase order</Btn></Actions>}>
       <div className="form-grid">
-        <Field label="Supplier"><MasterSelect kind="supplier" value={supplierId} onChange={v => setSup(v)}><option value="">Choose supplier…</option>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</MasterSelect></Field>
+        <Field label="Supplier"><MasterSelect kind="supplier" value={supplierId} onChange={pickSupplier} testid="po-supplier"><option value="">Choose supplier…</option>{idx.data.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</MasterSelect></Field>
         <WhSelect label="Deliver to" value={wh} onChange={setWh} />
         <Field label="Expected delivery"><input type="date" value={expected} min={today()} onChange={e => setExp(e.target.value)} /></Field>
+        <CurrencyPicker value={fxp} onChange={setFxp} date={today()} partyCurrency={idx.data.suppliers.find(s => s.id === supplierId)?.currency} testid="po" />
       </div>
-      <LineEditor side="buy" lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => (supplierId ? lastPurchaseRate(idx.data, supplierId, i.sku)?.price : undefined) ?? cost(i.sku)} info={sku => { const last = supplierId ? lastPurchaseRate(idx.data, supplierId, sku) : undefined; return <div className="so-checks">{wh && <span>On hand here: <b>{st.onHand(sku, wh)}</b></span>}{supplierId && <span className="muted" data-testid={`last-cost-${sku}`}>{last ? <>Last rate from this supplier: <b>{fmtAED(last.price)}</b> on {fmtDate(last.date)} ({last.doc})</> : 'Not bought from them before'}</span>}</div> }} />
-      <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b></div>
+      <LineEditor side="buy" fx={fxp.currency === 'AED' ? undefined : { currency: fxp.currency, rate: pickRate(fxp) }} lines={lines} onChange={setLines} amountLabel="Unit cost" defaultAmount={i => (supplierId ? lastPurchaseRate(idx.data, supplierId, i.sku)?.price : undefined) ?? cost(i.sku)} info={sku => { const last = supplierId ? lastPurchaseRate(idx.data, supplierId, sku) : undefined; return <div className="so-checks">{wh && <span>On hand here: <b>{st.onHand(sku, wh)}</b></span>}{supplierId && <span className="muted" data-testid={`last-cost-${sku}`}>{last ? <>Last rate from this supplier: <b>{fmtAED(last.price)}</b> on {fmtDate(last.date)} ({last.doc})</> : 'Not bought from them before'}</span>}</div> }} />
+      <div className="totals"><span>Net {fmtAED(net)}</span><span>VAT 5% (demo) {fmtAED(net * VAT_RATE)}</span><b>Total {fmtAED(net * (1 + VAT_RATE))}</b>{fxp.currency !== 'AED' && <FxTotal fx={fxp} aed={round2(net * (1 + VAT_RATE))} label={`Total in ${fxp.currency}`} testid="po-fx-total" />}</div>
     </Drawer>
   )
 }
@@ -361,6 +364,7 @@ export function POView({ id }: { id: string }) {
       footer={canReceive || rcv > 0 ? <Actions>{canReceive && <Btn perm={['procurement', 'post']} variant="primary" icon={<PackageCheck size={16} />} disabled={busy} data-testid="po-receive" onClick={() => { if (act(d => { receivePO(d, po.id, po.lines.map(l => ({ sku: l.sku, qty: q(l.sku, l.qty - l.received) }))); audit(d, user.id, po.id, po.no, 'Goods received', po.receipts.at(-1)?.no) }, `Goods received into ${idx.whs.get(po.wh)?.name}.`)) setRec({}) }}>Receive goods</Btn>}
         {rcv > 0 && <Btn perm={['procurement', 'post']} variant="ghost" icon={<Undo2 size={16} />} onClick={() => openDrawer({ kind: 'prn-new', poId: po.id })} data-testid="po-return">Return goods</Btn>}</Actions> : undefined}>
       <WorkflowBar doctype="po" id={po.id} />
+      <FxLine fx={po.fx} total={round2(net * (1 + VAT_RATE))} what="purchase order" />
       {po.approvalId && <ApprovalBox approvalId={po.approvalId} />}
       <Section title="Lines">
         <table className="dt">
@@ -420,7 +424,9 @@ export function SONew({ direct, customerId: preCust }: { direct?: boolean; custo
   const [wh, setWh] = useState(prefs.warehouse !== 'all' ? prefs.warehouse : d.warehouses.find(w => prefs.branch === 'all' || w.branchId === prefs.branch)?.id ?? '')
   const [lines, setLines] = useState<EditLine[]>([])
   const [discount, setDiscount] = useState('')
-  const pickCustomer = (v: string) => { setCust(v); setSalesman(salesmanForCustomer(d, v) ?? '') }
+  const [fxp, setFxp] = useState<FxPick>(() => fxPick(d, preCust ? d.customers.find(c => c.id === preCust)?.currency : undefined, today()))
+  const lineFx = fxp.currency === 'AED' ? undefined : { currency: fxp.currency, rate: pickRate(fxp) }
+  const pickCustomer = (v: string) => { setCust(v); setSalesman(salesmanForCustomer(d, v) ?? ''); setFxp(fxPick(d, d.customers.find(c => c.id === v)?.currency, direct ? invDate : today())) }
   const afterLine = lines.reduce((s, l) => s + l.qty * (l.amount ?? 0) * (1 - (l.disc ?? 0) / 100), 0)
   const docDisc = Math.max(0, Number(discount) || 0)
   const sum = discountSummary(lines.map(l => ({ qty: l.qty, list: l.amount ?? 0, disc: l.disc, price: (l.amount ?? 0) * (1 - (l.disc ?? 0) / 100) * (afterLine ? (afterLine - docDisc) / afterLine : 1) })), docDisc)
@@ -434,7 +440,7 @@ export function SONew({ direct, customerId: preCust }: { direct?: boolean; custo
   const save = () => {
     let id = '', held = false, invId = '', invNo = ''
     const ok = act(dd => {
-      const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id, ...(direct ? { date: invDate } : {}) }); id = so.id; held = so.status === 'On credit hold'
+      const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id, ...(direct ? { date: invDate } : {}), fx: { currency: fxp.currency, rate: Number(fxp.rate) } }); id = so.id; held = so.status === 'On credit hold'
       audit(dd, user.id, so.id, so.no, direct ? 'Created for a direct invoice' : 'Created', salesmanName(dd, so.salesmanId) ? `Salesman ${salesmanName(dd, so.salesmanId)}` : undefined)
       if (direct && !held) { const inv = deliverSO(dd, so.id, invDate); invId = inv.id; invNo = inv.no; audit(dd, user.id, inv.id, inv.no, 'Direct sales invoice', `${so.no} delivered in the same step`) }
     }, () => held ? (direct ? 'Over the credit controls: saved as a sales order on credit hold. Deliver it once Finance releases it.' : 'Sales order saved on credit hold. Finance has been asked to release it.') : direct ? `Sales invoice ${invNo} raised. Stock issued and the sale posted.` : 'Sales order confirmed. Stock is reserved until delivery.')
@@ -457,7 +463,7 @@ export function SONew({ direct, customerId: preCust }: { direct?: boolean; custo
     if (!thenInvoice) return save()
     let id = '', invId = '', held = false
     const ok = act(dd => {
-      const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id }); id = so.id; held = so.status === 'On credit hold'
+      const so = createSO(dd, { customerId, wh, salesmanId: salesmanId || undefined, discount: docDisc || undefined, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, price: l.amount ?? 0, ...(l.disc ? { disc: l.disc } : {}), ...lineUnit(l) })), by: user.id, fx: { currency: fxp.currency, rate: Number(fxp.rate) } }); id = so.id; held = so.status === 'On credit hold'
       audit(dd, user.id, so.id, so.no, 'Created', salesmanName(dd, so.salesmanId) ? `Salesman ${salesmanName(dd, so.salesmanId)}` : undefined)
       if (!held) { const inv = invoiceSO(dd, so.id); invId = inv.id; audit(dd, user.id, so.id, so.no, 'Invoiced', inv.no); audit(dd, user.id, inv.id, inv.no, 'Invoice raised from the sales order', `${so.no} · goods to follow on a delivery note`) }
     }, () => held ? 'Sales order saved on credit hold. Finance has been asked to release it; invoice it once released.' : 'Sales order confirmed and its tax invoice raised. Send the delivery note when the goods go out.')
@@ -489,6 +495,7 @@ export function SONew({ direct, customerId: preCust }: { direct?: boolean; custo
               <dt>Number</dt><dd>{direct ? nextDoc('INV') : nextDoc('SO')} <span className="muted small">on saving</span></dd>
               {direct ? <><dt>Date</dt><dd><input type="date" value={invDate} onChange={e => setInvDate(e.target.value)} data-testid="inv-date" aria-label="Invoice date" /></dd></> : <><dt>Date</dt><dd>{fmtDate(today())}</dd></>}
               <dt>Ship from</dt><dd><MasterSelect kind="warehouse" value={wh} onChange={setWh} testid="so-wh" aria-label="Ship from"><option value="">Choose warehouse…</option>{d.branches.map(b => <optgroup key={b.id} label={b.name}>{d.warehouses.filter(w => w.branchId === b.id).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</optgroup>)}</MasterSelect></dd>
+              <dt>Currency</dt><dd><CurrencyPicker compact value={fxp} onChange={setFxp} date={direct ? invDate : today()} partyCurrency={cust?.currency} testid="so" /></dd>
               <dt>Salesman</dt><dd><select value={salesmanId} onChange={e => setSalesman(e.target.value)} data-testid="so-salesman" aria-label="Salesman" title="From the customer; change it if someone else made the sale"><option value="">Not tagged</option>{salesmenOf(d).filter(s => s.active || s.id === salesmanId).map(s => <option key={s.id} value={s.id}>{s.name} · {s.area}</option>)}</select></dd>
             </dl>
           </div>
@@ -497,7 +504,7 @@ export function SONew({ direct, customerId: preCust }: { direct?: boolean; custo
           {over && <div><b>Over credit limit.</b> Owes and has on order {fmtAED(exposure)}; with this order {fmtAED(exposure + net * (1 + VAT_RATE))} against a limit of {fmtAED(limit)}. {ctl.creditLimit === 'block' ? 'The order will be refused.' : ctl.creditLimit === 'hold' ? 'The order will wait for Finance to release it.' : 'Warning only.'}</div>}
           {late.length > 0 && <div><b>Past credit days.</b> {late.length} invoice{late.length > 1 ? 's' : ''} unpaid beyond {cust.creditDays} days{ctl.graceDays ? ` + ${ctl.graceDays} grace` : ''}: {late.slice(0, 3).map(x => `${x.inv.no} (${x.late} days, ${fmtAED(x.balance)})`).join(', ')}{late.length > 3 ? '…' : ''}. {ctl.creditDays === 'block' ? 'The order will be refused.' : ctl.creditDays === 'hold' ? 'The order will wait for Finance to release it.' : 'Warning only.'}</div>}
         </div>}
-        <LineEditor side="sell" withDisc lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(d, customerId, i.sku)} info={checks} />
+        <LineEditor side="sell" withDisc lines={lines} onChange={setLines} amountLabel="Unit price" defaultAmount={i => priceFor(d, customerId, i.sku)} info={checks} fx={lineFx} />
         <div className="paper-foot">
           <div className="paper-notes small muted">
             {ctl.maxLineDiscount < 100 && <p>Line discounts up to {ctl.maxLineDiscount}% are allowed{ctl.bottomPrice !== 'off' ? `; prices below an item's bottom price are ${ctl.bottomPrice === 'block' ? 'refused' : 'flagged'}` : ''}. Set in Settings › Sales & Stock Controls.</p>}
@@ -511,6 +518,7 @@ export function SONew({ direct, customerId: preCust }: { direct?: boolean; custo
             <div className="pt-row"><span>Net</span><span>{fmtAED(net)}</span></div>
             <div className="pt-row"><span>VAT 5% (demo)</span><span>{fmtAED(net * VAT_RATE)}</span></div>
             <div className="pt-row pt-grand"><span>Total</span><b>{fmtAED(net * (1 + VAT_RATE))}</b></div>
+            {fxp.currency !== 'AED' && <div className="pt-row"><FxTotal fx={fxp} aed={round2(net * (1 + VAT_RATE))} label={`Total in ${fxp.currency}`} testid="so-fx-total" /></div>}
           </div>
         </div>
       </div>
@@ -541,7 +549,7 @@ export function SOView({ id }: { id: string }) {
   const raise = (lines?: { sku: string; qty: number }[]) => { let invId = ''; const ok = act(d => { const inv = invoiceSO(d, so.id, today(), lines); invId = inv.id; audit(d, user.id, so.id, so.no, lines ? 'Part invoiced' : 'Invoiced', inv.no); audit(d, user.id, inv.id, inv.no, 'Invoice raised from the sales order', `${so.no} · goods to follow on a delivery note`) }, () => 'Tax invoice raised from the order. Stock stays reserved; send the delivery note when the goods go out.'); if (ok && invId) openDrawer({ kind: 'invoice', id: invId }); return ok }
   const sendDn = (invId: string) => act(d => { const dl = deliverInvoice(d, invId); const inv = d.invoices.find(i => i.id === invId)!; audit(d, user.id, so.id, so.no, 'Delivery note sent', `${dl.event.no} for ${inv.no}`); audit(d, user.id, inv.id, inv.no, 'Delivered', dl.event.no) }, () => 'Delivery note created. Stock issued from the warehouse.')
   const deliver = (lines?: { sku: string; qty: number }[]) => act(d => { const inv = deliverSO(d, so.id, today(), lines); audit(d, user.id, so.id, so.no, lines ? 'Part delivered and invoiced' : 'Delivered and invoiced', inv.no) }, () => lines ? 'Part delivery confirmed. Stock issued and an invoice raised for what went out.' : 'Delivery confirmed. Stock issued and invoice raised.')
-  const proforma = () => { const p = proformaFor(idx.data, so.id); printDocument(idx.data, { kind: 'proforma', no: `PF-${so.no}`, date: today(), customerId: so.customerId, lines: p.lines, meta: [['Sales order', so.no], ['Order date', fmtDate(so.date)], ['Valid until', fmtDate(p.validUntil)]], note: 'Proforma invoice for advance payment. This is not a tax invoice; a tax invoice is issued on delivery.' }) }
+  const proforma = () => { const p = proformaFor(idx.data, so.id); printDocument(idx.data, { kind: 'proforma', no: `PF-${so.no}`, date: today(), customerId: so.customerId, lines: p.lines, meta: [['Sales order', so.no], ['Order date', fmtDate(so.date)], ['Valid until', fmtDate(p.validUntil)]], note: 'Proforma invoice for advance payment. This is not a tax invoice; a tax invoice is issued on delivery.', ...(so.fx ? { fx: so.fx } : {}) }) }
   const lastDl = dels[dels.length - 1]
   return (
     <Drawer wide nav={nav} title={<>{so.no} <StatusBadge status={so.status} />{pendingDn.length > 0 && <Badge tone="amber">Invoiced · delivery note due</Badge>}</>}
@@ -577,6 +585,7 @@ export function SOView({ id }: { id: string }) {
         {invs.length === 1 && !canInvoice && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'invoice', id: invs[0].id })}>Open invoice {invs[0].no}</Btn>}
       </Actions>}>
       <WorkflowBar doctype="so" id={so.id} />
+      <FxLine fx={so.fx} total={round2(net * (1 + VAT_RATE))} what="sales order" />
       {!hold && so.status !== 'Cancelled' && <FlowStrip steps={[{ label: 'Sales order', doc: so.no, done: true },
         { label: 'Tax invoice', doc: invs.map(i => i.no).join(', '), done: invs.length > 0 && !toInv.length, onOpen: invs.length === 1 ? () => openDrawer({ kind: 'invoice', id: invs[0].id }) : undefined },
         { label: 'Delivery note', doc: dels.map(x => x.event.no).join(', '), done: so.status === 'Delivered' }]}
