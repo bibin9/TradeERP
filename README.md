@@ -215,6 +215,9 @@ Reset demo data first (the data version changed to 33).
    - **New compound unit** picks the first unit and the second unit from the existing units, with a factor,
      for example DZN of 12 PCS.
    - When an item is given a pack, the factor fills in from the compound unit (chains work too).
+   - One pair can have several sizes, because real stock does: BOX of 10 PCS, BOX of 20 PCS and BOX of 24 PCS
+     can all exist. Only the same first unit, second unit and conversion twice is refused. On an item, BOX
+     fills in the first size and the other sizes show under it to pick with one click.
 6. **Menu order:** Masters, Transactions, Reports, Settings.
 
 ## More from Zoho Books, Inventory and CRM (client feedback round)

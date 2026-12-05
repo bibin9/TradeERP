@@ -5,7 +5,7 @@ import { buildIndex, createDeal, convertDeal, invoiceBalance, moveDeal, dealValu
 import { journalFor, receiveFromCustomer, trialBalance, ACC } from '../src/lib/accounting'
 import { postOpeningBalances } from '../src/lib/tax'
 import { activities, activitiesFor, activityBucket, completeActivity, convertLead, crmSummary, leads, loseDeal, quoteDeal, saveActivity, saveLead, setLeadStatus } from '../src/lib/crm'
-import { addCompoundUnit, addUnit, compoundUnits, resolveFactor } from '../src/lib/units'
+import { addCompoundUnit, addUnit, compoundUnits, packSizes, resolveFactor } from '../src/lib/units'
 import { TRANSACTIONS } from '../src/lib/transactions'
 import { addDays, today } from '../src/lib/util'
 
@@ -107,6 +107,25 @@ test('units: simple unit needs no separate code; compound units chain and fill p
   assert.throws(() => addCompoundUnit(d, { first: 'PCS', factor: 2, second: 'BOX' }), /both ways/)
   assert.throws(() => addCompoundUnit(d, { first: 'XYZ', factor: 2, second: 'PCS' }), /first/)
   assert.throws(() => addCompoundUnit(d, { first: 'BOX', factor: 2.5, second: 'PCS' }), /whole number|already/)
+})
+
+test('units: one pair can have several pack sizes; a duplicate needs all three values to match', () => {
+  const d = seedData()
+  assert.equal(addCompoundUnit(d, { first: 'BOX', factor: 10, second: 'PCS' }), 'BOX of 10 PCS')
+  assert.equal(addCompoundUnit(d, { first: 'BOX', factor: 24, second: 'PCS' }), 'BOX of 24 PCS')
+  assert.equal(addCompoundUnit(d, { first: 'BOX', factor: 20, second: 'PCS' }), 'BOX of 20 PCS')
+  assert.throws(() => addCompoundUnit(d, { first: 'BOX', factor: 10, second: 'PCS' }), /BOX of 10 PCS already exists/)
+  assert.throws(() => addCompoundUnit(d, { first: 'BOX', factor: 24, second: 'PCS' }), /already exists/)
+  // other pairs and the reverse direction keep their rules
+  assert.equal(addCompoundUnit(d, { first: 'CTN', factor: 10, second: 'BOX' }), 'CTN of 10 BOX')
+  assert.throws(() => addCompoundUnit(d, { first: 'PCS', factor: 2, second: 'BOX' }), /both ways/)
+  // the first size is the default; every size is offered
+  assert.equal(resolveFactor(d, 'BOX', 'PCS'), 10)
+  assert.deepEqual(packSizes(d, 'BOX', 'PCS'), [10, 24, 20])
+  assert.deepEqual(packSizes(d, 'CTN', 'PCS'), [100, 240, 200])
+  assert.deepEqual(packSizes(d, 'DZN', 'PCS'), [12])
+  assert.deepEqual(packSizes(d, 'KG', 'PCS'), [])
+  assert.equal(compoundUnits(d).filter(u => u.compound!.first === 'BOX').length, 3)
 })
 
 test('every transaction screen has a create option', () => {

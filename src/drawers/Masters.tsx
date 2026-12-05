@@ -7,7 +7,7 @@ import { addBranch, addItem, addParty, addWarehouse, customerExposure, dealValue
 import { contacts } from '../lib/crm'
 import { ActivityPanel } from './Crm'
 import { postOpeningBalances } from '../lib/tax'
-import { addUnit, addCompoundUnit, compoundName, resolveFactor, saveItemUnits, simpleUnits } from '../lib/units'
+import { addUnit, addCompoundUnit, compoundName, compoundUnits, packSizes, resolveFactor, saveItemUnits, simpleUnits } from '../lib/units'
 import { MasterSelect } from '../components/MasterSelect'
 import { Trash2 } from 'lucide-react'
 import type { AccountType, Data, Item, ItemUnit, LeadStage, Party } from '../lib/types'
@@ -78,8 +78,10 @@ export function ItemForm({ sku, pick }: { sku?: string; pick?: string }) {
       <p className="small muted">Stock is always kept in {f.uom || 'the stock unit'}. Add each pack with how many {f.uom} it holds, for example BOX of 24 and CTN of 240 (a carton of 10 boxes). A pack can have its own barcode and its own selling price.</p>
       <table className="dt compact-table unit-edit" data-testid="item-units"><thead><tr><th>Unit</th><th className="num">Holds ({f.uom})</th><th>Barcode</th><th className="num">Price (AED)</th><th aria-label="Remove" /></tr></thead>
         <tbody>{(f.uoms ?? []).map((u, i) => <tr key={i}>
-          <td><MasterSelect kind="unit" noOpen value={u.uom} onChange={v => setUnit(i, { uom: v, ...(!u.factor && resolveFactor(idx.data, v, f.uom) ? { factor: resolveFactor(idx.data, v, f.uom)! } : {}) })} aria-label={`Unit ${i + 1}`} testid={`iu-uom-${i}`}><option value="">Choose…</option>{simpleUnits(idx.data).filter(x => x.code !== f.uom).map(x => { const k = resolveFactor(idx.data, x.code, f.uom); return <option key={x.code} value={x.code}>{x.code} · {x.name}{k ? ` (compound: ${k} ${f.uom})` : ''}</option> })}</MasterSelect></td>
-          <td className="num"><input type="number" min={2} step={1} value={u.factor || ''} onChange={e => setUnit(i, { factor: Math.floor(Number(e.target.value)) })} aria-label={`${u.uom || 'Unit'} holds`} data-testid={`iu-factor-${i}`} /></td>
+          <td><MasterSelect kind="unit" noOpen value={u.uom} onChange={v => setUnit(i, { uom: v, ...(!u.factor && resolveFactor(idx.data, v, f.uom) ? { factor: resolveFactor(idx.data, v, f.uom)! } : {}) })} aria-label={`Unit ${i + 1}`} testid={`iu-uom-${i}`}><option value="">Choose…</option>{simpleUnits(idx.data).filter(x => x.code !== f.uom).map(x => { const ks = packSizes(idx.data, x.code, f.uom); return <option key={x.code} value={x.code}>{x.code} · {x.name}{ks.length ? ` (compound: ${ks.join(' or ')} ${f.uom})` : ''}</option> })}</MasterSelect></td>
+          <td className="num"><input type="number" min={2} step={1} value={u.factor || ''} onChange={e => setUnit(i, { factor: Math.floor(Number(e.target.value)) })} aria-label={`${u.uom || 'Unit'} holds`} data-testid={`iu-factor-${i}`} list={u.uom && f.uom && packSizes(idx.data, u.uom, f.uom).length > 1 ? `iu-sizes-${i}` : undefined} />
+            {u.uom && f.uom && packSizes(idx.data, u.uom, f.uom).length > 1 && <><datalist id={`iu-sizes-${i}`}>{packSizes(idx.data, u.uom, f.uom).map(k => <option key={k} value={k} />)}</datalist>
+              <span className="pack-sizes" data-testid={`iu-sizes-${i}`}>{packSizes(idx.data, u.uom, f.uom).map(k => <button key={k} type="button" className={`link small${u.factor === k ? ' on' : ''}`} aria-pressed={u.factor === k} onClick={() => setUnit(i, { factor: k })} data-testid={`iu-size-${i}-${k}`}>{k}</button>)}</span></>}</td>
           <td><input value={u.barcode ?? ''} onChange={e => setUnit(i, { barcode: e.target.value })} aria-label={`${u.uom || 'Unit'} barcode`} data-testid={`iu-barcode-${i}`} /></td>
           <td className="num"><input type="number" min={0} step={0.01} value={u.price ?? ''} placeholder={u.factor ? String(Math.round(f.price * u.factor * 100) / 100) : ''} onChange={e => setUnit(i, { price: e.target.value === '' ? undefined : Number(e.target.value) })} aria-label={`${u.uom || 'Unit'} price`} data-testid={`iu-price-${i}`} /></td>
           <td><button className="icon-btn" aria-label={`Remove ${u.uom || 'unit'}`} onClick={() => setF(x => ({ ...x, uoms: (x.uoms ?? []).filter((_, j) => j !== i) }))}><Trash2 size={15} /></button></td>
@@ -399,6 +401,7 @@ export function UnitForm({ pick, compound }: { pick?: string; compound?: boolean
           <Field label="Holds (conversion)"><input type="number" min={2} step={1} value={c.factor || ''} onChange={e => setC({ ...c, factor: Number(e.target.value) })} placeholder="e.g. 12" data-testid="cu-factor" /></Field>
           <Field label="Second unit (smaller)"><select value={c.second} onChange={e => setC({ ...c, second: e.target.value })} data-testid="cu-second"><option value="">Choose…</option>{simple.filter(u => u.code !== c.first).map(u => <option key={u.code} value={u.code}>{u.code} · {u.name}</option>)}</select></Field>
         </div>
+        {c.first && c.second && compoundUnits(idx.data).some(u => u.compound!.first === c.first && u.compound!.second === c.second) && <p className="small muted" data-testid="cu-existing">Already set up: {compoundUnits(idx.data).filter(u => u.compound!.first === c.first && u.compound!.second === c.second).map(u => u.code).join(', ')}. You can add another size; only the same size twice is refused.</p>}
         <p className="small" data-testid="cu-preview">{preview ? <>This creates <b>{preview}</b>: one {c.first} = {c.factor} {c.second}. When an item counted in {c.second} gets a {c.first} pack, the {c.factor} is filled in for you.</> : <span className="muted">Pick both units from the list and how many of the second make one of the first, for example BOX of 12 PCS. A new unit can be added as a simple unit first.</span>}</p>
       </>}
     </Drawer>

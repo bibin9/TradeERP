@@ -44,8 +44,8 @@ export function addCompoundUnit(d: Data, c: { first: string; factor: number; sec
   if (!(c.factor > 1)) fail(`Enter how many ${second.code} make one ${first.code}: a number above 1.`)
   if (second.whole && !Number.isInteger(c.factor)) fail(`${second.code} is counted in whole units, so one ${first.code} must hold a whole number of them.`)
   const code = compoundName({ first: first.code, factor: c.factor, second: second.code })
-  if (unitList(d).some(x => x.code === code)) fail(`${code} already exists.`)
-  if (compoundUnits(d).some(x => x.compound!.first === first.code && x.compound!.second === second.code)) fail(`${first.code} is already set as a compound of ${second.code}. Each pair can have one conversion.`)
+  // A duplicate is the same first unit, second unit and conversion. The same pair with another size (BOX of 10 PCS beside BOX of 24 PCS) is a different pack.
+  if (unitList(d).some(x => x.code === code || (x.compound && x.compound.first === first.code && x.compound.second === second.code && x.compound.factor === c.factor))) fail(`${code} already exists.`)
   if (resolveFactor(d, second.code, first.code)) fail(`${second.code} is already made of ${first.code}; the conversion cannot go both ways.`)
   d.units = [...unitList(d), { code, name: `${first.name} of ${c.factor} ${second.name}`, whole: first.whole, compound: { first: first.code, factor: c.factor, second: second.code } }]
   return code
@@ -61,6 +61,18 @@ export function resolveFactor(d: Data, unit: string, base: string, seen = new Se
     if (rest) return c.compound!.factor * rest
   }
   return undefined
+}
+
+/** Every size one `unit` can hold of `base`, following compound units, in the order they were created (the first is the default). BOX of 10 PCS and BOX of 24 PCS give [10, 24]. */
+export function packSizes(d: Data, unit: string, base: string, seen = new Set<string>()): number[] {
+  if (unit === base) return [1]
+  if (seen.has(unit)) return []
+  const out: number[] = []
+  for (const c of compoundUnits(d)) {
+    if (c.compound!.first !== unit) continue
+    for (const k of packSizes(d, c.compound!.second, base, new Set([...seen, unit]))) { const v = r4(c.compound!.factor * k); if (!out.includes(v)) out.push(v) }
+  }
+  return out
 }
 
 /** Every unit of an item, smallest (the stock unit, factor 1) first. */
