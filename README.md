@@ -390,6 +390,49 @@ inbox, booking and rejection. The demo adapter answers in the browser with a Waf
 adapter makes the same calls from the server and takes status changes from the ASP's signed webhooks. Screen:
 `src/pages/EInvoicing.tsx`. Tests: `tests/einvoice.test.ts` and `e2e/einvoice.spec.ts`.
 
+## WhatsApp for customers (manual or Meta Cloud API)
+
+**Settings › WhatsApp.** Invoices, sent quotations, statements of account and payment reminders go to customers on
+WhatsApp from a popup on their own screen. Two ways to connect:
+
+- **Manual (your own WhatsApp):** no Meta account. Enter the business number and choose the WhatsApp app or WhatsApp
+  Web. The **WhatsApp** button fills in the message (the wording can be changed) and opens WhatsApp on a click-to-chat
+  link (`wa.me` or `web.whatsapp.com/send`); press Send there. PROfix logs it as *Opened in WhatsApp*.
+- **Meta WhatsApp Cloud API:** phone number ID, WhatsApp Business Account ID and a permanent system-user token from
+  Meta. Messages go straight from PROfix as Meta-approved templates (`POST /v25.0/{phone-number-id}/messages`), with the
+  PDF attached as the template header, and Meta's status webhooks turn them *Sent*, *Delivered* and *Read* (or
+  *Failed* with Meta's error code). The demo sandbox (token starting `EAAdemo`, or **Fill in the demo sandbox details**)
+  answers in the browser; a live token is refused in the browser because in production it stays on the PROfix server.
+
+Demo (sample data: Marwa Coast is connected to the Cloud API sandbox):
+
+1. **Settings › WhatsApp › Messages:** recent invoices sent and read, and one that **failed** because the number is not on
+   WhatsApp (error 131026).
+2. Open an invoice to **Gulf Spark Contracting** and click **WhatsApp**. The popup has the customer's WhatsApp mobile,
+   the *Tax invoice* template (English or Arabic) and the PDF. Click **Send on WhatsApp**: it turns Delivered, then Read.
+   The invoice history shows *Sent on WhatsApp*.
+3. Open an invoice to **Mussafah Industrial**: the customer has not agreed to WhatsApp messages yet, so Send stays off
+   until the opt-in box is ticked (Meta's rule). A landline (04…, 02…) is refused because it has no WhatsApp.
+4. A quotation shows **WhatsApp** once it is *Sent* to the customer (not while in draft or awaiting approval, and not
+   after it is accepted). **Finance › Statements of Account** has **WhatsApp** beside Email for customers.
+5. **Finance › Payment Reminders:** Prepare, choose WhatsApp, then **Send on WhatsApp and record** sends the reminder
+   template for that step (friendly, firm or final) and records the reminder in one go. The old **Open in WhatsApp**
+   link and **Record as sent** still work.
+6. **Templates:** eight built in (invoice in English and Arabic, quotation, statement, the three reminder steps, test).
+   **New template** with `{{1}}`, `{{2}}` places; with the Cloud API it goes to Meta for review and turns Approved.
+7. **Customer numbers:** each customer's WhatsApp mobile and whether they agreed to messages, with the date and who
+   recorded it. **Connection** has **Send test** and **Disconnect** (the log is kept). **API log** shows every Graph API
+   call and webhook.
+
+Who can send: anyone who can open the document (Sales for invoices and quotations, Finance for statements and
+reminders). Only an Owner (Settings) can connect WhatsApp, change templates or customers' numbers.
+
+How it is built: `src/lib/whatsapp.ts` (numbers, templates, connection, sending, sandbox status updates, seed),
+`src/components/WhatsApp.tsx` (the WhatsApp button and send popup), `src/pages/WhatsApp.tsx` (Settings › WhatsApp).
+Tests: `tests/whatsapp.test.ts` and `e2e/whatsapp.spec.ts`. Production needs the token and the send call on the server,
+Meta's webhook (signed with the app secret) for statuses, the PDF uploaded to a link Meta can fetch, and Meta's
+per-message charges passed on in the plan.
+
 ## AI demo script (5 minutes)
 
 Look for the purple **AI** badge: it marks every screen, section and button that uses PROfix's AI.

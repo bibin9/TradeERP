@@ -175,6 +175,8 @@ export const GLOSSARY: Term[] = [
   { term: 'PDC', meaning: 'Post-dated cheque: a cheque dated in the future. Common in the UAE. It is held until its date, then deposited.' },
   { term: 'Bounced cheque', meaning: 'A cheque the bank refused. The invoice it paid becomes unpaid again.' },
   { term: 'Statement of account', meaning: 'Everything with one customer or supplier in date order, with a running balance.' },
+  { term: 'WhatsApp template', meaning: 'A message approved by Meta with places for values such as the invoice number and amount. The Cloud API needs one to message a customer who has not written in the last 24 hours.' },
+  { term: 'WhatsApp opt-in', meaning: 'The customer\'s agreement to get messages from your business on WhatsApp. Meta requires it before you send; PROfix keeps the date and who recorded it.' },
   { term: 'Payment reminder', meaning: 'A letter, email or WhatsApp message asking a customer to pay invoices that are past due. PROfix uses three steps: friendly, firm and final notice. Also called dunning.' },
   { term: 'Account on stop', meaning: 'A customer whose new orders are held after a final notice, until they pay and Finance lifts the stop.' },
   { term: 'Bank reconciliation', meaning: 'Ticking off your records against the bank statement so both agree.' },

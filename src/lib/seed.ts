@@ -18,6 +18,7 @@ import { seedGroup } from './group'
 import { seedPortal } from './portal'
 import { seedApi } from './api'
 import { seedEInvoice } from './einvoice'
+import { seedWhatsApp } from './whatsapp'
 import { seedLc } from './lc'
 import { seedWoo } from './woo'
 import { seedEstimates } from './estimate'
@@ -326,6 +327,7 @@ export function seedData(): Data {
   seedReportAttrs(d)
   seedAccountGroups(d)
   seedEInvoice(d, T)
+  seedWhatsApp(d, T)
   return d
 }
 
