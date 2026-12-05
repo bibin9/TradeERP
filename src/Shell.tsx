@@ -16,6 +16,7 @@ import { t } from './lib/i18n'
 import { LogoMark } from './components/Art'
 import { DemoGuide } from './components/DemoGuide'
 import { HelpButton } from './components/Help'
+import { ReportShare, isReportPage } from './components/ReportShare'
 import { QuickActions } from './components/QuickActions'
 export { DemoGuide }
 
@@ -463,7 +464,7 @@ export function Breadcrumbs() {
       {sec && sec.modules.length > 1 && <><ChevronRight size={13} aria-hidden /><span>{t(sec.label)}</span></>}
       <ChevronRight size={13} aria-hidden /><button onClick={() => navigate({ module: route.module })}>{t(m.label)}</button>
       {page && <><ChevronRight size={13} aria-hidden /><span aria-current="page"><b>{t(page.label)}</b></span></>}
-      <span className="crumbs-help"><HelpButton /></span>
+      <span className="crumbs-help">{isReportPage(route.module, pid) && <ReportShare />}<HelpButton /></span>
     </nav>
   )
 }

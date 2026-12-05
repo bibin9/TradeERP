@@ -15,6 +15,7 @@ import { ReportBuilder, ReportGroupPage, ReportLibrary } from './reports/Builder
 import { isReportGroup } from './lib/transactions'
 import { SalesReportsPage } from './reports/SalesReports'
 import { SalesPerformancePage } from './reports/SalesPerformance'
+import { ReportPrintHead, isReportPage } from './components/ReportShare'
 import { Workspace, WORKSPACE_MODULES } from './pages/Workspace'
 import { ApprovalsPage, AuditLog } from './pages/Approvals'
 import { CustomFieldsPage, WorkflowsPage } from './pages/Customize'
@@ -82,7 +83,7 @@ function Main() {
       <div className="workspace">
         {!mobile && prefs.navLayout === 'top' && <TopNav />}
         <Topbar onMenu={mobile ? () => setMenu(m => !m) : undefined} />
-        <main id="main" className="content" tabIndex={-1}><Breadcrumbs /><div className="page-anim" key={route.module + '/' + (route.page ?? '')}>{page}</div></main>
+        <main id="main" className="content" tabIndex={-1}><Breadcrumbs />{isReportPage(route.module, route.page) && <ReportPrintHead />}<div className="page-anim" key={route.module + '/' + (route.page ?? '')}>{page}</div></main>
       </div>
       {mobile && <MobileBar onMenu={() => setMenu(m => !m)} />}
       <Drawers />
