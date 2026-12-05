@@ -6,7 +6,7 @@ import { t } from '../lib/i18n'
 import { Art, LogoMark } from './Art'
 import { updateCompany } from '../lib/engine'
 import { COUNTRY_PACKS, countryOf, setCountry, type CountryId } from '../lib/country'
-import { EDITIONS, INDUSTRIES, editionOf, industriesOf, industryDefaults, toggleIndustry, type IndustryId } from '../lib/industry'
+import { EDITIONS, editionOf, industriesOf, industryDefaults, type IndustryId } from '../lib/industry'
 import { OPEN_KEY } from './DemoGuide'
 import { EditionCompare } from './EditionCompare'
 import { useState } from 'react'
@@ -20,7 +20,7 @@ const ROLE_ICON: Record<string, React.ReactNode> = { hr: <IdCard size={18} />, o
 const ROLE_AR: Record<string, string> = { owner: 'المالك', finance: 'المدير المالي', warehouse: 'مشرف المستودع', sales: 'المبيعات', hr: 'الموارد البشرية' }
 
 /** Branded sign-in for the demo: pick one of the seeded accounts. There is no password check in the prototype. */
-export function Login() {
+export function Login({ onChangeIndustry }: { onChangeIndustry?: () => void } = {}) {
   const { data, signIn, prefs, setPrefs, act } = useApp()
   const ar = prefs.lang === 'ar'
   const inds = industriesOf(data.company), ed = editionOf(data.company)
@@ -29,7 +29,7 @@ export function Login() {
   const owner = users.find(u => u.roleId === 'owner') ?? users[0]
   /** One click into the UAE trading scenario as the Owner, with the three-step client demo open. Industry, edition and role can be changed afterwards. */
   const startDemo = () => {
-    if (!act(d => { updateCompany(d, { ...industryDefaults(['trading']), edition: 'business' }); if (countryOf(d.company).id !== 'ae') setCountry(d, 'ae') })) return
+    if (!act(d => { updateCompany(d, { ...industryDefaults(inds), edition: 'business' }); if (countryOf(d.company).id !== 'ae') setCountry(d, 'ae') })) return
     try { ss.set(OPEN_KEY, '1') } catch { /* ignore */ }
     setPrefs(p => ({ ...p, demoGuide: true, tourDone: true }))
     signIn(owner.id, { noTour: true })
@@ -59,15 +59,14 @@ export function Login() {
         </div>
         <div className="login-box">
           <button className="login-quick" onClick={startDemo} data-testid="login-start-demo"><PlayCircle size={28} aria-hidden />
-            <span><b>{ar ? 'ابدأ عرض التجارة' : 'Start Trading Demo'}</b><span>{ar ? 'شركة تجارة في الإمارات، باقة الأعمال، الدخول كمالك' : 'UAE trading company, Business edition, signed in as the Owner'}</span></span>
+            <span><b>{ar ? `ابدأ عرض ${inds.map(i => IND_AR[i]).join(' + ')}` : `Start ${inds.map(i => IND_SHORT[i]).join(' + ')} Demo`}</b><span>{ar ? 'شركة في الإمارات، باقة الأعمال، الدخول كمالك' : `UAE ${inds.length > 1 ? 'company' : IND_SHORT[inds[0]].toLowerCase() + ' company'}, Business edition, signed in as the Owner`}</span></span>
             <ArrowRight size={20} className="login-go" aria-hidden /></button>
           <p className="login-or">{ar ? 'أو جهّز بنفسك' : 'or set it up yourself'}</p>
           <div className="login-setup" data-testid="login-setup">
-            <div className="login-step"><span className="login-num">1</span><b>{ar ? 'نوع النشاط' : 'What does this company do?'}</b><span className="small muted">{ar ? 'اختر واحدًا أو أكثر' : 'Pick one or more'}</span></div>
-            <div className="login-chips">
-              {INDUSTRIES.map(i => { const on = inds.includes(i.id); return (
-                <button key={i.id} className={`chip-toggle${on ? ' on' : ''}`} aria-pressed={on} title={i.blurb} data-testid={`login-industry-${i.id}`}
-                  disabled={on && inds.length === 1} onClick={() => act(d => updateCompany(d, toggleIndustry(d.company, i.id)))}>{on ? '✓ ' : ''}{ar ? IND_AR[i.id] : IND_SHORT[i.id]}</button>) })}
+            <div className="login-step"><span className="login-num">1</span><b>{ar ? 'نوع النشاط' : 'Industry'}</b></div>
+            <div className="login-inds" data-testid="login-industries">
+              {inds.map(i => <span key={i} className="chip-toggle on" data-testid={`login-industry-${i}`}>✓ {ar ? IND_AR[i] : IND_SHORT[i]}</span>)}
+              {onChangeIndustry && <button className="link small" onClick={onChangeIndustry} data-testid="login-change-industry">{ar ? 'تغيير' : 'Change'}</button>}
             </div>
             <div className="login-step"><span className="login-num">2</span><b>{ar ? 'الباقة' : 'Edition'}</b></div>
             <div className="seg" role="radiogroup" aria-label="Edition">

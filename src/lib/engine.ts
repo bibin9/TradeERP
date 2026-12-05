@@ -172,6 +172,12 @@ export const deliveredQty = (so: SalesOrder, sku: string) => deliveriesOf(so).re
 /** Every delivered line of an order, one row per delivery. */
 export const deliveredLines = (so: SalesOrder) => deliveriesOf(so).flatMap(x => x.event.lines.map(l => ({ date: x.event.date, no: x.event.no, invoiceId: x.invoiceId, sku: l.sku, qty: l.qty, price: so.lines.find(y => y.sku === l.sku)?.price ?? 0 })))
 export const soOutstanding = (so: SalesOrder) => so.lines.map(l => ({ sku: l.sku, qty: l.qty - deliveredQty(so, l.sku), price: l.price })).filter(l => l.qty > 0)
+/** Quantity of an order line already on a tax invoice, whether the goods have gone out yet or not. */
+export const invoicedQty = (d: Data, so: SalesOrder, sku: string) => d.invoices.filter(i => i.soId === so.id).reduce((s, i) => s + invoiceLines(d, i).filter(l => l.sku === sku).reduce((a, l) => a + l.qty, 0), 0)
+/** What is left on an order to put on an invoice. */
+export const soToInvoice = (d: Data, so: SalesOrder) => so.lines.map(l => ({ sku: l.sku, qty: l.qty - invoicedQty(d, so, l.sku), price: l.price })).filter(l => l.qty > 0)
+/** Invoiced first, goods not gone out yet: the delivery note is still to come. */
+export const awaitingDelivery = (inv: Invoice) => !!inv.deliverLater && !inv.deliveryNo
 /** Lines on a tax invoice. Invoices from before partial delivery take them from the sales order. */
 export function invoiceLines(d: Data, inv: Invoice) {
   return inv.lines ?? d.salesOrders.find(s => s.id === inv.soId)?.lines ?? []
@@ -186,7 +192,7 @@ export function priceFor(d: Data, customerId: string | undefined, sku: string) {
 export function customerExposure(d: Data, customerId: string, excludeSo?: string) {
   const owed = d.invoices.filter(i => i.customerId === customerId).reduce((s, i) => s + invoiceBalance(i), 0)
   const open = d.salesOrders.filter(s => s.customerId === customerId && s.id !== excludeSo && (soReserves(s) || s.status === 'On credit hold'))
-    .reduce((s, so) => s + soOutstanding(so).reduce((a, l) => a + l.qty * l.price, 0) * (1 + VAT_RATE), 0)
+    .reduce((s, so) => s + soToInvoice(d, so).reduce((a, l) => a + l.qty * l.price, 0) * (1 + VAT_RATE), 0)
   // a post-dated cheque is still at risk until it clears
   const cheques = (d.pdcs ?? []).filter(c => c.direction === 'in' && c.partyId === customerId && (c.status === 'In hand' || c.status === 'Deposited')).reduce((s, c) => s + c.amount, 0)
   return round2(owed + open + cheques)
@@ -250,7 +256,11 @@ export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]
   if (so.status === 'On credit hold') fail(`${so.no} is on credit hold. The Owner or Finance Manager must release it before delivery.`)
   if (so.status === 'Cancelled') fail(`${so.no} was cancelled.`)
   wfGuard(d, 'so', so.id)
-  const out = soOutstanding(so)
+  // lines already invoiced (invoice first) go out on that invoice's delivery note, not here
+  const toInv = soToInvoice(d, so)
+  const out = soOutstanding(so).map(o => ({ ...o, qty: Math.min(o.qty, toInv.find(x => x.sku === o.sku)?.qty ?? 0) })).filter(o => o.qty > 0)
+  const pending = d.invoices.filter(i => i.soId === so.id && awaitingDelivery(i))
+  if (!out.length && pending.length) fail(`Everything left on ${so.no} is already invoiced. Send the delivery note from invoice ${pending.map(i => i.no).join(', ')}.`)
   const want = (lines ?? out).filter(l => l.qty > 0)
   if (!want.length) fail('Enter a quantity to deliver on at least one line.')
   for (const l of want) {
@@ -278,6 +288,61 @@ export function deliverSO(d: Data, id: string, date = today(), lines?: DocLine[]
   so.status = soOutstanding(so).length ? 'Partly delivered' : 'Delivered'
   if (cust.stage && cust.stage !== 'Customer') cust.stage = 'Customer'
   return inv
+}
+/** Order → invoice → delivery note: raise the tax invoice from the sales order before the goods leave.
+ *  Stock stays reserved for the order; the delivery note is sent from the invoice with deliverInvoice. */
+export function invoiceSO(d: Data, id: string, date = today(), lines?: DocLine[]): Invoice {
+  dRef = d
+  const so = d.salesOrders.find(x => x.id === id) ?? fail('Sales order not found.')
+  if (so.status === 'On credit hold') fail(`${so.no} is on credit hold. The Owner or Finance Manager must release it before it is invoiced.`)
+  if (so.status === 'Cancelled') fail(`${so.no} was cancelled.`)
+  wfGuard(d, 'so', so.id)
+  const left = soToInvoice(d, so)
+  if (!left.length) fail(`${so.no} is fully invoiced. Duplicate invoice blocked.`)
+  const want = (lines ?? left).filter(l => l.qty > 0)
+  if (!want.length) fail('Enter a quantity to invoice on at least one line.')
+  for (const l of want) {
+    const o = left.find(x => x.sku === l.sku)
+    if (!Number.isInteger(l.qty)) fail(`Quantity for ${l.sku} must be a whole number.`)
+    if (!o || l.qty > o.qty) fail(`Only ${o?.qty ?? 0} of ${l.sku} is left to invoice on ${so.no}.`)
+  }
+  const cust = d.customers.find(c => c.id === so.customerId)!
+  assertVatOpen(d, date, 'The invoice')
+  const invLines = want.map(l => { const o = so.lines.find(x => x.sku === l.sku)!; return { sku: l.sku, qty: l.qty, price: o.price, ...(o.list != null && o.list !== o.price ? { list: o.list } : {}), ...(o.disc ? { disc: o.disc } : {}) } })
+  const net = round2(invLines.reduce((s, l) => s + l.qty * l.price, 0))
+  const rate = vatRateFor(cust)
+  const vat = round2(net * rate)
+  const branchId = d.warehouses.find(w => w.id === so.wh)!.branchId
+  const inv: Invoice = { id: uid('inv'), no: nextNo(d, 'INV'), date, dueDate: addDays(date, cust.creditDays), customerId: cust.id, branchId, soId: so.id, net, vat, total: round2(net + vat), paid: 0, lines: invLines, deliverLater: true, ...(so.salesmanId ? { salesmanId: so.salesmanId } : {}), ...(rate === 0 ? { zeroRated: true } : {}), ...fxTag(d, cust, date) }
+  termsOnCreate(d, inv, cust)
+  d.invoices.push(inv)
+  if (cust.stage && cust.stage !== 'Customer') cust.stage = 'Customer'
+  return inv
+}
+/** Send the goods on an invoice raised first: issue the stock and write the delivery note against the invoice and its order. */
+export function deliverInvoice(d: Data, invoiceId: string, date = today()): SODelivery {
+  dRef = d
+  const inv = d.invoices.find(i => i.id === invoiceId) ?? fail('Invoice not found.')
+  if (!inv.deliverLater) fail(`${inv.no} already has its delivery note.`)
+  if (inv.deliveryNo) fail(`${inv.no} was delivered on ${inv.deliveryNo}. Duplicate delivery blocked.`)
+  const so = d.salesOrders.find(s => s.id === inv.soId) ?? fail('The sales order for this invoice was not found.')
+  if (so.status === 'Cancelled') fail(`${so.no} was cancelled.`)
+  const want = invoiceLines(d, inv).filter(l => l.qty > 0)
+  for (const l of want) {
+    const avail = balance(d, l.sku, so.wh)
+    if (l.qty > avail && controlsOf(d).negativeStock !== 'allow') fail(`Not enough ${l.sku} in ${whName(d, so.wh)}: ${Math.max(0, avail)} on hand, ${l.qty} to deliver.`)
+  }
+  const cust = d.customers.find(c => c.id === so.customerId)!
+  assertVatOpen(d, date, 'The delivery')
+  const no = nextNo(d, 'DN')
+  for (const l of want) post(d, { date, sku: l.sku, wh: so.wh, qty: -l.qty, kind: 'ISSUE', docType: 'SO', docId: so.id, docNo: so.no, refNo: no, party: cust.name })
+  const event = { id: uid('dn'), no, date, lines: want.map(l => ({ sku: l.sku, qty: l.qty })), wh: so.wh }
+  const dl = { event, invoiceId: inv.id }
+  so.deliveries = [...deliveriesOf(so), dl]
+  if (!so.delivery) { so.delivery = event; so.invoiceId = inv.id }
+  so.status = soOutstanding(so).length ? 'Partly delivered' : 'Delivered'
+  inv.deliveryNo = no
+  return dl
 }
 /* ---------------- masters ---------------- */
 export function addItem(d: Data, it: Item) {
