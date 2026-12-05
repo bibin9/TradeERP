@@ -244,6 +244,9 @@ export interface Data {
   salesmen?: import('./trade').Salesman[]; salesmanTargets?: import('./salesperf').SalesmanTarget[]; amortizations?: import('./trade').Amortization[]
   /** UAE e-invoicing: ASP connection, documents sent, supplier e-invoices received and the API log. */
   einvoice?: import('./einvoice').EInvoiceSettings; eDocs?: import('./einvoice').EDoc[]; eInbox?: import('./einvoice').EInbound[]; eLog?: import('./einvoice').ELog[]
+  /** WhatsApp: the connection (manual or Meta Cloud API), templates, customers' WhatsApp numbers and opt-in, messages sent and the API log. */
+  whatsapp?: import('./whatsapp').WaSettings; waTemplates?: import('./whatsapp').WaTemplate[]; waMessages?: import('./whatsapp').WaMessage[]
+  waContacts?: Record<string, import('./whatsapp').WaContact>; waLog?: import('./whatsapp').WaLog[]
   fxRates?: FxRate[]; fxRevaluations?: { id: string; date: string; journalId: string; reversalId: string; amount: number; by: string }[]
 }
 export type Op = '=' | '!=' | 'contains' | '>' | '<' | '>=' | '<='

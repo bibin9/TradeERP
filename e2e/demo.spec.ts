@@ -2204,6 +2204,9 @@ test('supplier advances and payment terms: pay an advance, recover it from a bil
 })
 
 test('check-in: clock in and out today, update attendance for payroll, add a site day to the timesheet', async ({ page }, info) => {
+  // nobody clocks in on a Saturday or Sunday, so on a weekend run the demo as of the Friday before
+  const now = new Date(), wd = now.getUTCDay()
+  if (wd === 0 || wd === 6) await page.clock.setFixedTime(new Date(now.getTime() - (wd === 6 ? 1 : 2) * 86400000))
   await page.goto('/#/hr/checkins')
   await expect(page.getByRole('heading', { name: 'Check-in', level: 1 })).toBeVisible()
   await page.getByTestId('help-btn').click()

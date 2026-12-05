@@ -188,7 +188,8 @@ export function seedLc(d: Data, T: string) {
     const o = lock && addDays(lock, 3) > addDays(T, -50) ? addDays(lock, 3) : addDays(T, -50)
     const old = openLc(d, { supplierId: s1.id, bankAccount: bank, bankRef: 'ENBD/ILC/26/03109', currency: 'USD', amountFx: 21000, rate: rate(o), marginPct: 10, charges: 780, terms: 'usance', usanceDays: 90, lastShipment: addDays(o, 10), expiry: addDays(o, 30), incoterm: 'CFR', port: 'Jebel Ali', date: o }, 'u2')
     docsReceived(d, old.id, { date: addDays(o, 15) }, 'u2')
-    const bill = d.bills.filter(b => b.supplierId === s1.id && billBalance(b) > 0 && !b.hold).sort((a, b) => a.date.localeCompare(b.date))[0]
+    // a bill larger than the margin, so part of it is paid by the trust receipt loan (a small bill would be covered by the margin alone)
+    const bill = d.bills.filter(b => b.supplierId === s1.id && billBalance(b) > old.margin && !b.hold).sort((a, b) => a.date.localeCompare(b.date))[0]
     const on = addDays(o, 20)
     if (bill) settleLc(d, old.id, { billId: bill.id, mode: 'tr', trDays: 90, trRatePct: 6.5, date: on > bill.date ? on : bill.date }, 'u2')
   } catch { /* closed period or no bill: the screen still works */ }

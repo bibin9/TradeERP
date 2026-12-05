@@ -23,6 +23,8 @@ import { belowBottom, controlsOf, discountSummary, lastPurchaseRate, lastSaleRat
 import { customerExposure } from '../lib/engine'
 import { countryName } from '../lib/trade'
 import { EInvoicePanel } from '../pages/EInvoicing'
+import { WhatsAppButton } from '../components/WhatsApp'
+import { draftForInvoice } from '../lib/whatsapp'
 
 function useStock() {
   const { idx } = useApp()
@@ -640,6 +642,7 @@ export function InvoiceView({ id }: { id: string }) {
       footer={<Actions>
         {waiting && <Btn perm={['sales', 'post']} variant="primary" icon={<Truck size={16} />} onClick={sendDn} data-testid="inv-deliver">Create delivery note</Btn>}
         <Btn icon={<Printer size={16} />} onClick={print} data-testid="inv-print">Print tax invoice</Btn>
+        {!inv.opening && <WhatsAppButton perm={['sales', 'view']} testid="inv-wa" draft={() => draftForInvoice(idx.data, inv.id)} />}
         {inv.deliverLater && dlEvent && <Btn icon={<Printer size={16} />} onClick={printDn} data-testid="inv-print-dn">Print delivery note</Btn>}
         {canReturn && can('sales', 'post') && <Btn icon={<Undo2 size={16} />} onClick={() => openDrawer({ kind: 'srn-new', invoiceId: inv.id })} data-testid="inv-return">Return goods</Btn>}
       </Actions>}>

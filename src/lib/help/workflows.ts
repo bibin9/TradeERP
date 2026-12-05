@@ -558,4 +558,19 @@ export const WORKFLOWS: Workflow[] = [
       ] },
     ],
     mistakes: ['Posting without checking. The AI prepares a draft; a person always checks it.'] },
+  { id: 'whatsapp-send', area: 'Selling', title: 'Send an invoice, quotation or statement on WhatsApp', who: 'Owner sets it up once; then Sales and Finance send',
+    intro: 'Customers in the UAE answer WhatsApp faster than email. Set it up once, then every invoice, sent quotation, statement and payment reminder has a WhatsApp button that opens a popup on the same screen.',
+    steps: [
+      { title: 'Set up WhatsApp', screen: 'settings:whatsapp', clicks: [
+        { do: 'Choose Manual (your own WhatsApp) or Meta WhatsApp Cloud API, fill in the number (and the Meta ids and token for the Cloud API) and save.' },
+        { do: 'Send a test message to your own phone.', see: 'It shows under Messages.' },
+      ] },
+      { title: 'Send the invoice', screen: 'sales:invoices', clicks: [
+        { do: 'Open the invoice and click WhatsApp.', see: 'The popup fills in the customer\'s WhatsApp number, the invoice template and the PDF.' },
+        { do: 'Click Send on WhatsApp (or Open in WhatsApp and press Send there).', see: 'The status turns Sent, Delivered and Read. The invoice history shows Sent on WhatsApp.' },
+      ] },
+      { title: 'Send a statement', screen: 'finance:statements', clicks: [{ do: 'Pick the customer and click WhatsApp beside Email.' }] },
+      { title: 'Chase a late payer', screen: 'finance:reminders', clicks: [{ do: 'Click Prepare, choose WhatsApp in Send by and click Send on WhatsApp and record.', see: 'The reminder is sent and recorded in one step.' }] },
+    ],
+    mistakes: ['Using the customer\'s office landline. WhatsApp needs a mobile number.'] },
 ]

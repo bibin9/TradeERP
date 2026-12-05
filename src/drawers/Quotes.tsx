@@ -15,6 +15,9 @@ import type { Data, LineUnit } from '../lib/types'
 const rulesMin = (d: Data) => rulesOf(d).minMarginPct / 100
 import { fmtAED, fmtDate, today } from '../lib/util'
 import { fail } from '../lib/engine'
+import { WhatsAppButton } from '../components/WhatsApp'
+import { draftForQuote } from '../lib/whatsapp'
+import { round2 } from '../lib/util'
 
 export const quoteStatus = (q: Quotation) => (quoteExpired(q) ? 'Expired' : q.status)
 
@@ -162,6 +165,7 @@ export function QuoteView({ id }: { id: string }) {
         {st === 'Sent' && <Btn perm={['sales', 'create']} variant="primary" icon={<CheckCircle2 size={16} />} disabled={busy} onClick={accept} data-testid="quote-accept">Accept and create sales order</Btn>}
         {st === 'Sent' && <Btn perm={['sales', 'create']} variant="ghost" icon={<X size={15} />} onClick={() => act(d => { declineQuote(d, q.id); audit(d, user.id, q.id, q.no, 'Declined by customer') }, `${q.no} marked as declined.`)} data-testid="quote-decline">Customer declined</Btn>}
         {st === 'Sent' && <Btn variant="ghost" icon={<Send size={15} />} onClick={() => window.print()}>Print / PDF</Btn>}
+        {st === 'Sent' && <WhatsAppButton perm={['sales', 'create']} testid="quote-wa" draft={() => draftForQuote(idx.data, q.id, round2(net * (1 + VAT_RATE)))} />}
         {so && <Btn icon={<FileText size={16} />} onClick={() => openDrawer({ kind: 'so', id: so.id })}>Open {so.no}</Btn>}
         {st === 'Expired' && <span className="muted small"><MessageSquareText size={14} /> Expired on {fmtDate(q.validUntil)}. Record a new enquiry to quote again.</span>}
       </Actions>}>

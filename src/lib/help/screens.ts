@@ -1156,6 +1156,23 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   'settings:api': { purpose: 'Connect a web shop, BI tool or partner system with API keys and webhooks. Enterprise only.', steps: [
     { title: 'Connect a system', clicks: [{ do: 'Click New API key and tick only the permissions it needs. Click Add webhook to push events to another system.' }] },
   ] },
+  'settings:whatsapp': { purpose: 'Send invoices, quotations, statements and payment reminders to customers on WhatsApp. Connect by hand (your own WhatsApp opens with the message filled in) or through the Meta WhatsApp Cloud API (sent straight from PROfix with the PDF, with delivered and read ticks). Every message is logged.', steps: [
+    { title: 'Connect', clicks: [
+      { do: 'Open the Connection tab and choose Manual or Meta WhatsApp Cloud API.' },
+      { do: 'Manual: enter your business WhatsApp number, choose the WhatsApp app or WhatsApp Web, and click Save and switch on.' },
+      { do: 'Cloud API: enter the number, then the phone number ID, business account ID and permanent access token from Meta (or click Fill in the demo sandbox details), and click Connect to Meta.', see: 'The approved templates are read from Meta.' },
+      { do: 'Under Send a test message, type your own mobile and click Send test.', see: 'Under Messages it turns Delivered, then Read.' },
+    ] },
+    { title: 'Send a document', clicks: [
+      { do: 'Open an invoice, a sent quotation, a customer\'s statement or a payment reminder and click WhatsApp.', see: 'A popup shows the number, the template and the message.' },
+      { do: 'Check the number. With the Cloud API, tick that the customer agreed to WhatsApp messages if they have not before.' },
+      { do: 'Click Send on WhatsApp (Cloud API) or Open in WhatsApp (manual) and press Send in WhatsApp.', see: 'The popup shows the status, and the message is in the log.' },
+    ] },
+    { title: 'Templates and customers', clicks: [
+      { do: 'Templates: click New template, write the message with {{1}}, {{2}} for the values, choose what fills each and save.', see: 'With the Cloud API it goes to Meta for review and turns Approved.' },
+      { do: 'Customer numbers: type each customer\'s WhatsApp mobile, tick Agreed to messages and click Save.' },
+    ] },
+  ], mistakes: ['Sending to a landline: it has no WhatsApp. Use the customer\'s mobile (05…).', 'Sending through the Cloud API before the customer agreed to WhatsApp messages. Meta can block the number.'], flows: ['whatsapp-send'], terms: ['WhatsApp template', 'WhatsApp opt-in'] },
   'settings:country': { purpose: 'The country pack: local tax, payroll and compliance rules. UAE is the full pack.', steps: [
     { title: 'Change country', clicks: [{ do: 'Click a country. New documents follow the new rules; issued documents keep theirs.' }] },
   ] },

@@ -10,6 +10,8 @@ import { Btn, PageHeader, Section, Badge, Field } from '../components/ui'
 import { Kpi } from '../components/Kpi'
 import { AiBadge } from '../components/AiBadge'
 import { addDays, fmtAED, fmtDate, today } from '../lib/util'
+import { WhatsAppSend } from '../components/WhatsApp'
+import { draftForReminder, type WaDraft } from '../lib/whatsapp'
 
 const tone = (l: ReminderLevel) => (l === 1 ? 'blue' : l === 2 ? 'amber' : 'red') as 'blue' | 'amber' | 'red'
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -24,6 +26,7 @@ export function RemindersPage() {
   const [pick, setPick] = useState<string | null>(null)
   const [channel, setChannel] = useState<ReminderChannel>('Email')
   const [stop, setStop] = useState(false)
+  const [wa, setWa] = useState<WaDraft | null>(null)
   const canPost = can('finance', 'post')
   const due = rows.filter(r => r.due)
   const sel = rows.find(r => r.customer.id === pick)
@@ -67,13 +70,16 @@ export function RemindersPage() {
           </div>
           <div className="inline-form">
             {channel === 'Email' ? <a className="btn" href={letter.mailto} data-testid="rem-open-email"><Mail size={16} /> Open email draft</a>
-              : channel === 'WhatsApp' ? <a className="btn" href={letter.whatsapp} target="_blank" rel="noopener noreferrer" data-testid="rem-open-wa"><MessageCircle size={16} /> Open in WhatsApp</a>
+              : channel === 'WhatsApp' ? <>{d.whatsapp && <Btn variant="primary" icon={<MessageCircle size={16} />} disabled={busy || !sel.due} onClick={() => setWa(draftForReminder(d, sel.customer.id, sel.next!, sel.invoices.map(x => x.inv.no), sel.amount, addDays(t, 7)))} data-testid="rem-wa-send">Send on WhatsApp and record</Btn>}
+                <a className="btn" href={letter.whatsapp} target="_blank" rel="noopener noreferrer" data-testid="rem-open-wa"><MessageCircle size={16} /> Open in WhatsApp</a></>
               : <Btn icon={<Printer size={16} />} onClick={printLetter} data-testid="rem-print">Print letter</Btn>}
             <Btn variant="primary" icon={<Send size={16} />} disabled={busy || !sel.due} onClick={record} data-testid="rem-send">Record as sent</Btn>
             <span className="small muted">Send it first, then record it, so the next step and the history are right.</span>
           </div>
         </div>
       </Section>}
+      {wa && sel && <WhatsAppSend draft={wa} onClose={() => { setWa(null); setPick(null); setStop(false) }}
+        onSent={m => { if (m.status !== 'Failed' && sel.next && sel.due) { const fin = stop && sel.next === 3; act(dd => sendReminder(dd, sel.customer.id, { channel: 'WhatsApp', stop: fin }, user.id), `${levelName(sel.next)} sent on WhatsApp and recorded for ${sel.customer.name}.${fin ? ' The account is on stop.' : ''}`) } }} />}
 
       <Section title="Overdue customers" actions={<span className="small muted">Sorted with reminders due first. <AiBadge label="AI risk" /> is how likely they are to pay late.</span>}>
         <div data-testid="rem-list"><DataTable cols={[
