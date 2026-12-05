@@ -9,6 +9,8 @@ import { avgCostAsOf, customerExposure, invoiceBalance, invoiceLines, key, stock
 import { billBalance, journalFor } from '../lib/accounting'
 import { daysBetween, round2, today } from '../lib/util'
 import { SALES_REPORTS } from './salesReports'
+import { addMonths, areaOf, daysInMonth, regionOf, salesFacts, targetOf } from '../lib/salesperf'
+import { salesmenOf } from '../lib/trade'
 
 export type FieldType = 'text' | 'date' | 'aed' | 'qty' | 'num' | 'pct'
 export interface Field { key: string; label: string; type?: FieldType; /** A rate or size: never added up. */ noSum?: boolean }
@@ -30,12 +32,12 @@ export function salesCtx(idx: Index) {
   const cash = new Set(d.accounts.filter(a => a.bank && /cash|till/i.test(a.name)).map(a => a.code))
   const paidCash = new Map<string, number>()
   for (const p of d.payments) if (p.kind === 'receipt' && cash.has(p.bankAccount)) for (const a of p.allocations) { const inv = d.invoices.find(i => i.id === a.docId); if (inv && p.date === inv.date) paidCash.set(a.docId, (paidCash.get(a.docId) ?? 0) + a.amount) }
-  const sm = new Map((d.salesmen ?? []).map(s => [s.id, s.name]))
+  const sm = new Map((d.salesmen ?? []).map(s => [s.id, s]))
   const head = (inv: Invoice) => {
     const p = pos.get(inv.id); const c = idx.customers.get(inv.customerId); const br = idx.branches.get(inv.branchId)
     const mode = p ? (p.card + p.cash < p.total - 0.005 ? 'Credit' : p.card > 0 && p.cash > p.change ? 'Cash + card' : p.card > 0 ? 'Credit card' : 'Cash') : (paidCash.get(inv.id) ?? 0) >= inv.total - 0.005 ? 'Cash' : 'Credit'
     return { transactionCode: p || inv.posShiftId ? 'POS' : 'SI', transactionMode: mode, customer: c?.name ?? (p || inv.posShiftId ? 'Walk-in customer' : ''), customerCode: c?.code ?? '', customerCity: c?.city ?? '', customerCategory: c?.category ?? '', customerType: c?.customerType ?? '', customerSlab: c?.slab ?? '',
-      salesman: sm.get(inv.salesmanId ?? '') ?? '', branchCode: br?.code ?? '', branch: br?.name }
+      region: regionOf(c), customerArea: areaOf(c), salesman: sm.get(inv.salesmanId ?? '')?.name ?? '', salesmanArea: sm.get(inv.salesmanId ?? '')?.area ?? '', branchCode: br?.code ?? '', branch: br?.name }
   }
   return { head }
 }
@@ -44,7 +46,8 @@ export const SOURCES: Source[] = [
   {
     id: 'sales-invoices', label: 'Sales invoices', module: 'sales', doc: 'Sales Invoice', dateField: 'date',
     fields: [F('no', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('dueDate', 'Due date', 'date'), F('transactionCode', 'Transaction code'), F('transactionMode', 'Transaction mode'), F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerTrn', 'Customer TRN'),
-      F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('salesman', 'Salesman'), F('branch', 'Branch'), F('so', 'Sales order'),
+      F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'), F('region', 'Region'), F('customerArea', 'Customer area'),
+      F('salesman', 'Salesman'), F('salesmanArea', 'Salesman area'), F('branch', 'Branch'), F('so', 'Sales order'),
       F('net', 'Net', 'aed'), F('vat', 'VAT 5%', 'aed'), F('total', 'Grand total', 'aed'), F('paid', 'Paid', 'aed'), F('outstanding', 'Outstanding', 'aed'), F('status', 'Status'), F('overdueDays', 'Days overdue', 'num')],
     defaults: ['no', 'date', 'customer', 'branch', 'net', 'vat', 'total', 'outstanding', 'status'],
     rows: idx => { const x = salesCtx(idx); return idx.data.invoices.map(i => {
@@ -57,7 +60,7 @@ export const SOURCES: Source[] = [
     id: 'sales-items', label: 'Sales invoice items', module: 'sales', doc: 'Sales Invoice Item', dateField: 'date',
     fields: [F('invoice', 'Invoice'), F('date', 'Date', 'date'), F('month', 'Month'), F('year', 'Year'), F('transactionCode', 'Transaction code'), F('transactionMode', 'Transaction mode'),
       F('customerCode', 'Customer code'), F('customer', 'Customer'), F('customerCity', 'Customer city'), F('customerCategory', 'Customer category'), F('customerType', 'Customer type'), F('customerSlab', 'Customer slab'),
-      F('salesman', 'Salesman'), F('branchCode', 'Branch code'), F('branch', 'Branch'), F('warehouse', 'Warehouse'),
+      F('region', 'Region'), F('customerArea', 'Customer area'), F('salesman', 'Salesman'), F('salesmanArea', 'Salesman area'), F('branchCode', 'Branch code'), F('branch', 'Branch'), F('warehouse', 'Warehouse'),
       F('sku', 'Item code'), F('item', 'Item'), F('brand', 'Brand'), F('division', 'Division'), F('department', 'Department'), F('category', 'Category'), F('group', 'Stock group'), F('itemType', 'Item type'),
       F('color', 'Colour'), F('finish', 'Finish'), F('size', 'Size'), F('width', 'Width (cm)', 'num', true), F('height', 'Height (cm)', 'num', true), F('substance', 'Substance (GSM)', 'num', true), F('unit', 'Unit'), F('factor', 'Pack factor', 'num', true),
       F('qty', 'Qty', 'qty'), F('listRate', 'List price', 'aed', true), F('rate', 'Unit price', 'aed', true), F('discount', 'Discount', 'aed'), F('amount', 'Amount', 'aed'), F('vat', 'VAT', 'aed'), F('totalWithVat', 'Total with VAT', 'aed'),
@@ -113,6 +116,28 @@ export const SOURCES: Source[] = [
       return { _id: s.id + l.sku, _open: { kind: 'so', id: s.id }, so: s.no, date: s.date, month: month(s.date), customer: idx.customers.get(s.customerId)?.name, warehouse: idx.whs.get(s.wh)?.name, sku: l.sku, item: it?.name, category: it?.category,
         qty: l.qty, delivered, pending: l.qty - delivered, rate: l.price, amount: round2(l.qty * l.price), status: s.status, billed: s.invoiceId ? 'Yes' : 'No' }
     })),
+  },
+  {
+    id: 'salesman-targets', label: 'Salesman targets', module: 'sales', doc: 'Sales Person Target', dateField: 'date',
+    fields: [F('salesman', 'Salesman'), F('code', 'Salesman code'), F('area', 'Salesman area'), F('month', 'Month'), F('date', 'Month start', 'date'), F('target', 'Target', 'aed'), F('net', 'Net sales', 'aed'), F('gap', 'Short of target', 'aed'),
+      F('excess', 'Above target', 'aed'), F('achieved', 'Achieved %', 'pct', true), F('met', 'Target met'), F('invoices', 'Invoices', 'num'), F('customers', 'Customers', 'num'), F('margin', 'Gross profit', 'aed'), F('marginPct', 'Margin %', 'pct', true)],
+    defaults: ['salesman', 'area', 'month', 'target', 'net', 'achieved', 'gap', 'met'],
+    rows: idx => {
+      const facts = salesFacts(idx); if (!facts.length) return []
+      const last = today().slice(0, 7); const out: Row[] = []
+      for (const s of salesmenOf(idx.data)) {
+        // from the first month they sold at least a tenth of their target
+        const first = [...new Set(facts.filter(f => f.salesmanId === s.id).map(f => f.month))].sort().find(m => facts.filter(f => f.salesmanId === s.id && f.month === m).reduce((a, f) => a + f.net, 0) >= targetOf(idx.data, s.id, m) * 0.1)
+        if (first) for (let m = first; m <= last; m = addMonths(m, 1)) {
+        const mine = facts.filter(f => f.salesmanId === s.id && f.month === m); const target = targetOf(idx.data, s.id, m)
+        if (!s.active && !mine.length) continue
+        const net = round2(mine.reduce((a, f) => a + f.net, 0)), margin = round2(mine.reduce((a, f) => a + f.margin, 0))
+        out.push({ _id: s.id + m, salesman: s.name, code: s.code, area: s.area, month: m, date: `${m}-01`, target, net, gap: round2(Math.max(0, target - net)), excess: round2(Math.max(0, net - target)), achieved: target ? net / target : 0,
+          met: m === today().slice(0, 7) && today() < `${m}-${daysInMonth(m)}` ? (net >= target ? 'Yes' : 'In progress') : net >= target ? 'Yes' : 'No', invoices: mine.length, customers: new Set(mine.map(f => f.customerId)).size, margin, marginPct: net ? margin / net : 0 })
+        }
+      }
+      return out
+    },
   },
   {
     id: 'quotations', label: 'Quotations', module: 'sales', doc: 'Quotation', dateField: 'date',
@@ -415,6 +440,7 @@ export const LIBRARY: { area: string; module: ModuleId; reports: LibEntry[] }[] 
   ] },
   { area: 'Selling', module: 'sales', reports: [
     { name: 'Sales Reports', erp: 'Vertics Sale Reports', what: 'Every sales report on one screen: all types, cash, card and credit (POS and direct), customer, salesman, item, brand, category, month wise and trend. Detailed or Summary.', target: { page: ['reports', 'sales-reports'] } },
+    { name: 'Sales Performance', what: 'Targets and achievement, salesman leaderboard, revenue by region and area with the top salesman in each, what each customer type buys, and new, returning and slipping customers.', target: { page: ['reports', 'sales-performance'] } },
     { name: 'Salesman Reports', what: 'Sales, margin and collections by salesman.', target: { page: ['sales', 'salesman-reports'] } },
     { name: 'Customer Last Rates', what: 'Last price each customer paid for each item.', target: { page: ['sales', 'last-rates'] } },
     { name: 'Sales Analytics', what: 'Sales by month.', target: P('sales-invoices', ['month', 'net', 'total'], { groupBy: 'month', chart: 'line' }) },

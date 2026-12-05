@@ -196,6 +196,24 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { do: 'Click Customise to open it in the report builder, add columns such as colour, size, substance or customer slab, and save it for the company.' },
     ] },
   ], terms: ['Transaction mode', 'POS'] },
+  'reports:sales-performance': { purpose: 'How sales are going against target and where they come from: monthly targets per salesman, the salesman leaderboard, revenue by region and area with the top salesman in each, what each type of customer buys, and new, returning and slipping customers.', steps: [
+    { title: 'Set and track targets', clicks: [
+      { do: 'Open the Targets tab and pick a month.', see: 'Each salesman\'s target, what they have sold, the month-end forecast at the current pace, what is still to sell and how much is needed per day.' },
+      { do: 'Type a new figure in the Monthly targets grid and press Enter.', see: 'The target is saved for that salesman and month, and the change is in the audit log.' },
+      { do: 'To plan ahead, pick a month next to Copy, enter a raise such as 10% and click Copy.', see: 'That month\'s targets are copied to the next three months, raised by the percentage.' },
+    ] },
+    { title: 'See who sold the most, where and to whom', clicks: [
+      { do: 'Choose a period at the top: this month, last month, the last 30 or 90 days, year to date or your own dates.' },
+      { do: 'Salesman leaderboard ranks salesmen by net sales, with growth on the previous period, margin, new customers won, collections and target achieved.' },
+      { do: 'Regions & areas shows sales by region or by area, and who leads each one. The heat table shows every salesman\'s sales in every area.' },
+      { do: 'Customer types groups sales by customer type, business segment, ABC slab or region, and the heat table shows what each type buys by item category or brand.' },
+      { do: 'Customer base lists every customer as New, Returning, Slipping or Dormant, with their ABC class. Click a customer to open their card.' },
+    ] },
+    { title: 'Share or change it', clicks: [
+      { do: 'Click Export CSV or Print / PDF.' },
+      { do: 'Click Open in report builder to change the columns, group by something else, add a chart and save it for the company.' },
+    ] },
+  ], terms: ['Sales target', 'ABC class', 'Gross margin'] },
   'reports:stock-valuation': report('How many of each item you have at each location on a date, and what that stock is worth at average cost.', { terms: ['On hand', 'Warehouse'] }),
   'reports:ledger': report('Every stock movement (receipts, deliveries, transfers, counts) in date order, with the running balance. Use it to answer "where did this stock go?"', { extra: [{ do: 'Click a document number such as SO-0104 or TRF-0042 to open what caused the movement.' }] }),
   'reports:in-transit': report('Transfers that have left one warehouse but are not yet received at the other, and how many days they have been on the road.', { flows: ['transfer'], terms: ['In transit'] }),

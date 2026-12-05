@@ -3,7 +3,7 @@
    between two dates, with the screen's filters added as conditions. */
 import type { BuilderSpec, Cond } from '../lib/types'
 
-export type SalesReportArea = 'Sales' | 'Profit and analysis' | 'Month wise'
+export type SalesReportArea = 'Sales' | 'Targets, areas and customers' | 'Profit and analysis' | 'Month wise'
 export interface SalesReportDef { id: string; name: string; area: SalesReportArea; what: string; spec: Omit<BuilderSpec, 'id' | 'name'>; /** No Detailed/Summary choice. */ fixed?: boolean }
 
 const LINES = ['invoice', 'date', 'transactionCode', 'transactionMode', 'customer', 'salesman', 'sku', 'item', 'unit', 'qty', 'rate', 'discount', 'amount', 'vat', 'totalWithVat']
@@ -35,6 +35,18 @@ export const SALES_REPORTS: SalesReportDef[] = [
   { id: 'item-date', name: 'Item Wise Sales with Date', area: 'Sales', what: 'Each item\'s sales day by day.', spec: by('item', ['date']) },
   { id: 'trend', name: 'Customer Sales Trend', area: 'Sales', what: 'Each customer month by month, with average and change on last month.', fixed: true, spec: MW('customer', 'amount', true) },
 
+  { id: 'target', name: 'Salesman Target vs Achievement', area: 'Targets, areas and customers', what: 'Each salesman\'s target and net sales month by month, the shortfall or excess and whether the target was met.', fixed: true,
+    spec: { source: 'salesman-targets', columns: ['salesman', 'month', 'target', 'net', 'achieved', 'gap', 'excess', 'met'], conds: [], groupBy: 'salesman', chart: 'none', sort: { key: 'month', dir: 'asc' }, detail: true } },
+  { id: 'region', name: 'Region Wise', area: 'Targets, areas and customers', what: 'Sales per region: Dubai, Abu Dhabi, Northern Emirates, GCC and export.', spec: by('region') },
+  { id: 'region-salesman', name: 'Region + Salesman Wise', area: 'Targets, areas and customers', what: 'Which salesman brought in the most in each region.', spec: by('region', ['salesman']) },
+  { id: 'area', name: 'Area Wise', area: 'Targets, areas and customers', what: 'Sales per customer area (Al Quoz, Mussafah, Business Bay…).', spec: by('customerArea') },
+  { id: 'area-salesman', name: 'Area + Salesman Wise', area: 'Targets, areas and customers', what: 'Each area\'s sales split by salesman.', spec: by('customerArea', ['salesman']) },
+  { id: 'customer-type', name: 'Customer Type Wise', area: 'Targets, areas and customers', what: 'Sales to key accounts, project, trade, export and cash customers.', spec: by('customerType') },
+  { id: 'customer-type-category', name: 'Customer Type + Category Wise', area: 'Targets, areas and customers', what: 'What each type of customer bought, by item category.', spec: by('customerType', ['category']) },
+  { id: 'segment', name: 'Business Segment Wise', area: 'Targets, areas and customers', what: 'Sales to contractors, fit-out, facility management, hospitality and other segments.', spec: by('customerCategory') },
+  { id: 'segment-salesman', name: 'Segment + Salesman Wise', area: 'Targets, areas and customers', what: 'Which salesman sells most to each segment.', spec: by('customerCategory', ['salesman']) },
+  { id: 'slab', name: 'Customer Slab Wise (ABC)', area: 'Targets, areas and customers', what: 'Sales by customer slab: A customers make most of the revenue.', spec: by('customerSlab', ['customer']) },
+
   { id: 'profit', name: 'Profit Report', area: 'Profit and analysis', what: 'Sales, cost and margin per invoice.', spec: S({ groupBy: 'invoice' }, ['invoice', 'date', 'customer', 'sku', 'item', 'qty', 'amount', 'cost', 'margin', 'marginPct']) },
   { id: 'summarized', name: 'Summarized Sales Report', area: 'Profit and analysis', what: 'Each month split by transaction mode.', fixed: true, spec: S({ groupBy: 'month', thenBy: ['transactionMode'], sort: null }, ['month', 'transactionMode', 'qty', 'amount', 'vat', 'totalWithVat']) },
   { id: 'sales-cost', name: 'Sales with Cost', area: 'Profit and analysis', what: 'Every line with its cost and margin.', spec: S({}, ['invoice', 'date', 'customer', 'sku', 'item', 'qty', 'rate', 'amount', 'cost', 'margin', 'marginPct']) },
@@ -48,6 +60,8 @@ export const SALES_REPORTS: SalesReportDef[] = [
   { id: 'mw-item-qty', name: 'Item Month Wise (Qty)', area: 'Month wise', what: 'Quantity sold of each item by month.', fixed: true, spec: MW('item', 'qty') },
   { id: 'mw-item-price', name: 'Item Month Wise (Price)', area: 'Month wise', what: 'Value sold of each item by month.', fixed: true, spec: MW('item', 'amount') },
   { id: 'mw-customer-category', name: 'Customer Category Month Wise', area: 'Month wise', what: 'Sales per customer category by month.', fixed: true, spec: MW('customerCategory') },
+  { id: 'mw-region', name: 'Region Month Wise', area: 'Month wise', what: 'Sales per region by month.', fixed: true, spec: MW('region') },
+  { id: 'mw-customer-type', name: 'Customer Type Month Wise', area: 'Month wise', what: 'Sales per customer type by month.', fixed: true, spec: MW('customerType') },
   { id: 'mw-division', name: 'Division Month Wise', area: 'Month wise', what: 'Sales per division by month.', fixed: true, spec: MW('division') },
 ]
 
@@ -62,6 +76,8 @@ export function salesSpec(def: SalesReportDef, f: SalesFilters): BuilderSpec {
   if (s.source === 'sales-items') {
     if (f.code && !conds.some(c => c.field === 'transactionCode')) conds.push({ field: 'transactionCode', op: '=', value: f.code })
     for (const [k, field] of FILTER_FIELDS) { const v = String(f[k] ?? '').trim(); if (v) conds.push({ field, op: 'contains', value: v }) }
+  } else if (s.source === 'salesman-targets') {
+    if (f.salesman?.trim()) conds.push({ field: 'salesman', op: 'contains', value: f.salesman.trim() })
   } else {
     if (f.docNo?.trim()) conds.push({ field: 'no', op: 'contains', value: f.docNo.trim() })
     if (f.customer?.trim()) conds.push({ field: 'customer', op: 'contains', value: f.customer.trim() })
